@@ -14,8 +14,12 @@ extension View {
     /// `subtitle`, the list a page belongs to, sits under the name in grey,
     /// as the board draws it. Never `navigationSubtitle` beside this bar: the
     /// system sets it beside the name rather than under it.
-    func scrollAwayBar(_ title: String, subtitle: String? = nil) -> some View {
-        modifier(ScrollAwayBar(title: title, subtitle: subtitle, trailing: EmptyView()))
+    ///
+    /// `onClose`, on a page closed by a button rather than by Back, draws that
+    /// button before the name and keeps it: added by the page itself, the
+    /// system sets it after the name.
+    func scrollAwayBar(_ title: String, subtitle: String? = nil, onClose: (() -> Void)? = nil) -> some View {
+        modifier(ScrollAwayBar(title: title, subtitle: subtitle, onClose: onClose, trailing: EmptyView()))
     }
 
     /// The same bar with the page's buttons on the right, the avatar last: a
@@ -26,32 +30,21 @@ extension View {
         subtitle: String? = nil,
         @ViewBuilder trailing: () -> Trailing
     ) -> some View {
-        modifier(ScrollAwayBar(title: title, subtitle: subtitle, trailing: trailing()))
+        modifier(ScrollAwayBar(title: title, subtitle: subtitle, onClose: nil, trailing: trailing()))
     }
 }
 
 private struct ScrollAwayBar<Trailing: View>: ViewModifier {
     let title: String
     let subtitle: String?
+    let onClose: (() -> Void)?
     let trailing: Trailing
 
     @State private var bar = ScrollBarState()
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top
-            } action: { old, offset in
-                bar.leaveTop(offset > 6)
-                // At the very top, or bouncing above it, the bar shows.
-                if offset <= 6 {
-                    bar.call(true)
-                } else if offset > old + 4 {
-                    bar.call(false)
-                } else if offset < old - 4 {
-                    bar.call(true)
-                }
-            }
+            .scrollCallsBar(bar)
             .navigationBarTitleDisplayMode(.inline)
             // The bar stays clear over the top of the page, as the TV app's
             // does. Called back further down, its name would sit on a rail's
@@ -59,6 +52,11 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
             .scrollBarGround(bar, leavesWhole: Trailing.self != EmptyView.self)
             .toolbar {
                 ToolbarItem(placement: .principal) { Text(verbatim: "").accessibilityHidden(true) }
+                if let onClose {
+                    ToolbarItem(placement: .topBarLeading) {
+                        ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onClose)
+                    }
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     ScrollBarItem(bar: bar) {
                         VStack(alignment: .leading, spacing: 0) {
@@ -90,6 +88,27 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
 }
 
 extension View {
+    /// Sends the bar away while the reader scrolls down and calls it back when
+    /// they scroll up: the one reading of the scroll every such bar shares.
+    func scrollCallsBar(_ bar: ScrollBarState) -> some View {
+        onScrollGeometryChange(for: CGFloat.self) { geometry in
+            // Held at the page's end: the bounce off it is not a scroll back
+            // up, and must not call the bar.
+            let end = max(geometry.contentSize.height - geometry.containerSize.height, 0)
+            return min(geometry.contentOffset.y + geometry.contentInsets.top, end)
+        } action: { old, offset in
+            bar.leaveTop(offset > 6)
+            // At the very top, or bouncing above it, the bar shows.
+            if offset <= 6 {
+                bar.call(true)
+            } else if offset > old + 4 {
+                bar.call(false)
+            } else if offset < old - 4 {
+                bar.call(true)
+            }
+        }
+    }
+
     /// The page blurred under a bar that scrolls away, only while the bar is
     /// called back over the page: at the top the bar stays clear. `always`
     /// keeps the blur wherever the page is, for a page without a hero.

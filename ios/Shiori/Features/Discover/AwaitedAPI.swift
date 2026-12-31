@@ -38,9 +38,13 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
     let bookId: String?
     /// The reader's own id for their copy, a friend's for theirs.
     let ownerId: String
-    /// The first name of the friend it was awaited at: who recommended it.
-    /// Nil for one awaited from the reader's own shelf or a scan.
+    /// Who recommended it: whom the reader named, else the first name of the
+    /// friend it was awaited at, else whom the scan's review named.
     var recommendedBy: String? = nil
+    /// Who recommended it and what they said of it, as the reader wrote them
+    /// here or on their copy, else whom the scan's review named. Nil for a
+    /// friend's book the reader wrote nothing of.
+    var recommendation: BookRecommendation? = nil
     /// The last time something new was seen of it: found announced or dated,
     /// or out on its day. Read by Android until its port; iOS files it by
     /// `awaitedAt` and `availableSince`.
@@ -53,6 +57,8 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
     /// Découvrir, an award, an author, a scan. Nil for one awaited from the
     /// reader's own shelf, or from no shelf before the server kept it.
     var origin: Wish.Origin? = nil
+    /// Where the scan it was awaited from was shared from, as on a wish.
+    var sharedOn: SocialPlatform? = nil
     /// Whether the reader hearted one of its authors, as the server says:
     /// the edition is then a favourite author's news too.
     var favoriteAuthor: Bool? = nil
@@ -104,7 +110,7 @@ struct AwaitedEdition: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { release.book(id: "awaited-\(id)") }
 }
@@ -354,27 +360,6 @@ enum AwaitedAPI {
         }
     }
 
-    /// The formats a book not added yet is wanted in already: wished for,
-    /// or its edition awaited.
-    static func wantedFormats(title: String, author: String) async throws -> [ReleaseFormat] {
-        #if DEBUG
-        if Showcase.isOn {
-            return []
-        }
-        #endif
-        let data = try await GraphQLHelpers.fetch(
-            GraphQLClient.shared.apollo,
-            query: ShioriGraphQL.DraftWantedFormatsQuery(title: title, author: author)
-        )
-        return data.draftWantedFormats.compactMap { format -> ReleaseFormat? in
-            switch format.value {
-            case .book: return .book
-            case .audiobook: return .audiobook
-            case nil: return nil
-            }
-        }
-    }
-
     /// What a book not added yet may be wished for in: the book, and its
     /// recording once the release watch found it.
     static func wishableFormats(title: String, author: String, language: BookLanguage, format: BookFormat) async throws -> [ReleaseFormat] {
@@ -463,7 +448,9 @@ enum AwaitedAPI {
             mutation: ShioriGraphQL.AwaitScannedEditionMutation(
                 book: scannedInput(draft),
                 format: .case(format.graphQL),
-                origin: .some(.case(origin.graphQL))
+                origin: .some(.case(origin.graphQL)),
+                sharedOn: GraphQLHelpers.graphQLNullable(draft.sharedOn.map { .case($0.graphQL) }),
+                recommendation: draft.recommendation.wordsOnTheList
             ),
             requestTimeout: awaitTimeout,
             changesLibrary: false
@@ -513,6 +500,23 @@ enum AwaitedAPI {
         )
     }
 
+    /// Records who recommended an edition awaited, replacing what was there;
+    /// nil forgets it. The book takes it on arrival.
+    static func setRecommendation(id: String, recommendation: BookRecommendation?) async throws -> AwaitedEdition {
+        #if DEBUG
+        if Showcase.isOn { return try await DiscoverClient.preview.setRecommendation(id, recommendation) }
+        #endif
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.SetAwaitedEditionRecommendationMutation(
+                id: id, recommendation: recommendation.graphQL
+            ),
+            changesLibrary: false
+        )
+        await announce()
+        return AwaitedEdition(fields: data.setAwaitedEditionRecommendation.fragments.awaitedEditionFields)
+    }
+
     static func stop(id: String) async throws {
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
@@ -540,7 +544,12 @@ extension AwaitedEdition {
             awaitedAt: GraphQLHelpers.parseISO8601(fields.awaitedAt),
             bookId: fields.sourceBookId,
             ownerId: fields.ownerId,
-            recommendedBy: fields.recommendedBy,
+            // The reader's own word comes before whom the place it was
+            // awaited from names.
+            recommendedBy: fields.recommendation?.recommenderName ?? fields.recommendedBy,
+            recommendation: fields.recommendation.map {
+                BookRecommendation(recommenderName: $0.recommenderName, comment: $0.comment)
+            },
             seenAt: fields.seenAt.flatMap(GraphQLHelpers.parseISO8601),
             availableSince: fields.availableSince.flatMap(GraphQLHelpers.parseISO8601),
             origin: fields.origin.flatMap { origin -> Wish.Origin? in
@@ -554,6 +563,7 @@ extension AwaitedEdition {
                 case nil: nil
                 }
             },
+            sharedOn: fields.sharedOn?.asDomain,
             favoriteAuthor: fields.favoriteAuthor
         )
     }

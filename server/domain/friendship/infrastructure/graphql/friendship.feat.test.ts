@@ -894,6 +894,24 @@ describe("taking a book off a friend's shelf", () => {
     expect(result.data?.addFriendBook).toMatchObject({ status: 'READ' })
   })
 
+  // "Ne pas partager" ticked in the menu: the copy is never seen in between.
+  test('catalogues it hidden from the first write when asked, shared otherwise', async () => {
+    const dune = idOf(await addBook(alice, 'title: "Dune"'))
+    const hyperion = idOf(await addBook(alice, 'title: "Hyperion"'))
+    await befriend()
+
+    const kept = await as(bob)(
+      `mutation { addFriendBook(userId: "alice", bookId: "${dune}", status: TO_READ, hidden: true) { hidden } }`,
+    )
+    const shared = await as(bob)(
+      `mutation { addFriendBook(userId: "alice", bookId: "${hyperion}", status: TO_READ) { hidden } }`,
+    )
+
+    expect(kept.errors).toBeUndefined()
+    expect(kept.data?.addFriendBook).toEqual({ hidden: true })
+    expect(shared.data?.addFriendBook).toEqual({ hidden: false })
+  })
+
   // A reader who never listens takes a friend's recording as a book.
   test("takes it in the reader's format, leaving the other medium's facts behind", async () => {
     const heard = idOf(
@@ -1133,9 +1151,10 @@ describe('what the friends love, for Découvrir', () => {
 
     // Friendships only: bob's library was cached by the first opening and
     // validated by one `users/{bob}` read alongside alice's profile, hearts
-    // projection, two author catalogues, and the single chosen-covers index.
+    // projection, the single `author-portraits/current` index (down from 2
+    // author reads), and the single chosen-covers index.
     expect(fake.queryReads - before.queries).toBe(1)
-    expect(fake.docReads - before.docs).toBe(1 + 1 + 1 + 2 + 1)
+    expect(fake.docReads - before.docs).toBe(1 + 1 + 1 + 1 + 1)
   })
 })
 
@@ -1156,6 +1175,7 @@ describe("taking a friend's printed book as an audiobook", () => {
     authors: [{ name: 'Dan Simmons' }],
     narrators: [{ name: 'Jean-Christophe Lebert' }],
     runtime_length_min: 1260,
+    publisher_name: 'Audiolib',
   }
 
   const printedBook = async () => {
@@ -1176,11 +1196,12 @@ describe("taking a friend's printed book as an audiobook", () => {
     expect((await audio(bookId)).data?.friendBookAudio).toBe('AVAILABLE')
 
     const copied = await as(bob)(
-      `mutation { addFriendBook(userId: "alice", bookId: "${bookId}", status: TO_READ, format: AUDIOBOOK) { format narrators durationMinutes } }`,
+      `mutation { addFriendBook(userId: "alice", bookId: "${bookId}", status: TO_READ, format: AUDIOBOOK) { format publisher narrators durationMinutes } }`,
     )
     expect(copied.errors).toBeUndefined()
     expect(copied.data?.addFriendBook).toEqual({
       format: 'AUDIOBOOK',
+      publisher: 'Audiolib',
       narrators: ['Jean-Christophe Lebert'],
       durationMinutes: 1260,
     })

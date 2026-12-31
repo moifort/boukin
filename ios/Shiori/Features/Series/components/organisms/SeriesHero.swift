@@ -82,7 +82,7 @@ struct SeriesHero<Actions: View>: View {
     }
 
     private func cover(_ book: Book) -> some View {
-        BookCover(book: book, width: Self.coverWidth, showsFormatBadge: false)
+        BookCover(book: book, width: Self.coverWidth, showsAudioTag: false)
             .shadow(color: .black.opacity(0.6), radius: 16, y: 18)
     }
 

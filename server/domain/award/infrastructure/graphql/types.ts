@@ -27,6 +27,11 @@ export const AwardEnum = builder.enumType('Award', {
       description: 'The World Fantasy Award for Best Novel.',
     },
     GONCOURT: { value: 'goncourt', description: 'The Prix Goncourt, crowning a French novel.' },
+    GOODREADS: {
+      value: 'goodreads',
+      description:
+        'The Goodreads Choice Awards, voted by the site’s readers: given by `readersChoice` alone.',
+    },
   } as const,
 })
 
@@ -39,6 +44,66 @@ export const AwardCategoryEnum = builder.enumType('AwardCategory', {
       description: 'Best science fiction novel.',
     },
     FANTASY_NOVEL: { value: 'fantasy-novel', description: 'Best fantasy novel.' },
+    FICTION: {
+      value: 'fiction',
+      description: 'Fiction, voted by Goodreads’ readers.',
+    },
+    HISTORICAL_FICTION: {
+      value: 'historical-fiction',
+      description: 'Historical fiction, voted by Goodreads’ readers.',
+    },
+    MYSTERY_THRILLER: {
+      value: 'mystery-thriller',
+      description: 'Mystery and thriller, voted by Goodreads’ readers.',
+    },
+    ROMANCE: {
+      value: 'romance',
+      description: 'Romance, voted by Goodreads’ readers.',
+    },
+    ROMANTASY: {
+      value: 'romantasy',
+      description: 'Romantasy, voted by Goodreads’ readers.',
+    },
+    FANTASY: {
+      value: 'fantasy',
+      description: 'Fantasy, voted by Goodreads’ readers.',
+    },
+    SCIENCE_FICTION: {
+      value: 'science-fiction',
+      description: 'Science fiction, voted by Goodreads’ readers.',
+    },
+    HORROR: {
+      value: 'horror',
+      description: 'Horror, voted by Goodreads’ readers.',
+    },
+    DEBUT_NOVEL: {
+      value: 'debut-novel',
+      description: 'Debut novel, voted by Goodreads’ readers.',
+    },
+    AUDIOBOOK: {
+      value: 'audiobook',
+      description: 'Audiobook, voted by Goodreads’ readers.',
+    },
+    YOUNG_ADULT_FANTASY: {
+      value: 'young-adult-fantasy',
+      description: 'Young adult fantasy and science fiction, voted by Goodreads’ readers.',
+    },
+    YOUNG_ADULT_FICTION: {
+      value: 'young-adult-fiction',
+      description: 'Young adult fiction, voted by Goodreads’ readers.',
+    },
+    NONFICTION: {
+      value: 'nonfiction',
+      description: 'Nonfiction, voted by Goodreads’ readers.',
+    },
+    MEMOIR: {
+      value: 'memoir',
+      description: 'Memoir, voted by Goodreads’ readers.',
+    },
+    HISTORY_BIOGRAPHY: {
+      value: 'history-biography',
+      description: 'History and biography, voted by Goodreads’ readers.',
+    },
   } as const,
 })
 
@@ -49,7 +114,7 @@ export const AwardMentionType = builder.objectRef<AwardMention>('AwardMention').
     category: t.field({
       type: AwardCategoryEnum,
       description: 'What the prize crowns.',
-      resolve: (mention) => categoryOf(mention.award),
+      resolve: (mention) => categoryOf(mention),
     }),
     year: t.int({
       description: 'The year it was presented, not the year the novel came out.',
@@ -158,14 +223,16 @@ export const AwardWinnerType = builder.objectRef<AwardedWorkView>('AwardWinner')
         'The formats its edition may be awaited in from its page, with ' +
         '`awaitScannedEdition`, whatever the format listed: a novel in another language ' +
         'translated and recorded, one in the app’s language recorded only — each left out ' +
-        'once out, or awaited already, in that format.',
+        'once it may be wished for out, or awaited already, in that format.',
       resolve: (view) => view.awaitableFormats,
     }),
     wishableFormats: t.field({
       type: [ReleaseFormatEnum],
       description:
         'The formats it may be wished for in from its "+ Ajouter", each in its own section: ' +
-        'the book always, its recording once found in the app’s language, out or to come.',
+        'the book always, its recording once found in the app’s language, out or to come. A ' +
+        'book in another language is awaited in the app’s instead, in every format: see ' +
+        '`awaitableFormats`.',
       resolve: (view) => view.wishableFormats,
     }),
     awaitedEditionId: t.field({

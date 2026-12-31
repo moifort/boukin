@@ -73,7 +73,7 @@ struct RecommendToFriendSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 HStack(spacing: 14) {
-                    BookCover(book: book, width: 52, showsFormatBadge: false)
+                    BookCover(book: book, width: 52, showsAudioTag: false)
                         .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(book.title)
@@ -195,7 +195,7 @@ private struct SentConfirmation: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            BookCover(book: book, width: 110, showsFormatBadge: false)
+            BookCover(book: book, width: 110, showsAudioTag: false)
                 .shadow(color: .black.opacity(0.3), radius: 14, y: 8)
                 .rotationEffect(.degrees(settled ? -4 : 0))
                 .overlay(alignment: .bottomTrailing) {

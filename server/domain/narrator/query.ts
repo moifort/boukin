@@ -17,6 +17,13 @@ export namespace NarratorQuery {
   export const byKeys = (keys: readonly NarratorKey[]): Promise<Narrator[]> =>
     repository.findManyByKeys(keys)
 
+  /** Portrait URLs for `keys`, served from the compact `narrator-portraits/current`
+   *  index (1 read per request regardless of how many narrators are listed). */
+  export const portraitsOf = (
+    keys: readonly NarratorKey[],
+  ): Promise<Map<NarratorKey, PortraitUrl>> =>
+    keys.length === 0 ? Promise.resolve(new Map()) : repository.findPortraits(keys)
+
   /** The narrators the reader hearted, by key: one query a request. */
   export const favoriteKeys = async (userId: UserId): Promise<Set<NarratorKey>> =>
     new Set(

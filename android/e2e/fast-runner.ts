@@ -477,6 +477,15 @@ export function screenSignature(nodes: UiNode[]): string {
   return parts.join("\n");
 }
 
+const isStillThere = (node: UiNode, now: UiNode[]) =>
+  now.some((n) => n.text === node.text && n.contentDesc === node.contentDesc && sameBounds(n, node));
+
+/** Whether at least half of what was named on the screen is still at its place. */
+export function isSamePage(before: UiNode[], now: UiNode[]): boolean {
+  const named = before.filter((n) => n.text || n.contentDesc);
+  return named.filter((n) => isStillThere(n, now)).length * 2 >= named.length;
+}
+
 function sameBounds(a: UiNode | null, b: UiNode | null): boolean {
   if (!a || !b) return false;
   return (
@@ -542,6 +551,9 @@ export class AndroidFastDriver {
   defaultIme = "";
   maestroImeEnabled = false;
   private lastLook = "";
+  /** How often the phone was asked what it shows, and how often it named no window: a blind run waits every rest out. */
+  looks = 0;
+  blindLooks = 0;
 
   /** Where the run's time goes, by kind of wait, printed at its end. */
   readonly spent: Record<string, { times: number; ms: number }> = {};
@@ -691,6 +703,11 @@ export class AndroidFastDriver {
   async connect(reuseExisting = true): Promise<void> {
     this.adb(["forward", `tcp:${this.port}`, `tcp:${this.port}`]);
     this.defaultIme = this.adbShell("settings get secure default_input_method");
+    // Displays are counted, never named: a window's title may be another app's.
+    const focuses = this.adbShell("dumpsys window 2>/dev/null | grep -o 'mCurrentFocus=[A-Za-z]*'").split("\n").filter(Boolean);
+    if (focuses.length > 1) {
+      console.log(`The phone has ${focuses.length} displays, a mirror is open: ${focuses.map((line) => line.trim().split("=")[1]).join(", ")}`);
+    }
 
     if (reuseExisting) {
       try {
@@ -773,17 +790,42 @@ export class AndroidFastDriver {
   /**
    * The frames the app has drawn and the window that has the focus (~0.1 s). While neither moves the
    * screen is the same, so a tree read before still holds. Empty while no window has the focus.
+   * Each display has its own line: a mirror of the phone (scrcpy) adds one, `mCurrentFocus=null`,
+   * which can come first. Only a line that names a window counts.
    */
   async state(): Promise<string> {
     const out = await this.adbShellAsync(
-      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 mCurrentFocus; wait`,
+      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus=Window'; wait`,
     );
     const focus = /mCurrentFocus=Window\{([^}]*)\}/.exec(out)?.[1];
+    this.looks++;
+    if (!focus) this.blindLooks++;
     return focus ? `${/frames rendered: (\d+)/.exec(out)?.[1] ?? "-"} ${focus}` : "";
   }
 
-  /** Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. */
+  /**
+   * The owner's own Boukin on the same phone, with the same words on its screens. A `back` too many
+   * uncovers it, and the journey would go on in the owner's library.
+   */
+  get ownersApp(): string | null {
+    return this.appId.endsWith(".e2e") ? this.appId.slice(0, -".e2e".length) : null;
+  }
+
+  /**
+   * Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. Never
+   * rests on the owner's app: the app under test is brought back over it first.
+   */
   async quiet(maxMs = 1500): Promise<{ rest: boolean; state: string }> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const looked = await this.settled(maxMs);
+      if (!this.ownersApp || !looked.state.includes(` ${this.ownersApp}/`)) return looked;
+      console.log("The owner's app was in front: the app under test is brought back over it");
+      await this.launchApp(this.appId, { stopApp: false });
+    }
+    throw new Error("The owner's app stays in front of the app under test");
+  }
+
+  private async settled(maxMs: number): Promise<{ rest: boolean; state: string }> {
     const deadline = Date.now() + maxMs;
     // What the last action's answer was read as counts for the first look.
     let state = this.lastLook || (await this.state());
@@ -806,7 +848,8 @@ export class AndroidFastDriver {
     if (seen?.rest && Date.now() - seen.at < 2500 && (await this.state()) === seen.state) return seen;
     const { rest, state } = await this.timed("waiting for the screen to rest", () => this.quiet(450));
     // The state is taken before the reading: whatever is drawn during it makes the next look read again.
-    const nodes = await this.timed("reading the screen", () => this.viewHierarchy());
+    const read = await this.timed("reading the screen", () => this.viewHierarchy());
+    const nodes = read.filter((node) => node.packageName !== this.ownersApp);
     this.seen = { nodes, state, rest: rest && state.includes(`${this.appId}/`), at: Date.now() };
     return this.seen;
   }
@@ -1040,6 +1083,8 @@ export class FlowRunner {
   pendingWrites: Promise<void>[] = [];
   /** When a share sheet's Copy was last tapped: Android then floats a card over the screen's bottom. */
   copiedAt = 0;
+  /** How long what was tapped may stay before the tap is held to be lost. */
+  lostTapMs = 3000;
 
   constructor(driver: AndroidFastDriver, flowArtifactDir: string) {
     this.driver = driver;
@@ -1131,6 +1176,55 @@ export class FlowRunner {
         if (again && (sameBounds(node, again) || Date.now() >= deadline)) return again;
       } else if (Date.now() >= deadline) return null;
     }
+  }
+
+  /**
+   * What to tap, once it takes a tap: a page draws a name before its record is there, and the link
+   * under it only comes with the record. What never says it can be tapped is tapped all the same.
+   */
+  private async elementToTap(sel: string | SelectorObj, optional: boolean): Promise<UiNode | null> {
+    const deadline = Date.now() + (optional ? 0 : this.lostTapMs);
+    let target = await this.restingElement(sel, optional ? 1000 : 17000);
+    while (target && !hasEffectiveClickable(target) && Date.now() < deadline) {
+      target = (await this.restingElement(sel, 1000)) ?? target;
+    }
+    if (target && !optional && !hasEffectiveClickable(target)) {
+      console.log(`Tapped though not said to be clickable: ${this.formatSelectorForLog(sel)}`);
+    }
+    return target;
+  }
+
+  /**
+   * A list that reloads as it is tapped can lose the tap: a cover still at its place seconds after
+   * the tap that opens it is tapped again. Asked for by the flow (Maestro's `retryTapIfNoChange`),
+   * only where a second tap can do no harm: what opens a page, never a switch nor a button that sends.
+   * A volume's page shows « Tome 2 » where the series' page did: the rest of the screen has to be there too.
+   */
+  private async tapAgainWhileThere(tapped: UiNode, before: UiNode[], x: number, y: number): Promise<void> {
+    for (let again = 0; again < 2; again++) {
+      const deadline = Date.now() + this.lostTapMs;
+      while (true) {
+        const { nodes } = await this.driver.screen();
+        if (!isStillThere(tapped, nodes) || !isSamePage(before, nodes)) return;
+        if (Date.now() >= deadline) break;
+      }
+      // Shows whether the page was still there or only said to be.
+      await this.keepScreen(`step-${String(this.seq).padStart(3, "0")}-lost-tap-${again + 1}`).catch(() => {});
+      console.log(`Tapped again, the first tap was lost: "${tapped.text || tapped.contentDesc}"`);
+      await this.driver.tap(x, y);
+    }
+  }
+
+  /** Keeps the screen, and what the app shows on it as text (its own nodes only: a system sheet lists the phone's contacts and accounts). */
+  async keepScreen(name: string): Promise<void> {
+    const file = path.join(this.flowArtifactDir, "screenshots", name);
+    await this.driver.quiet();
+    this.pendingWrites.push((await this.driver.screenshotTo(`${file}.png`)).saved);
+    const shown = (await this.driver.viewHierarchy())
+      .filter((n) => n.packageName === this.driver.appId && (n.text || n.contentDesc || n.resourceId))
+      .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.txt`, `${shown.join("\n")}\n`);
   }
 
   /** Waits for a text field to hold the focus: text sent before it is lost, or lands in the previous one. */
@@ -1250,10 +1344,11 @@ export class FlowRunner {
 
           let x: number;
           let y: number;
+          let tapped: UiNode | null = null;
           if (hasOnlyPoint) {
             [x, y] = parsePercentPoint(sel.point!, this.driver.width, this.driver.height);
           } else {
-            let target = await this.restingElement(sel, sel.optional ? 1000 : 17000);
+            let target = await this.elementToTap(sel, Boolean(sel.optional));
             if (!target) {
               if (sel.optional) {
                 this.record(this.toVideoMaskCommand(name, arg), "SKIPPED", ts, depth);
@@ -1274,6 +1369,7 @@ export class FlowRunner {
                 target = (await this.restingElement(sel, 3000)) ?? target;
               }
             }
+            tapped = target;
             x = target.bounds.cx;
             y = target.bounds.cy;
             if (sel.point) {
@@ -1281,10 +1377,12 @@ export class FlowRunner {
             }
           }
           const { state } = hasOnlyPoint ? await this.driver.quiet(2000) : { state: await this.driver.state() };
+          const before = arg?.retryTapIfNoChange ? (await this.driver.screen()).nodes : [];
           await this.driver.tap(x, y);
           // The next step must not read the screen this tap is about to replace. An optional tap (a
           // tab tapped again) often changes nothing.
           await this.driver.waitForChange(state, sel.optional ? 250 : 1000);
+          if (tapped && arg?.retryTapIfNoChange) await this.tapAgainWhileThere(tapped, before, x, y);
           // Android's share sheet writes the clipboard on its own time before it closes.
           if (sel.id?.includes("intentresolver:id/copy")) {
             await Bun.sleep(450);
@@ -1702,13 +1800,7 @@ async function main() {
         // The failed screen, outside takeScreenshot/, and what the app shows on it as text (the
         // app's own nodes only: a system sheet lists the phone's contacts and accounts).
         try {
-          const failed = path.join(flowDir, "screenshots", `step-${String(runner.seq).padStart(3, "0")}-failure`);
-          runner.pendingWrites.push((await driver.screenshotTo(`${failed}.png`)).saved);
-          const shown = (await driver.viewHierarchy())
-            .filter((n) => n.packageName === env.APP_ID && (n.text || n.contentDesc || n.resourceId))
-            .map((n) => `${n.bounds.x1},${n.bounds.y1} ${n.bounds.w}x${n.bounds.h} ${n.text || n.contentDesc || n.resourceId}`);
-          fs.mkdirSync(path.dirname(failed), { recursive: true });
-          fs.writeFileSync(`${failed}.txt`, `${shown.join("\n")}\n`);
+          await runner.keepScreen(`step-${String(runner.seq).padStart(3, "0")}-failure`);
         } catch {}
       } finally {
         if (Array.isArray(header.onFlowComplete)) {
@@ -1737,6 +1829,7 @@ async function main() {
     driver.close();
     const spent = Object.entries(driver.spent).sort(([, a], [, b]) => b.ms - a.ms);
     console.log(`Time: ${spent.map(([kind, { times, ms }]) => `${kind} ${Math.round(ms / 1000)}s (${times})`).join(", ")}`);
+    if (driver.blindLooks > 0) console.log(`The phone named no focused window ${driver.blindLooks} times out of ${driver.looks}`);
   }
 
   if (junitOut) {

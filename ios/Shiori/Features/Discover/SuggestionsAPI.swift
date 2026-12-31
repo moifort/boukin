@@ -65,9 +65,16 @@ struct Suggestion: Identifiable, Hashable, Sendable, Codable {
     var coverURL: URL? { release.coverURL }
     var storeURL: URL? { release.storeURL }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { release.book(id: "suggestion-\(id)") }
+
+    /// What awaiting it sends: the cover shown stands until its edition is found.
+    var awaitedDraft: BookDraft {
+        var draft = draft
+        draft.coverURL = coverURL
+        return draft
+    }
 
     /// What adding it or awaiting it sends: the original title, in the
     /// language it was written in, so the server finds the watch it is read

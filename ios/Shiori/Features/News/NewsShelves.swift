@@ -171,8 +171,9 @@ struct NewsShelves: Hashable, Sendable {
 
         // To come: a series' next volume once, an author's book, an edition
         // awaited; a narrator's recording is the narrators' rail's. The day
-        // is in the box on the cover; what has none says "Annoncé" in its
-        // foot, a series' volume included, never its number.
+        // is in the box on the cover, who announces it in its foot; what has
+        // no day says "Annoncé" there, a series' volume included, never its
+        // number.
         var seenComing = Set<String>()
         self.upcoming = Array(ahead
             .filter { $0.source != .narrator }
@@ -184,7 +185,7 @@ struct NewsShelves: Hashable, Sendable {
             .map { release in
                 NewsShelfItem(
                     card: .upcoming(release),
-                    caption: release.date == nil ? String(localized: "Annoncé") : ""
+                    caption: release.date == nil ? String(localized: "Annoncé") : release.announcer ?? ""
                 )
             })
 
@@ -391,6 +392,13 @@ extension NewsShelfItem {
         case let .friend(move): Self.isoDay(move.lead.at)
         case .suggestion, .award, .acclaimed: nil
         }
+    }
+
+    /// Who announces a release to come, beside a large card's tags; nil for
+    /// one out.
+    var announcer: String? {
+        guard standing == nil, case let .upcoming(release) = card else { return nil }
+        return release.announcer
     }
 
     /// An edition the reader awaits already: its card says it is in the wish

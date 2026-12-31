@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Shiori"
-include(":app")
+include(":graphql", ":app")

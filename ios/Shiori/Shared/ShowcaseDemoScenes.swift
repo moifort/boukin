@@ -61,6 +61,7 @@ struct ShowcaseDemoSync: View {
             let beats = 24
             let pace = (step.duration ?? 0.8) / Double(beats)
             Task {
+                // never cancelled: nothing holds this task, the last beat ends it
                 for beat in 1...beats {
                     counts[id] = total * beat / beats
                     try? await Task.sleep(for: .seconds(pace))

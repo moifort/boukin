@@ -401,7 +401,7 @@ struct SeriesPage: View {
     /// tap opens its page, the page of a book not in the library, and a long
     /// press offers to add it at once; announced, its day replaces its number, in
     /// white like the others, and a tap opens its page once the release watch
-    /// found one.
+    /// found one. On a friend's shelf the page opens alike, with no long press.
     @ViewBuilder
     private func missingPoster(_ volume: Volume, author: String) -> some View {
         // The edition opened names it and dates it when the release watch
@@ -465,17 +465,12 @@ struct SeriesPage: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label)
             }
-        } else if friend != nil {
-            // A volume the friend lacks: nothing is offered.
-            cover
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(label)
         } else {
             if let page = unownedVolume(volume) {
                 Button { Task { await onAction(.openAnnounced(page)) } } label: { cover }
                     .buttonStyle(.plain)
                     .allowsHitTesting(addingTitle == nil)
-                    .contextMenu { addActions(volume, author: author) }
+                    .contextMenu { if friend == nil { addActions(volume, author: author) } }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label)
                     .accessibilityAddTraits(.isButton)
@@ -490,7 +485,7 @@ struct SeriesPage: View {
                 Button { Task { await onAction(.openAnnex(annex)) } } label: { cover }
                     .buttonStyle(.plain)
                     .allowsHitTesting(addingTitle == nil)
-                    .contextMenu { addActions(volume, author: author) }
+                    .contextMenu { if friend == nil { addActions(volume, author: author) } }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(label)
                     .accessibilityAddTraits(.isButton)

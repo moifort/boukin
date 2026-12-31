@@ -15,7 +15,7 @@ struct FriendWishPage: View {
     let friendAvatar: AccountAvatar
     /// The wish once described, as a book's page draws it.
     let shown: Book
-    let storeURL: URL?
+    let store: UnownedBookStore?
     let isDescribing: Bool
     var taken: TakenState? = nil
     var isWished = false
@@ -25,9 +25,11 @@ struct FriendWishPage: View {
     var onClose: () -> Void = {}
     /// The pile, the books read or the wishlist, in the format of the
     /// menu's section: « Livre » or « Livre audio ».
-    let onAdd: (UnownedBookAddition, BookFormat) async -> Void
+    let onAdd: (UnownedBookAddition, BookFormat, _ hidden: Bool) async -> Void
     var onUndo: () async -> Void = {}
     let onToggleWish: () async -> Void
+    /// The recording of a book in another language, awaited in the app's.
+    var onAwait: (ReleaseFormat) async -> Void = { _ in }
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
     /// The saga's catalogue is being built: covers wait in the row.
@@ -47,11 +49,11 @@ struct FriendWishPage: View {
             book: shown,
             releaseDate: nil,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: wish.format == .audiobook) },
+            store: store,
             isAlerted: false,
             state: state,
             isOut: true,
-            isAdded: taken != nil,
+            isAdded: isAdded,
             sagaName: shown.series?.name,
             sagaVolumes: sagaVolumes,
             isCataloguingSaga: isCataloguingSaga,
@@ -65,20 +67,32 @@ struct FriendWishPage: View {
             taken: taken,
             onUndo: onUndo,
             refusals: refusals,
+            onAwait: onAwait,
             onToggleBell: {},
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover
         )
+        // Drawn below instead, left of the friend's name.
+        .environment(\.putAwayPage, nil)
         // Whose list it is, in the bar, as a friend's book page says whose book it is.
         .toolbar {
+            PutAwayToolbarItem(standsApart: true)
             ToolbarItem(placement: .topBarTrailing) {
                 FriendToolbarTag(name: friendName, avatar: friendAvatar, onOpen: onOpenFriend)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("Chez \(friendName)"))
                     .accessibilityIdentifier("friend-book-owner")
             }
+        }
+    }
+
+    /// On the shelf from here: an edition awaited is on the wish list.
+    private var isAdded: Bool {
+        switch taken {
+        case .toRead, .read: true
+        default: false
         }
     }
 
@@ -99,10 +113,10 @@ struct FriendWishPage: View {
             friendName: "Camille",
             friendAvatar: .initials,
             shown: Wish.previews[0].release.book(id: "wish-\(Wish.previews[0].id)"),
-            storeURL: nil,
+            store: nil,
             isDescribing: false,
             showsClose: false,
-            onAdd: { _, _ in },
+            onAdd: { _, _, _ in },
             onToggleWish: {}
         )
     }

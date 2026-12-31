@@ -7,7 +7,7 @@ import { addressFromCloudflare, fetchFromAddress } from '~/utils/dns-over-https'
 import { isTimeout, USER_AGENT } from '~/utils/fetch'
 import { isPresent, optionally } from '~/utils/input'
 import { slugify } from '~/utils/slug'
-import { hasTimedOut, rememberTimeout } from '~/utils/timed-out-sources'
+import { hasTimedOut, rememberThrottling, rememberTimeout } from '~/utils/timed-out-sources'
 
 const logger = createLogger('bnf')
 
@@ -55,8 +55,9 @@ export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEditio
   const query = `bib.title all "${cqlWords(words)}" and bib.author all "${cqlWords(surnameOf(book.author))}"`
   try {
     const response = await answered(sruUrlOf(query))
+    if (response.status === 429) rememberThrottling('bnf')
     if (!response.ok) {
-      logger.warn('BnF lookup failed', { status: response.status, title: book.title })
+      logger.warn('BnF lookup failed', { status: response.status, typed: { title: book.title } })
       return []
     }
     return editionsIn(await response.text())
@@ -64,8 +65,8 @@ export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEditio
     // Running out of time is the cutoff above doing its job, not a failure to look into.
     if (isTimeout(error)) {
       rememberTimeout('bnf')
-      logger.info('BnF lookup timed out', { title: book.title })
-    } else logger.warn('BnF lookup failed', { error, title: book.title })
+      logger.info('BnF lookup timed out', { typed: { title: book.title } })
+    } else logger.warn('BnF lookup failed', { error, typed: { title: book.title } })
     return []
   }
 }
@@ -102,14 +103,15 @@ export const bnfTranslationsOf = async (original: {
     if (!response.ok) {
       logger.warn('BnF translation lookup failed', {
         status: response.status,
-        title: original.title,
+        typed: { title: original.title },
       })
       return 'unreachable'
     }
     return translationsIn(await response.text(), original.title)
   } catch (error) {
-    if (isTimeout(error)) logger.info('BnF translation lookup timed out', { title: original.title })
-    else logger.warn('BnF translation lookup failed', { error, title: original.title })
+    if (isTimeout(error))
+      logger.info('BnF translation lookup timed out', { typed: { title: original.title } })
+    else logger.warn('BnF translation lookup failed', { error, typed: { title: original.title } })
     return 'unreachable'
   }
 }

@@ -62,7 +62,7 @@ struct HomeHero: View {
         VStack(alignment: .leading, spacing: 16) {
             Button { onOpen(suggestion) } label: {
                 HStack(alignment: .bottom, spacing: 16) {
-                    BookCover(book: suggestion.tile, width: isWide ? 120 : 100)
+                    BookCover(book: suggestion.tile, width: isWide ? 120 : 100, showsAudioTag: false)
                         .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
                     VStack(alignment: .leading, spacing: 5) {
                         Label(MonthlyDiscoveries.badge(month: MonthlyDiscoveries.month(of: date)), systemImage: "sparkles")
@@ -70,6 +70,8 @@ struct HomeHero: View {
                             .textCase(.uppercase)
                             .tracking(0.5)
                             .foregroundStyle(Color.primary.opacity(0.75))
+                        let tags = CoverTags(book: suggestion.tile, isFrosted: false)
+                        if !tags.isEmpty { tags }
                         Text(suggestion.title)
                             .font(.title2.weight(.bold))
                             .foregroundStyle(Color.primary)
@@ -114,7 +116,7 @@ struct HomeHero: View {
             ForEach(suggestions) { suggestion in
                 Button { onOpen(suggestion) } label: {
                     HStack(spacing: 10) {
-                        BookCover(book: suggestion.tile, width: 34, showsFormatBadge: false)
+                        BookCover(book: suggestion.tile, width: 34, showsAudioTag: false)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(suggestion.title)
                                 .font(.footnote.weight(.semibold))

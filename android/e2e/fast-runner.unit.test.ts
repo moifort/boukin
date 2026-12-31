@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  AndroidFastDriver,
   decodeProtoFields,
   encodeInt,
   encodeString,
   findMatchingNodes,
   FlowRunner,
   grpcFrame,
+  isSamePage,
   parseHierarchy,
   parsePercentPoint,
   pickNode,
@@ -140,6 +142,130 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
       {},
     )
     expect(taps).toEqual([[200, 350]])
+  })
+
+  test('a name drawn before its link is tapped once it is a link', async () => {
+    const name = (isLink: boolean) =>
+      parseHierarchy(
+        `<hierarchy><node text="Beth Brower" package="app" bounds="[0,0][200,50]" clickable="${isLink}"/></hierarchy>`,
+      )
+    let looks = 0
+    let looksAtTap = 0
+    const driver = {
+      width: 1080,
+      height: 2400,
+      screen: async () => ({ nodes: name(++looks > 3), rest: true }),
+      state: async () => '1 app/Main',
+      waitForChange: async () => {},
+      tap: async () => {
+        looksAtTap = looks
+      },
+    }
+    const runner = new FlowRunner(driver as never, '/tmp/fast-runner-test')
+    await runner.runCommands([{ tapOn: 'Beth Brower' }], '/tmp', {})
+    expect(looksAtTap).toBe(4)
+  })
+
+  const opening = async (lostTaps: number, tapOn: unknown) => {
+    let taps = 0
+    const driver = {
+      width: 1080,
+      height: 2400,
+      viewHierarchy: async () => screen(300),
+      screen: async () => ({ nodes: taps > lostTaps ? [] : screen(300), rest: true }),
+      state: async () => '1 app/Main',
+      waitForChange: async () => {},
+      tap: async () => {
+        taps++
+      },
+    }
+    const runner = new FlowRunner(driver as never, '/tmp/fast-runner-test')
+    runner.lostTapMs = 5
+    await runner.runCommands([{ tapOn }], '/tmp', {})
+    return taps
+  }
+
+  test('a lost tap is made again, twice at most, only where the flow allows it', async () => {
+    const allowed = { text: 'Compte A', retryTapIfNoChange: true }
+    expect(await opening(0, allowed)).toBe(1)
+    expect(await opening(1, allowed)).toBe(2)
+    expect(await opening(9, allowed)).toBe(3)
+    expect(await opening(1, 'Compte A')).toBe(1)
+  })
+
+  test('a page that shows what was tapped at the same place is another page', () => {
+    const at = (text: string, y: number) =>
+      parseHierarchy(
+        `<hierarchy><node text="${text}" package="app" bounds="[0,${y}][100,${y + 40}]" /></hierarchy>`,
+      )
+    const series = [...at('TOMES', 300), ...at('Tome 1', 1446), ...at('Tome 2', 1500), ...at('Trier', 1700)]
+    const book = [...at('Lu', 812), ...at('Tome 2', 1500), ...at('Informations', 1618)]
+    expect(isSamePage(series, book)).toBe(false)
+    expect(isSamePage(series, series)).toBe(true)
+    expect(isSamePage(series, series.slice(1))).toBe(true)
+  })
+
+  describe('a phone mirrored by another tool', () => {
+    /** Answers `dumpsys window` as the phone does, through the very `grep` of the command. */
+    const driverSeeing = (focuses: string[]) => {
+      const driver = new AndroidFastDriver('serial')
+      driver.appId = 'com.polyforms.shiori.app.e2e'
+      driver.adbShellAsync = async (cmd) => {
+        const wanted = /grep -m1 '?(mCurrentFocus[^';]*)'?/.exec(cmd)?.[1] ?? ''
+        const line = focuses.find((focus) => focus.includes(wanted))
+        return ['Total frames rendered: 42', line].filter(Boolean).join('\n')
+      }
+      return driver
+    }
+    const app = 'mCurrentFocus=Window{1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity}'
+
+    test('is at rest although the mirror, listed first, has no focus', async () => {
+      const driver = driverSeeing(['mCurrentFocus=null', app])
+      expect(await driver.quiet(50)).toEqual({
+        rest: true,
+        state: '42 1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity',
+      })
+      expect(driver.blindLooks).toBe(0)
+    })
+
+    test('says so when no display has a focused window', async () => {
+      const driver = driverSeeing(['mCurrentFocus=null'])
+      expect((await driver.quiet(0)).rest).toBe(false)
+      expect(driver.blindLooks).toBe(driver.looks)
+    })
+  })
+
+  describe("the owner's own Boukin on the same phone", () => {
+    const phone = (staysInFront = false) => {
+      const driver = new AndroidFastDriver('test')
+      driver.appId = 'com.polyforms.shiori.app.e2e'
+      const launched: string[] = []
+      driver.state = async () =>
+        launched.length > 0 && !staysInFront
+          ? '7 w u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity'
+          : '7 w u0 com.polyforms.shiori.app/com.polyforms.shiori.MainActivity'
+      driver.launchApp = async (appId) => {
+        launched.push(appId)
+      }
+      driver.viewHierarchy = async () =>
+        parseHierarchy(`<hierarchy>
+          <node text="Réglages" package="com.polyforms.shiori.app" bounds="[0,0][100,50]" clickable="true"/>
+          <node text="Accueil" package="com.polyforms.shiori.app.e2e" bounds="[0,60][100,90]"/>
+        </hierarchy>`)
+      return { driver, launched }
+    }
+
+    test('is never read: the app under test comes back over it', async () => {
+      const { driver, launched } = phone()
+      const { nodes } = await driver.screen()
+      expect(launched).toEqual(['com.polyforms.shiori.app.e2e'])
+      expect(nodes.map(({ text }) => text)).toEqual(['Accueil'])
+    })
+
+    test('stops the journey when it stays in front', async () => {
+      const { driver } = phone(true)
+      expect(driver.screen()).rejects.toThrow("The owner's app stays in front")
+    })
   })
 
   test('a raw capture becomes a valid PNG', async () => {

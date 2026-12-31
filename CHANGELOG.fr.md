@@ -2,6 +2,15 @@
 
 Traduction française de `CHANGELOG.md`, qui fait foi. Les deux fichiers avancent ensemble.
 
+## 1.5 (2026.12.29)
+
+- **Liste d'envies** : rangée selon ce qui est disponible, ce qui va paraître et ce qui n'est pas encore sorti, avec un aperçu sur l'accueil.
+- **Influenceurs** : une page pour chaque compte qui vous a fait découvrir un livre, avec tout ce qu'il a recommandé.
+- **Découvrir** : une page par genre, les lauréats des Goodreads Choice Awards, et des auteurs et narrateurs à suivre d'un cœur.
+- **Scan** : si le livre est déjà dans votre bibliothèque ou dans vos envies, la fiche le dit. Une fiche peut être mise de côté : sa couverture flotte à l'écran, et un appui la rouvre.
+- **Amis** : « Ils ont aimé » réunit leurs derniers coups de cœur. « Ne pas partager » garde un livre pour vous dès l'ajout.
+- **Et aussi** : la note des lecteurs de Goodreads, qui vous a conseillé ou offert un livre, même encore dans vos envies, vos listes à envoyer depuis la bibliothèque, et l'export de vos livres dans un fichier.
+
 ## 1.4 (2026.12.21)
 
 - **Vos amis** : une page pour chacun, avec ses livres, ses coups de cœur et ce qu'il lit en ce moment. Vous pouvez aussi inviter ses amis.

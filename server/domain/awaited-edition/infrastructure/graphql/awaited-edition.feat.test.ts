@@ -78,7 +78,7 @@ const shelve = async (
 
 /** What the web found of Wind and Truth, as the hourly pass would have kept
  *  it: every edition awaited below is watched already, so no model is asked. */
-const watched = (format: 'book' | 'audiobook') => {
+const watched = (format: 'book' | 'audiobook', announced?: Record<string, unknown>) => {
   const key = `wind-and-truth--brandon-sanderson--${format}--fr`
   fake.seed('releases', key, {
     key,
@@ -88,7 +88,7 @@ const watched = (format: 'book' | 'audiobook') => {
     format,
     language: 'fr',
     checkedAt: new Date(),
-    found: {
+    found: announced ?? {
       title: 'Vent et vérité',
       date: '2026-09-20',
       ...(format === 'audiobook' ? { asin: 'B0DM67WR2V' } : {}),
@@ -145,6 +145,30 @@ describe('awaiting a book of one’s own', () => {
     expect(result.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT')
   })
 
+  test('records who recommended an edition, and only on the reader’s own', async () => {
+    const bookId = await shelve(bob, 'Wind and Truth', 'en')
+    const awaited = await as(bob)(
+      'mutation ($bookId: BookId!) { awaitBookEdition(bookId: $bookId, format: BOOK) { id } }',
+      { bookId },
+    )
+    const { id } = (awaited.data as { awaitBookEdition: { id: string } }).awaitBookEdition
+    const recommend = `mutation ($id: AwaitedEditionId!, $recommendation: RecommendationInput) {
+      setAwaitedEditionRecommendation(id: $id, recommendation: $recommendation) {
+        recommendedBy recommendation { recommenderName comment }
+      }
+    }`
+    const recommendation = { recommenderName: 'Marie', comment: 'Lis-le.' }
+
+    const refused = await as(alice)(recommend, { id, recommendation })
+    expect(refused.errors?.[0]?.extensions?.code).toBe('NOT_FOUND')
+    expect((await as(bob)(recommend, { id, recommendation })).data).toEqual({
+      setAwaitedEditionRecommendation: { recommendedBy: null, recommendation },
+    })
+    expect((await as(bob)(recommend, { id, recommendation: null })).data).toEqual({
+      setAwaitedEditionRecommendation: { recommendedBy: null, recommendation: null },
+    })
+  })
+
   test('stops awaiting an edition', async () => {
     const bookId = await shelve(bob, 'Wind and Truth', 'en')
     const awaited = await as(bob)(
@@ -161,6 +185,74 @@ describe('awaiting a book of one’s own', () => {
     expect(stopped.data?.stopAwaitingEdition).toBe(true)
     const listed = await as(bob)('{ awaitedEditions(format: BOOK) { id } }')
     expect(listed.data?.awaitedEditions).toEqual([])
+  })
+})
+
+describe('who announced an edition, and where it is ordered', () => {
+  const date = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10)
+  const seller = {
+    name: 'Lizzie',
+    pages: { fr: 'https://www.lizzie.audio/fr/wind', en: 'https://www.lizzie.audio/en/wind' },
+  }
+  const RELEASE = 'announcer publisher storeUrl seller { name url }'
+  const shown = async (format: 'book' | 'audiobook', found: Record<string, unknown>) => {
+    watched(format, { title: 'Vent et vérité', date, ...found })
+    await as(bob)(
+      `mutation ($bookId: BookId!) { awaitBookEdition(bookId: $bookId, format: ${format.toUpperCase()}) { id } }`,
+      { bookId: await shelve(bob, 'Wind and Truth', 'en') },
+    )
+    const { data, errors } = await as(bob)(
+      `{ wishlist { awaited { release { ${RELEASE} } } } wishlistReleases { announcer } }`,
+    )
+    expect(errors).toBeUndefined()
+    const { wishlist, wishlistReleases } = data as {
+      wishlist: { awaited: { release: Record<string, unknown> }[] }
+      wishlistReleases: { announcer: string | null }[]
+    }
+    const release = wishlist.awaited[0]?.release
+    // A list and the page it opens name the same one.
+    expect(wishlistReleases[0]?.announcer).toBe(release?.announcer as string)
+    return release
+  }
+
+  test('are the platform and its page in the reader’s language, never in `storeUrl`', async () => {
+    expect(await shown('audiobook', { publisher: 'Lizzie Éditeur', seller })).toEqual({
+      announcer: 'Lizzie',
+      publisher: 'Lizzie Éditeur',
+      storeUrl: null,
+      seller: { name: 'Lizzie', url: 'https://www.lizzie.audio/fr/wind' },
+    })
+  })
+
+  test('are Audible and its link as soon as it sells the recording', async () => {
+    expect(await shown('audiobook', { asin: 'B0DM67WR2V', publisher: 'Lizzie', seller })).toEqual({
+      announcer: 'Audible',
+      publisher: 'Lizzie',
+      storeUrl: 'https://www.audible.fr/pd/B0DM67WR2V',
+      seller: null,
+    })
+  })
+
+  test('are the house of a printed book and its page on Amazon', async () => {
+    expect(
+      await shown('book', { isbn13: '9782253244554', publisher: 'Le Livre de Poche', seller }),
+    ).toMatchObject({ announcer: 'Le Livre de Poche', seller: null })
+  })
+
+  test('are no seller to a reader whose store does not have it', async () => {
+    const abroad = { ...seller, pages: { en: seller.pages.en } }
+
+    expect(await shown('audiobook', { seller: abroad })).toMatchObject({
+      announcer: 'Lizzie',
+      seller: null,
+    })
+  })
+
+  test('are nobody once it is out', async () => {
+    expect(await shown('audiobook', { date: '2026-09-20', seller })).toMatchObject({
+      announcer: null,
+      seller: { name: 'Lizzie' },
+    })
   })
 })
 
@@ -204,6 +296,30 @@ describe('awaiting a book from a scan, without adding it', () => {
     expect((await as(alice)(WANTED)).data?.draftWantedFormats).toEqual([])
   })
 
+  test('says what the reader keeps of the scan’s book, for its review to open', async () => {
+    await as(bob)(AWAIT_SCANNED, { book: scanned })
+    await as(bob)(
+      `mutation { wishBook(book: { title: "Wind and Truth", authors: ["Brandon Sanderson"], format: BOOK }, origin: DISCOVERY) { id } }`,
+    )
+    const HOLDINGS = `query { draftHoldings(title: "Wind and Truth", author: "Brandon Sanderson") {
+      ownedCopy { title } wish { title format } awaited { title format state }
+    } }`
+
+    const kept = await as(bob)(HOLDINGS)
+
+    expect(kept.errors).toBeUndefined()
+    expect(kept.data?.draftHoldings).toEqual({
+      ownedCopy: null,
+      wish: { title: 'Wind and Truth', format: 'BOOK' },
+      awaited: [{ title: 'Vent et vérité', format: 'AUDIOBOOK', state: 'AVAILABLE' }],
+    })
+    expect((await as(alice)(HOLDINGS)).data?.draftHoldings).toEqual({
+      ownedCopy: null,
+      wish: null,
+      awaited: [],
+    })
+  })
+
   test('draws it in the wishlist with the catalogue’s cover when it brings none', async () => {
     // 2026-12-06: awaited from Découvrir, whose page drew Open Library's cover.
     await as(bob)(AWAIT_SCANNED, {
@@ -241,6 +357,27 @@ describe('awaiting a book from a scan, without adding it', () => {
     const originOf = (title: string) => awaited.find((edition) => edition.title === title)?.origin
     expect(originOf('Vent et vérité')).toBe('DISCOVERY')
     expect(awaited.filter((edition) => edition.origin === null)).toHaveLength(1)
+  })
+
+  test('says the network a shared screenshot came from, until awaited from elsewhere', async () => {
+    const awaitFrom = (from: string) =>
+      as(bob)(
+        `mutation ($book: ScannedBookInput!) {
+          awaitScannedEdition(book: $book, format: AUDIOBOOK, ${from}) { origin sharedOn }
+        }`,
+        { book: scanned },
+      )
+    const listed = async () => (await as(bob)('{ wishlist { awaited { sharedOn } } }')).data
+
+    expect((await awaitFrom('origin: SCAN, sharedOn: TIKTOK')).data).toEqual({
+      awaitScannedEdition: { origin: 'SCAN', sharedOn: 'TIKTOK' },
+    })
+    expect(await listed()).toEqual({ wishlist: { awaited: [{ sharedOn: 'TIKTOK' }] } })
+
+    expect((await awaitFrom('origin: DISCOVERY, sharedOn: TIKTOK')).data).toEqual({
+      awaitScannedEdition: { origin: 'DISCOVERY', sharedOn: null },
+    })
+    expect(await listed()).toEqual({ wishlist: { awaited: [{ sharedOn: null }] } })
   })
 
   test('refuses a friend’s origin, awaited with its own mutation', async () => {

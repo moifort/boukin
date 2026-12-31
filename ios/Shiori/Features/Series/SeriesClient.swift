@@ -9,9 +9,10 @@ struct SeriesClient: Sendable {
     var screen: @Sendable (_ id: String, SeriesProposal?) async throws -> SeriesScreenData
     /// The catalogue the AI builds for a saga the screen found awaiting one.
     var catalogue: @Sendable (_ id: String, SeriesProposal?) async throws -> BookSeries?
-    /// A saga opened from a friend's shelf: the catalogue, and where they stand.
+    /// A saga opened from a friend's shelf: the catalogue, where they stand, and
+    /// the reader's own volumes of it.
     var friendScreen: @Sendable (_ friendId: String, _ seriesId: String)
-        async throws -> (series: BookSeries?, saga: FriendSaga?)
+        async throws -> (series: BookSeries?, saga: FriendSaga?, mine: [Book])
     var releases: @Sendable (_ seriesId: String) async throws -> SagaReleases
     /// Looks the saga up on the web in an edition nobody watched yet.
     var lookUpReleases: @Sendable (_ seriesId: String) async throws -> SagaReleases
@@ -27,7 +28,7 @@ struct SeriesClient: Sendable {
     var updateBook: @Sendable (_ id: String, BookCorrection) async throws -> Book
     var setStatus: @Sendable (_ id: String, ReadingStatus) async throws -> Book
     /// Audible's own record of a volume, through the reader's account.
-    var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int) async throws -> Book
+    var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int, _ hidden: Bool) async throws -> Book
     /// "Look the book up, then add it".
     var addBook: @Sendable (BookDraft, BookAddition.LookUp?) async throws -> Book
     var subgenres: @Sendable () async throws -> [String]
@@ -57,7 +58,7 @@ extension SeriesClient {
         merge: { _ = try await SeriesAPI.merge(seriesId: $0, into: $1) },
         updateBook: { try await BookAPI.update(id: $0, correction: $1) },
         setStatus: { try await BookAPI.setStatus(id: $0, status: $1) },
-        addAudibleVolume: { try await SeriesAPI.addAudibleVolume(seriesId: $0, volume: $1) },
+        addAudibleVolume: { try await SeriesAPI.addAudibleVolume(seriesId: $0, volume: $1, hidden: $2) },
         addBook: { try await BookAddition.add($0, lookingUp: $1, source: .series) },
         subgenres: { try await BookAPI.subgenres() },
         page: { try await SeriesAPI.mySeriesPage(limit: $0, after: $1) },

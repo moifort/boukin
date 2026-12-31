@@ -65,10 +65,7 @@ struct ShowcaseTips: View {
                 .discoveryTips([.awaitAudioToAdd])
             }
         case "tip-hide-scan":
-            ScanScreen(
-                start: .title("Dune"), onDismiss: {}, onAwait: { _, _ in }, onAdded: { _ in }, onWished: {},
-                client: .preview
-            )
+            ScanScreen(session: ScanSession(start: .title("Dune"), client: .preview)) { _ in }
         case "tip-hide-shelf":
             ShelfImportScreen(
                 start: .photo(ShelfImportFixtures.photo.jpegData(compressionQuality: 0.8) ?? Data()), onDismiss: {},

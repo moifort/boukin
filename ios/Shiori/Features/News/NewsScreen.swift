@@ -8,7 +8,6 @@ import SwiftUI
 struct NewsScreen: View {
     @State private var viewModel: NewsViewModel
     @State private var detail: NewsDetail?
-    @State private var showsAlerts = false
     /// A friend's pill: the Amis tab, narrowed to that friend.
     private let onShowFriend: (String) -> Void
 
@@ -16,6 +15,8 @@ struct NewsScreen: View {
         _viewModel = State(initialValue: NewsViewModel(client: client))
         self.onShowFriend = onShowFriend
     }
+
+    @Environment(BookPageDesk.self) private var pages: BookPageDesk?
 
     var body: some View {
         DetailSplit(item: $detail) {
@@ -26,31 +27,24 @@ struct NewsScreen: View {
                 hearted: viewModel.hearted,
                 isLoading: viewModel.isLoading,
                 errorMessage: viewModel.errorMessage,
-                alertsSilenced: viewModel.alertsSilenced,
                 onAction: handle
             )
-            .sheet(isPresented: $showsAlerts, onDismiss: { Task { await viewModel.loadAlerts() } }) {
-                NavigationStack {
-                    NotificationSettingsScreen(onDone: { showsAlerts = false })
-                }
-                .presentationDetents([.medium, .large])
-            }
             .pushesPlayerBook()
             // Left for another tab or a page pushed over it: the books taken
             // leave while out of sight.
-            .onDisappear { viewModel.leaveTaken(but: openedRecording) }
+            .onDisappear { viewModel.leaveTaken(but: isRecordingOpen) }
         } detail: { detail in
             detailContent(detail)
         }
-        .task { await viewModel.loadOnAppear() }
+        .task { await viewModel.loadOnAppear(but: isRecordingOpen) }
         .reloadsOnDataChange { await viewModel.load() }
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
     }
 
-    /// The recording's page acts through this screen's model.
-    private var openedRecording: String? {
-        if case let .recording(card, _) = detail { return card.key }
-        return nil
+    /// The recording's page acts through this screen's model, put away too.
+    private func isRecordingOpen(_ key: String) -> Bool {
+        if case let .recording(card, _) = detail, card.key == key { return true }
+        return pages?.holds("page-recording-\(key)") == true
     }
 
     @ViewBuilder
@@ -82,8 +76,7 @@ struct NewsScreen: View {
             NarratedRecordingScreen(
                 card: card,
                 news: news,
-                isWished: viewModel.wished.contains(card.key),
-                wishes: viewModel.wished,
+                wishes: { viewModel.wished },
                 onAction: handle
             )
         }
@@ -98,14 +91,13 @@ struct NewsScreen: View {
         case let .reconsider(card): await viewModel.reconsider(card)
         case let .hide(card): viewModel.setHidden(true, card)
         case let .undo(card, isWished): await viewModel.undo(card, isWished: isWished)
-        case let .add(card, status, format): await viewModel.add(card, status, as: format)
+        case let .add(card, status, format, hidden): await viewModel.add(card, status, as: format, hidden: hidden)
         case let .awaitEdition(card, format): await viewModel.awaitEdition(card, format)
         case let .openLibrary(destination): open(.library(destination))
         case let .openPerson(.friend(friendId)): onShowFriend(friendId)
         case let .openPerson(.author(author)): open(.author(author))
         case let .openPerson(.narrator(narrator)): open(.narrator(narrator))
         case let .heart(person, isHearted): await viewModel.heart(person, isHearted)
-        case .openAlerts: showsAlerts = true
         case .refresh: await viewModel.load()
         }
     }

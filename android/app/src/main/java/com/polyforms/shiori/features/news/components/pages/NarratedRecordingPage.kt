@@ -1,8 +1,8 @@
 package com.polyforms.shiori.features.news.components.pages
 
+import com.polyforms.shiori.shared.Book
+import com.polyforms.shiori.features.news.recording
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
@@ -30,24 +30,24 @@ fun NarratedRecordingPage(
     news: NarratorNews,
     isWished: Boolean = false,
     wishes: NewsWishes = NewsWishes(),
+    /** The recording as drawn, its narrator named in the hero and the cover picked on this page. */
+    book: Book = news.recording(),
+    onEditionCover: (String) -> Unit = {},
     onAction: suspend (NewsAction) -> Unit,
 ) {
-    // The recording, its narrator named in the hero.
-    val book = news.cover.copy(narrators = listOf(news.narrator), narratorKeys = listOf(news.narratorKey))
-    var selectedCover by androidx.compose.runtime.remember(book.id) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     UnownedBookPage(
-        book = book.copy(coverURL = selectedCover ?: book.coverURL),
-        onEditionCover = { selectedCover = it },
+        book = book,
+        onEditionCover = onEditionCover,
         releaseDate = news.date,
-        store = news.storeURL?.let { UnownedBookStore(it, isAudible = true) },
+        store = news.storeURL?.let { UnownedBookStore(it, UnownedBookStore.Seller.Audible) },
         isAlerted = false,
         isOut = true,
         isAdded = false,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAddInFormat = { addition, format ->
+        onAddInFormat = { addition, format, hidden ->
             if (addition == UnownedBookAddition.WISHLIST) {
                 onAction(NewsAction.Wish(card, if (format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK))
-            } else onAction(NewsAction.Add(card, if (addition == UnownedBookAddition.READ) CopiedStatus.READ else CopiedStatus.TO_READ, format))
+            } else onAction(NewsAction.Add(card, if (addition == UnownedBookAddition.READ) CopiedStatus.READ else CopiedStatus.TO_READ, format, hidden))
         },
         isWished = isWished,
         onToggleWish = { onAction(if (isWished) NewsAction.Unwish(card) else NewsAction.Wish(card, ReleaseFormat.AUDIOBOOK)) },

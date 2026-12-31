@@ -46,7 +46,7 @@ struct BookPage: View {
     var isCataloguingSaga = false
     var onOpenVolume: (Book) -> Void = { _ in }
     /// The page of a volume of the saga the reader lacks.
-    var onOpenLacking: ((DiscoveredVolume) -> Void)? = nil
+    var onOpenLacking: (DiscoveredVolume) -> Void = { _ in }
     /// An author's page, from the hero's author line.
     var onOpenAuthor: ((AuthorDestination) -> Void)? = nil
     /// A narrator's page, from the hero's "Lu par" line.
@@ -126,6 +126,8 @@ struct BookPage: View {
                     blocks { reading }
                         .padding(.top, 8)
                 }
+                // The first page alone says how far the book was read.
+                .environment(\.pageScroll, nil)
             }
         } single: {
             page {

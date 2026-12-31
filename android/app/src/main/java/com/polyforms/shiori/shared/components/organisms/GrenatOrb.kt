@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.organisms
 
+import com.polyforms.shiori.shared.components.styles.EffectPace
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -62,7 +63,8 @@ private fun ShaderOrb(drawn: Dp) {
             return@LaunchedEffect
         }
         val start = withFrameNanos { it }
-        everyEffectFrame { now ->
+        // Its folds move several times faster than the loop: thirty frames a second stutter.
+        everyEffectFrame(EffectPace.SMOOTH) { now ->
             val turn = (((now - start) / 1e9f) / PERIOD_SECONDS) % 1f
             phase = (FIRST_PHASE + turn * 2f * PI.toFloat()) % (2f * PI.toFloat())
         }

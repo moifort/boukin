@@ -8,6 +8,7 @@ export type CatalogueVolume = {
   number?: number
   title: string
   publishedIn?: number
+  covers?: Record<string, string>
 }
 
 /** What is wrong with one edition's catalogue, as checked by hand on the web

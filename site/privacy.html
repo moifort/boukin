@@ -34,12 +34,12 @@
   <body>
     <p class="back"><a href="./">← Boukin</a></p>
     <h1>Politique de confidentialité — Boukin</h1>
-    <p class="updated">Dernière mise à jour : 25 novembre 2026</p>
+    <p class="updated">Dernière mise à jour : 30 décembre 2026</p>
 
     <p>
       Boukin est une application de catalogue de lectures éditée par Polyforms (« nous »).
       Cette politique décrit les données que l'application traite, pourquoi, et vos droits.
-      Pour toute question : <a href="mailto:thibaut@polyforms.co">thibaut@polyforms.co</a>.
+      Pour toute question : <a href="mailto:contact@polyforms.co">contact@polyforms.co</a>.
     </p>
 
     <h2>Données que nous traitons</h2>
@@ -72,16 +72,23 @@
       </li>
       <li>
         <strong>Mesure d'usage et diagnostic.</strong> Des événements d'utilisation anonymes
-        (Google Analytics for Firebase) nous indiquent quelles fonctions servent, et les
-        rapports de plantage (Sentry) nous aident à corriger les erreurs.
+        (Google Analytics for Firebase) nous indiquent quelles fonctions servent, avec une
+        position approximative (la ville ou la région) déduite de l'adresse IP. Les rapports de
+        plantage (Sentry) nous aident à corriger les erreurs. L'application ne demande jamais
+        l'accès à la position du téléphone.
+      </li>
+      <li>
+        <strong>Suggestions de lecture (Boukin Premium).</strong> Pour proposer des livres, les
+        titres de votre bibliothèque, vos étoiles et des extraits de vos avis sont envoyés à un
+        service d'IA (Claude, d'Anthropic), sans votre nom ni votre adresse e-mail.
       </li>
     </ul>
 
     <h2>Partage entre amis</h2>
     <p>
       Lorsque vous acceptez une invitation, vous et votre ami voyez la bibliothèque de l'autre :
-      livres, statuts de lecture, étoiles et favoris. Vos notes de lecture restent privées, et
-      un livre que vous masquez n'est jamais montré. Vous pouvez retirer un ami à tout moment ;
+      livres, statuts de lecture, étoiles, favoris et ce que vous avez écrit de chaque livre. Un
+      livre que vous masquez n'est jamais montré, ni ce que vous en avez écrit. Vous pouvez retirer un ami à tout moment ;
       il ne voit alors plus rien de votre bibliothèque.
     </p>
 
@@ -102,7 +109,8 @@
     <p>
       Les données sont stockées et traitées dans l'Union européenne sur l'infrastructure Google
       Cloud (Firebase Authentication, Firestore, Cloud Run). Les photos scannées transitent par
-      Google au moment de l'analyse.
+      Google au moment de l'analyse. Anthropic peut traiter les demandes de suggestions
+      hors de l'Union européenne.
     </p>
 
     <h2 id="suppression">Conservation et suppression</h2>
@@ -117,6 +125,96 @@
     <p>
       Conformément au RGPD, vous disposez d'un droit d'accès, de rectification, de portabilité
       et de suppression de vos données. Exercez-les via l'adresse ci-dessus.
+    </p>
+    <hr />
+
+    <h1 lang="en">Privacy policy: Boukin</h1>
+    <p class="updated" lang="en">Last updated: December 30, 2026</p>
+
+    <p lang="en">
+      Boukin is a reading catalogue app published by Polyforms ("we"). This policy describes the
+      data the app processes, why, and your rights. For any question:
+      <a href="mailto:contact@polyforms.co">contact@polyforms.co</a>.
+    </p>
+
+    <h2 lang="en">Data we process</h2>
+    <ul lang="en">
+      <li>
+        <strong>Account.</strong> Sign-in goes through Sign in with Apple on iPhone and your Google
+        account on Android. We receive an anonymous identifier and, if you allow it, your name and
+        an email address (on iPhone, possibly a private relay address provided by Apple). They only
+        serve to attach your library to your account.
+      </li>
+      <li>
+        <strong>Your library.</strong> The books you add, their reading status, your ratings,
+        reviews, favorites, reading dates and the series you follow.
+      </li>
+      <li>
+        <strong>Photos of covers and shelves (scan).</strong> When you scan a cover or a shelf, the
+        photo is sent to an AI service (Google Gemini) to recognize the books. It is not used for
+        anything else.
+      </li>
+      <li>
+        <strong>Kindle and Audible connections (optional).</strong> If you link an Amazon Kindle or
+        Audible account, the sign-in credentials that service issues are encrypted before they are
+        stored and only serve to import and sync your books. You can remove them in the settings.
+      </li>
+      <li>
+        <strong>Notifications (optional).</strong> A device identifier lets us tell you when a
+        volume you are waiting for comes out.
+      </li>
+      <li>
+        <strong>Usage and diagnostics.</strong> Anonymous usage events (Google Analytics for
+        Firebase) tell us which features are used, with an approximate location (city or region)
+        derived from the IP address. Crash reports (Sentry) help us fix errors. The app never asks
+        for access to the phone's location.
+      </li>
+      <li>
+        <strong>Reading suggestions (Boukin Premium).</strong> To suggest books, the titles in your
+        library, your ratings and excerpts of your reviews are sent to an AI service (Claude, by
+        Anthropic), without your name or your email address.
+      </li>
+    </ul>
+
+    <h2 lang="en">Sharing with friends</h2>
+    <p lang="en">
+      When you accept an invitation, you and your friend see each other's library: books, reading
+      statuses, ratings, favorites and what you wrote about each book. A book you hide is never
+      shown, nor what you wrote about it. You can remove a friend whenever you want; they then see
+      nothing of your library.
+    </p>
+
+    <h2 lang="en">What we do not do</h2>
+    <ul lang="en">
+      <li>No advertising, no ad tracking.</li>
+      <li>No sale or sharing of your data for commercial purposes.</li>
+      <li>No profiling beyond what the app needs to work.</li>
+    </ul>
+
+    <h2 lang="en">Subscription</h2>
+    <p lang="en">
+      Boukin Premium is sold and billed by Apple on iPhone and by Google Play on Android. We receive
+      no payment data, only the confirmation of your subscription.
+    </p>
+
+    <h2 lang="en">Hosting</h2>
+    <p lang="en">
+      Data is stored and processed in the European Union on Google Cloud (Firebase Authentication,
+      Firestore, Cloud Run). Scanned photos go through Google while they are analyzed. Anthropic
+      may process suggestion requests outside the European Union.
+    </p>
+
+    <h2 lang="en">Retention and deletion</h2>
+    <p lang="en">
+      Your data is kept as long as your account exists. You can delete your account and all your
+      data from the app (Settings, Profile, Delete my account), or by writing to the address above.
+      The details are on the <a href="delete-account.html">account deletion page</a>.
+    </p>
+
+    <h2 lang="en">Your rights</h2>
+    <p lang="en">
+      Under the GDPR, you have the right to access, correct, export and delete your data. Write to
+      the address above to exercise them.
     </p>
   </body>
 </html>

@@ -26,8 +26,32 @@ resource "google_storage_bucket" "attachments" {
   depends_on = [google_project_service.apis]
 }
 
+# Regional replacement in europe-west3 (colocated with Cloud Run): avoids EU
+# multi-region replication fees and higher Standard / Class A rates while
+# keeping the legacy EU bucket intact until in-flight signed URLs expire.
+resource "google_storage_bucket" "attachments_regional" {
+  project                     = google_project.this.project_id
+  name                        = "${google_project.this.project_id}-attachments-eu3"
+  location                    = var.region
+  force_destroy               = false
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+
+  soft_delete_policy {
+    retention_duration_seconds = 0
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 resource "google_storage_bucket_iam_member" "function_attachments" {
   bucket = google_storage_bucket.attachments.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.function.email}"
+}
+
+resource "google_storage_bucket_iam_member" "function_attachments_regional" {
+  bucket = google_storage_bucket.attachments_regional.name
   role   = "roles/storage.objectAdmin"
   member = "serviceAccount:${google_service_account.function.email}"
 }

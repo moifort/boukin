@@ -3,14 +3,21 @@ id: e2e-nightly
 scope: project
 runtime: server
 cadence: "after android-catch-up, 0 7 * * * as a fallback"
-title: "Boukin Android E2E tests (nightly, after the catch-up)"
+title: "Boukin E2E tests (nightly)"
 ---
 
-Nightly end-to-end tests of Boukin on a real Android phone (repository
-`/Users/thibaut/Code/boukin`). This session runs on Opus. The tests themselves are a script and
+Nightly end-to-end tests of Boukin (repository `/Users/thibaut/Code/boukin`), on a real Android
+phone and, with the `ios` stack, on a simulator of the person's Mac. This session runs on Opus. The tests themselves are a script and
 Maestro flows, deterministic and versioned in the repository: the session does not drive the
 phone, it runs the script, reads what it wrote, analyses a failure and reports in the person's
 language.
+
+**A project without the `android` stack runs the iOS side alone.** It reads
+[its section](#the-ios-side-projects-with-the-ios-stack-and-a-mac-left-on), whose task is then the
+only one and waits for no phone lock, then "Test accounts", "What the flows may cost", "Clean
+production", "One failure counts once", "The cleanup has its own verdict", the QA step and the
+report. What names the phone, adb, the APK, the monkey or the Android catch-up does not apply, its
+trigger included: the cadence is the fallback time.
 
 ## The setup this routine assumes
 - **A test phone on USB to the server** (the Docker host of the routines), on a powered hub,
@@ -39,6 +46,15 @@ language.
   ".e2e"`, its own launcher name and Firebase app, signed with the debug key Firebase trusts),
   built by Build Android on every push to `main` and on demand, kept as the artifact
   `<app>-e2e-apk`. The owner's own install on the phone is never opened, read or touched.
+- **The owner's app on the same phone is one "back" away.** Both apps show the same words: a flow that ends
+  on a launch leaves the next one to press back on an app still opening, which uncovers the owner's, and
+  the journeys go on in it. So, on a phone that carries both:
+  - a flow never ends on `launchApp` without waiting for a screen of the app, and a test that reads every
+    flow refuses one that does;
+  - a runner of the project's own reads which app is in front (`dumpsys window`, the focused window) before
+    each read and each touch. Another app: it brings the test app back, and nothing of the other is
+    returned; the other still in front, the flow fails. Its test plays both;
+  - the standard Maestro CLI has no such guard: a project that runs it alone says so in the report.
 - **Test accounts, against production.** Two test Google accounts, both on the phone (added
   once by the person, who types their passwords; the routine never does). **B is permanent**
   and holds a one-time copy of a real reader's library (a dry-run-first script with the
@@ -48,16 +64,16 @@ language.
   sign-up and deletion are tested too. Switching account is a tap in Google's account picker.
   Since A comes back under a new uid, the server knows the test accounts by **sign-in email**
   (`TEST_USER_EMAILS`): Premium from their first request, left out of the admin metrics and of
-  the daily-health activity. B takes part in the nightly passes like any subscriber (a few
-  cents a month), so A's journeys over B's shelves find its recommendations filled.
-- **What the flows may cost.** Nothing after the first night. A flow calls only the paths that
-  call no paid API (a book typed in by hand), or a call paid once for every reader and kept:
-  the scan flow sends the same image bytes every night, so the server's scan cache answers
-  after that; a page the model describes once for everyone (an announced volume, a person) is
-  opened only on one fixed entry, never "the first" of a list that moves. A page that would
-  build a shared catalogue for a name typed by the test (an uncatalogued series) is never
-  opened, and nothing the test does may write to a shared catalogue. Count it in the commit
-  that adds a flow (CLAUDE.md, "Paid API calls").
+  the daily-health activity. Both stay out of the scheduled passes, B included: a pass over the
+  subscribers would pay for them ([09-backend](../rules/09-backend.md#end-to-end-tests-pay-nothing)). A journey that
+  needs recommendations on B's shelves gets fixed ones.
+- **What the flows may cost.** Nothing, the first night included: the server refuses every paid call of a
+  test account at one point, and answers a fixed content where a journey needs one
+  ([09-backend](../rules/09-backend.md#end-to-end-tests-pay-nothing)). Until the project has that refusal, a flow
+  opens no path that leads to a paid call, and the report says it is missing. Whatever the server refuses, a
+  flow opens a page made for everyone (an announced volume, a person) on one fixed entry, never "the
+  first" of a list that moves, and nothing the test does may write to a shared catalogue. A flow added
+  says in its commit which paid steps it goes by, and that none is called.
 - **What a test account cannot reach.** Test accounts are Premium by email, so a subscription
   wall or a quota gate is captured through the debug build's previews (an intent extra), on
   fixture data, and its live counterpart (the Premium sheet, restoring purchases) checked as
@@ -92,7 +108,23 @@ language.
   system keys off, camera permission revoked (no paid scan), a seed taken from the date so a
   crash replays; a crash or an ANR fails the night with its stack. Every picture it leaves in
   the gallery (a random gesture can take a system screenshot) is deleted right after it: a
-  journey that picks the newest photo would otherwise scan it the next night, and pay.
+  journey that picks the newest photo would otherwise scan it the next night.
+- **One failure counts once.** With `stopApp: false`, a sheet a failed flow left open fails every flow
+  after it. Each flow starts by closing what is open, or relaunches the app; the closing of the
+  sheet itself is checked in the flow it belongs to, so that this hides no defect.
+- **The cleanup has its own verdict.** The script logs the exit code of the deletion of A by itself, and
+  exits non-zero when either the journeys or the cleanup failed: a code added up says "A was not
+  deleted" when three journeys failed and the deletion went well.
+- **A script that calls `adb shell` closes its standard input** (`exec </dev/null` at its top), unless it
+  reads it on purpose: `adb shell` reads it to the end, and swallows the rest of a command given through
+  `bash -s`. The exit code after it is then never printed, and a red run answers 0. Checked on a red suite
+  too: its `exit 1` shows.
+- **A flow touches a name, never a point.** A button found by its position has no accessible name: it
+  gets one (rule 19-android on Android, the accessibility rule of 10-ios on iOS). Two rows whose labels differ only by
+  case, or a counter and the row below it, are told apart by an id (`testTagsAsResourceId`), once
+  the content that moves them has loaded, and each id is checked to open its own page. A tab is
+  named by its row (`leftOf` or `rightOf` a neighbour that is always there) or by an id, never by its
+  text alone: the page may say the same word, and the tap opens that instead.
 
 ## The iOS side (projects with the `ios` stack and a Mac left on)
 The same journeys run on iOS from the person's Mac, started by the server over SSH, after the
@@ -114,15 +146,24 @@ Android run, as a second task of this routine (`<app>-e2e-ios`, 5:45, Opus).
 - **The runner** builds once (signed locally, `CODE_SIGN_IDENTITY=-`: an unsigned simulator
   build cannot reach the keychain), takes the build slot and the simulator lock, uses the one
   existing simulator booted with DeviceHub open, and writes the same report as Android.
-- **The task** waits for Android's phone lock (`flock -w 5400`), runs, fetches the results,
+- **The task** waits for Android's phone lock where there is one (`flock -w 5400`), runs, fetches the results,
   reruns the whole suite once on a failure to tell flaky from broken, then **repairs what is
   broken before it ends**: the test when the app is right, the app or the server when it is
   wrong, never a weakened assertion. It brings its `claude/e2e-<slug>` pull request to `main`
-  and replays the suite there until it is green
+  and replays the suite there until it is green, with no maximum number of replays
   ([04-push](../rules/04-push.md#a-pull-request-has-one-owner-until-main-is-green)). It stops at
   a report only for what needs the person: a product choice, a secret, an access, a new cost.
 - **A simulator shared with other projects** holds their photos too, some dated later than the
-  test's own: the e2e build finds its test photo by what it is (its size), never as the newest.
+  test's own: the e2e build finds its test photo by what it is (its size), never as the newest, and
+  the suite stops before the scan, with a clear message, when it is not there: another photo would not
+  get the fixed answer. The library itself is never emptied.
+- **A failure is read before it is looked at**: `screen-hierarchy/*.json` gives the texts on screen, and
+  `device-simulator.log` the size and the duration of each request. Take the useful lines only
+  (the log reaches 30 MB and may hold identifiers) and delete the copy. A picture comes after.
+- **SSH from a sandbox** (`bwrap`): the system's own client configuration may be unreadable there and
+  fail before any connection. The direct link to the Mac takes `-F /dev/null` with everything it
+  needs on the command line: its key, its `UserKnownHostsFile`, `StrictHostKeyChecking=yes` and
+  `ConnectTimeout`. `status` succeeds, and an unknown host key is refused, before any `run`.
 
 ## When it runs
 Chained on the Android catch-up: that routine's last step writes a dated marker
@@ -131,11 +172,15 @@ as soon as it changes, so the APK tested is the one of `main` after tonight's po
 night, even when nothing was ported: a server deploy can break the app too. A fallback timer
 at 7:00 starts it on the last APK of `main` if the catch-up never finished, and the report
 says so. A guard on the service (`ExecCondition` on a `last-run` date) keeps it to one run a
-day, whichever trigger comes first.
+day, whichever trigger comes first. Under a supervisor that gives each run a stamp, whatever
+checks that the APK was tested today reads that stamp (this routine, this project, this local
+date), never a `last-run` file nobody writes any more; a proof absent, out of date or already
+used is refused.
 
 ## Steps
 1. Fetch, and run the script from a detached worktree of `origin/main` (the main checkout is
-   shared with other sessions): `android/e2e/run.sh`, 40 minutes at most after acquiring the locks
+   shared with other sessions), after checking that it is one and that `TMPDIR` is on the disk
+   ([16-routines](../rules/16-routines.md#rules)): `android/e2e/run.sh`, 40 minutes at most after acquiring the locks
    (a green night takes about 25). It writes
    `<data dir>/runs/latest/report.md` with `junit.xml`, `maestro.log` and the screenshots of
    every failed step. Exit 0 all green, 1 a flow failed, 2 the run could not start.
@@ -143,12 +188,26 @@ day, whichever trigger comes first.
    battery, no APK, the phone lent to a workstation session) and what the person must do. Stop.
 3. A failed flow: open its screenshots and the end of `maestro.log`, run it once more alone
    (`run.sh --no-install <flow>`), and file it under one of:
-   - **the app**: the screen, what the flow expected, what is on screen, the likely commit;
-   - **the server**: the API error, the request, the likely commit;
+   - **the app**: the screen, what the flow expected, what is on screen, the likely commit. Repair
+     the cause with a regression test; a design choice or visual work is reported instead;
+   - **the server**: the API error, the request, the likely commit. Same repair;
    - **the test**: a label renamed by a port, a timing. Fix the flow in a pull request
-     `claude/e2e-<date>` that touches only `android/e2e/`, merge it once every check is green;
+     `claude/e2e-<date>`, merge it once every check is green;
    - **the environment**: phone asleep, a system dialog, the network.
-   Green on the second run: flaky, said so, not a failure.
+   Green on the second run: flaky, said so, and its cause is repaired too.
+   **Then replay the whole suite, until it is green, without the person**: on the fix, never the
+   repaired flow alone; repair what is still red and replay; merge; replay on `main` with the build
+   of `main`. The run is finished on that last green suite. **No maximum number of
+   replays**: nobody comes after this run to repair what it leaves. Each replay follows a repair or new
+   evidence, never the same suite played again in the hope of a green; when the same red comes back, the
+   cause was wrong, so gather what is missing and take another way. A lock is waited for, an outside
+   service that does not answer is a fact the test lives with. The run ends on a red only when nothing on
+   its side can move: a phone unplugged, a secret, an access, a new cost, a product or design choice, a
+   quota spent. It then names the one thing it asks, and the next run starts there. A red
+   left by an earlier night, or this routine's open pull request, comes before anything else.
+   The test scripts have a CI check of their own that needs no phone (shell syntax, the runner's
+   tests, each flow parsed, its commands and files known, its place in the order): a repair no
+   workflow watches has an empty check list, and waits for a person for ever.
 4. Never impose a short shell or background-command timeout (such as 10 minutes) on a chained
    reset + sign-up + retry + cleanup, or A's deletion can be killed mid-flight; run the deletion
    flow (`android/e2e/flows/end`) in its own command after a failure so A is guaranteed gone.
@@ -157,14 +216,15 @@ day, whichever trigger comes first.
    paid call) in the same kind of pull request.
 
 ## Standing authorisation
-Push `claude/e2e-<date>` branches touching only `android/e2e/`, open the pull request, merge it once
-every check is green. Never touch the app, the server or the rest of `android/`, never push to `main`,
-never tag, never deploy, never resolve Sentry issues: an app or server bug is reported with
-its evidence, not fixed here.
+Push `claude/e2e-<date>` branches, open the pull request, merge it once every check is green. They
+hold the tests and, for a defect the suite proves, the smallest repair of its cause in the app or
+the server. Never push to `main`, never tag, never deploy by hand, never resolve Sentry issues,
+never weaken an assertion. What needs the person is reported with its evidence: a product or design
+choice, a secret, an access, a new cost.
 
 ## Report
 Clear and short, in the person's language: the verdict in one line; the APK tested (commit of
-`main`) and whether the catch-up had finished; every scenario as a checklist with its title,
+`main`, or the commit built for iOS) and whether the catch-up had finished; every scenario as a checklist with its title,
 passed, failed or flaky, with its time; the night's times (start, end, total, and each phase:
 phone and install, journeys, monkey, deletion of A), a flow or a phase that took half as long
 again as on the previous nights said so; for each failure what broke in one sentence, its category and its

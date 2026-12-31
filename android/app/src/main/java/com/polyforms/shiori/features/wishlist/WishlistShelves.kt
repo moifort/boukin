@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.influencers.SocialPlatform
+import com.polyforms.shiori.features.influencers.recommender
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.LiteraryAward
@@ -38,21 +40,22 @@ enum class WishlistSource {
     /**
      * Where one book came onto the list, in a word or two: what TalkBack reads beside a cover of the
      * "Livres" mosaic, whose foot may say the genre instead, and what a wish's page says it came from.
+     * A scan of what was shared to the app says the network, "TikTok", else "Partagé".
      */
-    fun caption(award: String? = null): String = when (this) {
+    fun caption(award: String? = null, sharedOn: SocialPlatform? = null): String = when (this) {
         LIBRARY -> L("Bibliothèque")
         FRIEND -> L("Un ami")
         DISCOVERY -> L("Découverte")
         AWARD -> award ?: L("Primé")
         AUTHOR -> L("Auteur")
-        SCAN -> L("Scanné")
+        SCAN -> if (sharedOn != null) sharedOn.label ?: L("Partagé") else L("Scanné")
         GOODREADS -> "Goodreads"
     }
 }
 
 /** Where a wish came onto the list, as its source words it for one book. */
 val Wish.sourceCaption: String
-    get() = origin.source.caption(award = if (origin == Wish.Origin.AWARD) originLabel else null)
+    get() = origin.source.caption(award = if (origin == Wish.Origin.AWARD) originLabel else null, sharedOn = sharedOn)
 
 val Wish.Origin.source: WishlistSource
     get() = when (this) {
@@ -94,13 +97,13 @@ val WishlistEntry.recommendedBy: String?
     }?.trim()?.ifEmpty { null }
 
 /**
- * The account that posted the screenshot it was scanned from: whose influencer page its section of
- * "Conseillé par" opens. Null for a friend's, who has a page of their own.
+ * Whom the reader named, or the account that posted the screenshot it was scanned from: whose page
+ * its section of "Conseillé par" opens. Null for the friend it was seen at, who has a page of their own.
  */
 val WishlistEntry.postedBy: String?
     get() = when (this) {
-        is WishlistEntry.OfWish -> if (wish.origin == Wish.Origin.SCAN) recommendedBy else null
-        is WishlistEntry.OfEdition -> if (edition.origin == Wish.Origin.SCAN) recommendedBy else null
+        is WishlistEntry.OfWish -> if (wish.recommender?.accountName == null) null else recommendedBy
+        is WishlistEntry.OfEdition -> if (edition.recommender?.accountName == null) null else recommendedBy
     }
 
 /** A recommender as a cover's foot has room for: an account's handle whole, "@lecturesdelea", a friend by their first name. */
@@ -151,7 +154,7 @@ val WishlistEntry.homeFoot: String
         is WishlistEntry.OfWish -> wish.originCaption
         is WishlistEntry.OfEdition -> edition.announcedDate?.let { ReleaseDateText.short(it) }
             ?: edition.recommendedBy.takeIf { edition.source == WishlistSource.FRIEND }
-            ?: edition.source.caption()
+            ?: edition.sourceCaption
     }
 
 /** The day it went on the list: wished for, or awaited. */
@@ -213,10 +216,13 @@ val WishlistEntry.availability: WishlistAvailability
 val AwaitedEdition.source: WishlistSource
     get() = when {
         origin != null -> origin.source
-        recommendedBy != null -> WishlistSource.FRIEND
+        recommendedBy != null && recommendation?.recommenderName == null -> WishlistSource.FRIEND
         bookId == null -> WishlistSource.SCAN
         else -> WishlistSource.LIBRARY
     }
+
+/** Where it was awaited from, as its source words it for one book. */
+val AwaitedEdition.sourceCaption: String get() = source.caption(sharedOn = sharedOn)
 
 /** Not out and not dated: nothing to get, no day to wait for. */
 val AwaitedEdition.isUnavailable: Boolean get() = availability == WishlistAvailability.UNDATED

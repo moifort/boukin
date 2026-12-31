@@ -34,23 +34,34 @@ struct FriendWishScreen: View {
         ))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        coverClient = page.coverClient
+        friendAvatar = page.friendAvatar
+        friendId = page.friendId
+        _viewModel = State(initialValue: page.viewModel)
+    }
+
     var body: some View {
         FriendWishPage(
             wish: viewModel.wish,
             friendName: viewModel.friendName,
             friendAvatar: friendAvatar,
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             isDescribing: viewModel.isDescribing,
             taken: viewModel.taken,
             isWished: viewModel.isWished,
             refusals: viewModel.refusals,
             showsClose: closing.showsCloseButton,
             onClose: dismiss,
-            onAdd: viewModel.add,
+            onAdd: { await viewModel.add($0, $1, hidden: $2) },
             onUndo: viewModel.undoAdd,
             onToggleWish: viewModel.toggleWish,
-            sagaVolumes: viewModel.saga.volumes,
+            onAwait: viewModel.awaitEdition,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
@@ -61,11 +72,13 @@ struct FriendWishScreen: View {
             },
             onChooseCover: { choosesCover = true }
         )
+        .putsAway("friend-wish-\(friendId)-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
         }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

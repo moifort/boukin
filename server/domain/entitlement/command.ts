@@ -1,7 +1,7 @@
 import { reconciled } from '~/domain/entitlement/business-rules'
 import * as repository from '~/domain/entitlement/infrastructure/repository'
 import { AppAccountToken, OriginalTransactionId, ProductId } from '~/domain/entitlement/primitives'
-import type { Entitlement, PremiumGrant } from '~/domain/entitlement/types'
+import type { Entitlement, PremiumGrant, PremiumGrantSource } from '~/domain/entitlement/types'
 import type { UserId } from '~/domain/shared/types'
 import type { AppleTransaction } from '~/system/apple/types'
 import type { PlaySubscription } from '~/system/google-play/types'
@@ -72,10 +72,11 @@ export namespace EntitlementCommand {
     isTester: boolean,
     now: Date,
     previous: PremiumGrant | undefined,
+    source: PremiumGrantSource = 'testflight',
   ): Promise<PremiumGrant> =>
     repository.saveGrant({
       userId,
-      source: 'testflight',
+      source,
       active: isTester,
       checkedAt: now,
       ...(isTester ? { grantedAt: previous?.active ? (previous.grantedAt ?? now) : now } : {}),

@@ -26,8 +26,8 @@ export const coverOf = async (title: string, author: string): Promise<CoverUrlTy
     return coverId ? CoverUrl(openLibraryCoverOfId(coverId)) : undefined
   } catch (error) {
     // Running out of time is the cutoff above doing its job, not a failure to look into.
-    if (isTimeout(error)) logger.info('Open Library search timed out', { title })
-    else logger.warn('Open Library search failed', { error, title })
+    if (isTimeout(error)) logger.info('Open Library search timed out', { typed: { title } })
+    else logger.warn('Open Library search failed', { error, typed: { title } })
     return undefined
   }
 }

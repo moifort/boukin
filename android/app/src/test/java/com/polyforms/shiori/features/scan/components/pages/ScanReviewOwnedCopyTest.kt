@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.scan.components.pages
 
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
+import com.polyforms.shiori.features.scan.ownedCopyFate
+import com.polyforms.shiori.features.scan.OwnedCopyFate
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookLanguage
@@ -50,6 +54,13 @@ class ScanReviewOwnedCopyTest {
     @Test
     fun `another edition on the same medium is a second copy`() {
         assertEquals(OwnedCopyFate.SecondCopy, ownedCopyFate(draft(isbn13 = "9780441172719"), copy()))
+    }
+
+    @Test
+    fun `only a medium the copy lacks keeps the lead for adding`() {
+        assertTrue(ownedCopyFate(draft(media = listOf(BookMedium.DIGITAL)), copy()).bringsAMedium)
+        assertFalse(ownedCopyFate(draft(), copy()).bringsAMedium)
+        assertFalse(ownedCopyFate(draft(isbn13 = null), copy()).bringsAMedium)
     }
 
     @Test

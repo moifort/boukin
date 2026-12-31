@@ -144,7 +144,7 @@ fun ReadingFeatureCard(
         CoverBackdrop(book.coverURL, Modifier.matchParentSize(), ground = Color.Transparent, tint = book.coverGround(true))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Box(Modifier.width(96.dp).fillMaxHeight().plainClickable(onClick = onOpen)) {
-                BookCover(book, 96.dp, Modifier.fillMaxSize(), showsFormatBadge = false, cornerRadius = 0.dp, minHeight = 144.dp)
+                BookCover(book, 96.dp, Modifier.fillMaxSize(), showsAudioTag = false, cornerRadius = 0.dp, minHeight = 144.dp)
             }
             Column(Modifier.weight(1f).padding(top = 14.dp, bottom = 14.dp, end = 14.dp)) {
                 Column(Modifier.fillMaxWidth().plainClickable(onClick = onOpen)) {
@@ -224,8 +224,8 @@ internal fun Modifier.risingAbove(rise: androidx.compose.ui.unit.Dp): Modifier =
 fun HomeSearchingHero(month: String, bookCount: Int, backdropCover: String?) {
     // In the page's scheme, as the hero it stands in for.
     ShioriTheme(dark = Shiori.colors.isDark) {
-    // Turns 240° a second, read only while drawing; still with animations off.
-    val clock = com.polyforms.shiori.shared.components.styles.rememberEffectClock()
+    // Turns 240° a second, sixty frames of it, read only while drawing; still with animations off.
+    val clock = com.polyforms.shiori.shared.components.styles.rememberEffectClock(com.polyforms.shiori.shared.components.styles.EffectPace.SMOOTH)
     val density = androidx.compose.ui.platform.LocalDensity.current
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.matchParentSize()) {

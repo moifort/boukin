@@ -1,8 +1,9 @@
 import type { DecodedIdToken } from 'firebase-admin/auth'
 import { createError, defineEventHandler, getHeader } from 'h3'
 import { UserId } from '~/domain/shared/primitives'
+import { type ReaderRefusal, readerRefusalOf } from '~/system/auth/firebase-id-token'
 import { admitAdminCaller } from '~/system/auth/google-id-token'
-import { isSignInAllowed } from '~/system/auth/password-sign-in'
+import { confirmedEmailOf, isSignInAllowed } from '~/system/auth/password-sign-in'
 import { config } from '~/system/config'
 import * as firebase from '~/system/firebase'
 import { createLogger } from '~/system/logger'
@@ -10,6 +11,13 @@ import { ensureDomainsInstrumented } from '~/system/sentry/runtime'
 import { warmApollo } from '~/utils/apollo'
 
 const logger = createLogger('auth')
+
+/** One line per refusal, with its reason alone: never the token, the account nor the
+ *  library's message, which may quote a claim. */
+const refuseReader = (reason: ReaderRefusal, statusMessage: string) => {
+  logger.info('reader refused', { reason })
+  return createError({ statusCode: 401, statusMessage })
+}
 
 export default defineEventHandler(async (event) => {
   const path = event.path ?? ''
@@ -84,7 +92,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const token = auth?.startsWith('Bearer ') ? auth.slice(7) : null
-  if (!token) throw createError({ statusCode: 401, statusMessage: 'Missing bearer token' })
+  if (!token) throw refuseReader('missing-token', 'Missing bearer token')
 
   // Overlap GraphQL schema + Apollo startup with Firebase Auth's certificate fetch.
   if (path === '/graphql' || path.startsWith('/graphql?')) warmApollo()
@@ -97,8 +105,8 @@ export default defineEventHandler(async (event) => {
   let decoded: DecodedIdToken
   try {
     decoded = await getAuth().verifyIdToken(token)
-  } catch {
-    throw createError({ statusCode: 401, statusMessage: 'Invalid token' })
+  } catch (error) {
+    throw refuseReader(readerRefusalOf(error), 'Invalid token')
   }
   // A password sign-in is the iOS end-to-end run's alone: refused for every other email.
   const allowed = isSignInAllowed({
@@ -106,11 +114,12 @@ export default defineEventHandler(async (event) => {
     email: decoded.email,
     testUserEmails: config().testUserEmails,
   })
-  if (!allowed) throw createError({ statusCode: 401, statusMessage: 'Sign-in method not allowed' })
+  if (!allowed) throw refuseReader('sign-in-not-allowed', 'Sign-in method not allowed')
   event.context.userId = UserId(decoded.uid)
-  // The sign-in's email, when the provider gave one (Apple's may be a relay): what
-  // tells a TestFlight tester's account apart.
-  if (decoded.email) event.context.userEmail = decoded.email
+  // The sign-in's email, once confirmed (Apple's may be a relay): what tells a
+  // TestFlight tester's account apart.
+  const email = confirmedEmailOf(decoded)
+  if (email) event.context.userEmail = email
 })
 
 declare module 'h3' {

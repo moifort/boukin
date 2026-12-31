@@ -14,7 +14,9 @@ name: Pile et filtres de la bibliothèque
     element: "Pile à lire"
     direction: DOWN
     centerElement: true
-- tapOn: "Pile à lire"
+- tapOn:
+    text: "Pile à lire"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "22/11/63.*"
     timeout: 15000

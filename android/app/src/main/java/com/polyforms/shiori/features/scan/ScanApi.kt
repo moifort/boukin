@@ -1,7 +1,13 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.features.discover.asDomain
+import com.polyforms.shiori.features.wishlist.asDomain
+import com.polyforms.shiori.features.wishlist.WishlistEntry
+import com.polyforms.shiori.shared.parseISO8601
+import com.polyforms.shiori.shared.Showcase
+import com.polyforms.shiori.graphql.DraftHoldingsQuery
 import com.polyforms.shiori.features.influencers.SocialPlatform
-import com.polyforms.shiori.features.influencers.asDomain
+import com.polyforms.shiori.features.influencers.asShared
 import com.polyforms.shiori.shared.BookRecommendation
 import android.util.Base64
 import android.graphics.Bitmap
@@ -62,7 +68,7 @@ data class ScannedBook(
      * handle as shown, or the channel. Null on a plain cover photo, and when it was not legible.
      */
     val postedBy: String? = null,
-    /** The network it was posted on, only beside [postedBy]. Null when the screenshot did not tell. */
+    /** The network it was posted on, known even when who posted it was not legible. Null on a plain cover photo. */
     val postedOn: SocialPlatform? = null,
     val communityRating: com.polyforms.shiori.shared.CommunityRating? = null,
 ) {
@@ -85,6 +91,7 @@ data class ScannedBook(
             communityRating = communityRating,
             recommendation = postedBy?.let { BookRecommendation(recommenderName = it) },
             recommendedOn = if (postedBy == null) null else postedOn,
+            sharedOn = postedOn,
         )
 }
 
@@ -134,6 +141,28 @@ data class DetectedBook(
 
 object ScanApi {
     private fun base64(jpeg: ByteArray) = Base64.encodeToString(jpeg, Base64.NO_WRAP)
+
+    /**
+     * What the reader keeps already of a book a scan proposes. Reads their own documents alone, so
+     * the review asks again each time it is taken up.
+     */
+    suspend fun holdings(title: String, author: String, isbn13: String?): DraftHoldings {
+        if (Showcase.isOn) return DraftHoldings()
+        val holdings = GraphQLClient.fetch(
+            DraftHoldingsQuery(title = title, author = author, isbn13 = Optional.presentIfNotNull(isbn13)),
+        ).draftHoldings
+        val wish = holdings.wish?.let { WishlistEntry.OfWish(it.wishFields.asDomain) }
+        return DraftHoldings(
+            ownedCopy = holdings.ownedCopy?.let { copy ->
+                copy.bookSummary.asBook.copy(
+                    isbn13 = copy.isbn13,
+                    addedAt = parseISO8601(copy.addedAt),
+                    finishedAt = parseISO8601(copy.finishedAt),
+                )
+            },
+            wanted = listOfNotNull(wish) + holdings.awaited.map { WishlistEntry.OfEdition(it.awaitedEditionFields.asDomain) },
+        )
+    }
 
     suspend fun scan(jpeg: ByteArray): ScannedBook =
         GraphQLClient.perform(ScanCoverMutation(base64(jpeg)), changesLibrary = false).scanBook.scannedBookRecord.asDomain
@@ -258,5 +287,5 @@ val ScannedBookRecord.asDomain: ScannedBook
         // Its ISBN tells the very edition scanned again, which joins it rather than doubling it.
         ownedCopy = ownedCopy?.let { copy -> copy.bookSummary.asBook.copy(isbn13 = copy.isbn13) },
         postedBy = postedBy,
-        postedOn = postedOn?.asDomain,
+        postedOn = postedOn?.asShared,
     )

@@ -134,4 +134,20 @@ describe('a slow Open Library search', () => {
     await lookUp()
     expect(requests).toHaveLength(2)
   })
+  test.each([
+    [429, 1],
+    [503, 2],
+  ])('answering %d is asked %d time(s) by one lookup', async (status, asked) => {
+    const requests = openLibraryAnswers(status)
+    const reports = reported()
+    const book = { title: 'La Chambre des curiosités', author: 'Douglas Preston', language: 'fr' }
+
+    await withTimeoutsRemembered(async () => {
+      await openLibraryWorksOf(book)
+      await openLibraryIsbnsOf(book)
+    })
+
+    expect(requests).toHaveLength(asked)
+    expect(reports).toHaveBeenCalledTimes(asked)
+  })
 })

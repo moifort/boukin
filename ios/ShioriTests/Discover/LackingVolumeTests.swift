@@ -42,6 +42,24 @@ struct LackingVolumeTests {
         #expect(opened.volume.release.format == .audiobook)
     }
 
+    @MainActor
+    @Test func aVolumeOutWithNoDateIsNotDrawnAsAnnounced() throws {
+        let saga = SagaDiscovery(holding: copy, in: try #require(copy.series), ownedCount: 3)
+        func page(date: String?, isOut: Bool) -> AnnouncedVolumePage {
+            let volume = DiscoveredVolume(
+                number: 4, title: "Le Château spectral", date: date, isbn13: nil, coverURL: nil, isOut: isOut
+            )
+            return AnnouncedVolumePage(
+                opened: DiscoveryVolume(saga: saga, volume: volume), shown: copy, isDescribing: false,
+                added: false, linksToSaga: true
+            ) { _ in }
+        }
+
+        #expect(page(date: nil, isOut: true).isOutUndated)
+        #expect(!page(date: nil, isOut: false).isOutUndated)
+        #expect(!page(date: "2019-05-02", isOut: true).isOutUndated)
+    }
+
     @Test func aVolumeOfADrawnSagaStaysDrawnOnceDescribed() throws {
         var album = copy
         album.format = .bandeDessinee

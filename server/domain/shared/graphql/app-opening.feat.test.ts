@@ -178,14 +178,28 @@ describe("the home's opening", () => {
   })
 })
 
+describe('a book page', () => {
+  test('reads its own record, never the library around it', async () => {
+    const [id] = [...fake.snapshot('books').keys()]
+    const first = await request('Book', { id })
+    expect(first.queriedDocs).toBe(0)
+    expect(first.billed).toBeLessThanOrEqual(5)
+
+    const again = await request('Book', { id })
+    expect(again.queriedDocs).toBe(0)
+    expect(again.billed).toBeLessThanOrEqual(2)
+  })
+})
+
 describe("the Actu tab's opening", () => {
-  test('reads the library once, in one request rather than six', async () => {
+  test('reads the library once, in one request rather than seven', async () => {
     const separate = [
       await request('NewsFeed', { limit: 20 }),
       await request('UpcomingReleases'),
       await request('YearReleases'),
       await request('NarratorNews'),
       await request('AwardSections', { format: 'BOOK' }),
+      await request('ReadersChoice', { format: 'BOOK' }),
       await request('MonthlyDiscoveries', { format: 'BOOK', lookUp: false }),
     ]
     const opening = await request('NewsOpening', { limit: 20 })
@@ -202,18 +216,22 @@ describe("the Actu tab's opening", () => {
     const opening = await request('NewsOpening', { limit: 20 })
     const releases = await request('HomeReleases')
 
-    // Twelve catalogues, twelve saga watches, sixteen author watches and the
-    // reader's record: the calendar resolves both formats side by side; and
-    // the two Découvrir projections and the last change, nothing projected yet.
-    // Each request reads the reader's profile once, for their language.
-    expect(byReference(upcoming)).toBe(45)
+    // One compact `series-index/current` read (lazily backfilled on first call,
+    // replacing 12 individual catalogues), twelve saga watches, sixteen author
+    // watches and the reader's record: the calendar resolves both formats side
+    // by side; and the two Découvrir projections and the last change, nothing
+    // projected yet. Each request reads the reader's profile once, for their
+    // language.
+    expect(byReference(upcoming)).toBe(35)
     // The composed openings read both tabs back from their projections —
     // including the year's saga volumes projected inside them — so the Actu
     // tab adds only the reader's discovery record and the month's discoveries
     // queue over the two projections, the library change and the profile. No
-    // author has a heart yet: the portraits of the twelve offered to heart are
-    // read too, and no longer once one has.
-    expect(byReference(opening)).toBe(18)
+    // author has a heart yet: the portraits of the twelve offered to heart come
+    // from the single `author-portraits/current` index (down from 12 author
+    // reads). The readers' vote adds two indexes, whatever its length: the
+    // releases known and the covers picked.
+    expect(byReference(opening)).toBe(10)
     expect(byReference(releases)).toBe(5)
   })
 })

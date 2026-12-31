@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.components.atoms
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -14,10 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.shared.Book
@@ -33,18 +38,6 @@ import androidx.compose.foundation.layout.Column
 import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.PreviewSurface
 
-/** A headphones disc on a cover: the book is a recording. */
-@Composable
-fun AudiobookBadge(size: Dp = 18.dp) {
-    val colors = Shiori.colors
-    Box(
-        Modifier.size(size).background(if (colors.isDark) colors.label.copy(alpha = 0.85f) else colors.gray, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Symbol("headphones"), L("Livre audio"), Modifier.size(size * 0.58f), tint = colors.background)
-    }
-}
-
 /** Binoculars beside a book followed for its release. */
 @Composable
 fun AwaitedMark() {
@@ -53,7 +46,8 @@ fun AwaitedMark() {
 
 /**
  * Capitals in their own outline: "EN", "AUDIO". White on the glass of a cover; without glass they sit
- * under a title, on the page's wash, and take its ink.
+ * under a title, on the page's wash, and take its ink. On one line, cut where the room runs out: a
+ * publisher's name may be of any length.
  */
 @Composable
 fun OutlinedTag(
@@ -76,9 +70,25 @@ fun OutlinedTag(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (symbol != null) Icon(Symbol(symbol), null, Modifier.size(9.dp), tint = color)
-        Text(text.uppercase(), style = Shiori.type.caption2.copy(fontWeight = FontWeight.Bold), color = color)
+        Text(text.uppercase(), style = Shiori.type.caption2.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (trailingSymbol != null) Icon(Symbol(trailingSymbol), null, Modifier.size(9.dp), tint = color)
     }
+}
+
+/** A tag's height on a cover, once its size is held there. */
+val COVER_TAG_HEIGHT = 16.dp
+
+/**
+ * Holds a corner's tags, or a poster's line, at their standard size: a cover does not grow with the
+ * reader's text, and they would run past its edge or over its title.
+ */
+@Composable
+fun SizedForCover(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, minOf(density.fontScale, 1f)),
+        content = content,
+    )
 }
 
 /**
@@ -148,16 +158,9 @@ val ReadingStatus.tint: Color
         ReadingStatus.DROPPED -> Shiori.colors.red
     }
 
-/** A status disc on a cover's corner. */
+/** The reading status as a small disc beside a row's text. Never on a cover, which wears no icon. */
 @Composable
-fun ReadingStatusBadge(status: ReadingStatus) = CoverBadge(status.symbol)
-
-/**
- * A badge pinned to a cover's corner, in one colour like every icon: the symbol carries the state.
- * `tint` is kept for the callers that still pass one, and ignored.
- */
-@Composable
-fun CoverBadge(symbol: String, @Suppress("UNUSED_PARAMETER") tint: Color? = null) {
+fun ReadingStatusBadge(status: ReadingStatus) {
     Box(
         Modifier
             .size(18.dp)
@@ -165,7 +168,7 @@ fun CoverBadge(symbol: String, @Suppress("UNUSED_PARAMETER") tint: Color? = null
             .border(1.5.dp, Shiori.colors.secondaryGroupedBackground, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Symbol(symbol), null, Modifier.size(9.dp), tint = Shiori.colors.background)
+        Icon(Symbol(status.symbol), null, Modifier.size(9.dp), tint = Shiori.colors.background)
     }
 }
 
@@ -211,13 +214,12 @@ fun ShelfFilterLabel(symbol: String, title: String) {
 private fun TagsPreview() = PreviewSurface {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AudiobookBadge()
             AwaitedMark()
             OutlinedTag("EN")
             OutlinedTag(L("Guetté"), symbol = "binoculars.fill")
             DownloadedTag()
+            Box(Modifier.widthIn(max = 80.dp)) { OutlinedTag("Au diable vauvert") }
             LanguageTag(com.polyforms.shiori.shared.BookLanguage.EN)
-            CoverBadge("heart.fill", Shiori.colors.red)
         }
         CoverTags(DebugFixtures.reading[1])
         ProgressBar(0.4)

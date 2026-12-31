@@ -86,7 +86,7 @@ fun FinishedBookSheet(
             trailing = { ToolbarIconButton(L("Marquer lu"), "checkmark", prominent = true) { onDone(finishedRating(rating), picked.toList()) } },
         )
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp).navigationBarsPadding().animateContentSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(top = 4.dp).shadow(14.dp)) { BookCover(book, 116.dp, showsFormatBadge = false) }
+            Box(Modifier.padding(top = 4.dp).shadow(14.dp)) { BookCover(book, 116.dp, showsAudioTag = false) }
             Text(L("Lecture terminée"), style = Shiori.type.title2, color = Shiori.colors.label, modifier = Modifier.padding(top = 22.dp))
             Text(book.title, style = Shiori.type.headline, color = Shiori.colors.label, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp, start = 24.dp, end = 24.dp))
             Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = Shiori.colors.secondaryLabel, modifier = Modifier.padding(top = 2.dp))

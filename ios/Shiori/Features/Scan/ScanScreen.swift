@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The scan flow, presented full screen over the tabs: camera, then a review of
-/// what the model proposed, then the library.
+/// what the model proposed. Its state is the session's: the review put away is
+/// drawn afresh from it when taken up again.
 ///
 /// The review step is not a formality. The model reads a cover it has never seen
 /// under whatever light the reader had, and this is where a wrong title gets
@@ -43,68 +44,52 @@ struct ScanScreen: View {
         }
     }
 
-    var start: Start = .camera
-    var onDismiss: () -> Void
-    /// Nothing was recognized and the reader would rather type the title: the
-    /// scan closes and the add sheet opens on its title field.
-    var onTypeTitle: () -> Void
-    /// The review asked to await the book rather than add it: once the scan
-    /// has said so over the review, it closes and the caller sends the
-    /// request, which may take a web search, behind it.
-    var onAwait: (BookDraft, ReleaseFormat) -> Void
-    /// The book went into the library: once the scan has said so over the
-    /// review, it closes and the Library shows the reader where it was shelved.
-    var onAdded: (Book) -> Void
-    /// A saga added whole from the review: its page, by the saga's id.
-    var onAddedSeries: (String) -> Void
-    /// The book went onto the wishlist: once the scan has said so over the
-    /// review, it closes.
-    var onWished: () -> Void
-
-    @State private var viewModel: ScanViewModel
-    private let client: ScanClient
-    @State private var shouldCapture = false
-    /// What was just done, said over the screen whose button did it.
-    @State private var confirmation: Confirmation?
-    /// A volume of the scanned book's saga the reader lacks, opened from the row.
-    @State private var openLacking: DiscoveryVolume?
-
-    init(
-        start: Start = .camera,
-        onDismiss: @escaping () -> Void,
-        onTypeTitle: @escaping () -> Void = {},
-        onAwait: @escaping (BookDraft, ReleaseFormat) -> Void,
-        onAdded: @escaping (Book) -> Void,
-        onAddedSeries: ((String) -> Void)? = nil,
-        onWished: @escaping () -> Void,
-        origin: BookOrigin.Kind? = nil,
-        client: ScanClient = .live
-    ) {
-        self.start = start
-        self.onDismiss = onDismiss
-        self.onTypeTitle = onTypeTitle
-        self.onAwait = onAwait
-        self.onAdded = onAdded
-        self.onAddedSeries = onAddedSeries ?? { _ in }
-        self.onWished = onWished
-        self.client = client
-        _viewModel = State(initialValue: ScanViewModel(
-            origin: origin ?? start.origin, opensCamera: start.opensCamera, client: client
-        ))
+    /// How the reader leaves the scan. The caller closes it at once and goes
+    /// where each leads.
+    enum Exit {
+        case close
+        /// Nothing was recognized and the reader would rather type the title:
+        /// the add sheet, on its title field.
+        case typeTitle
+        /// The review put away as a floating cover.
+        case putAway
+        /// The same, on the page of what the reader keeps of the book already.
+        case open(LibraryDestination)
+        /// The book awaited rather than added: the caller sends the request,
+        /// which may take a web search, behind the scan.
+        case awaitEdition(BookDraft, ReleaseFormat)
+        case added(Book)
+        case wished(Wish)
     }
+
+    let onExit: (Exit) -> Void
+    @State private var session: ScanSession
+    @State private var shouldCapture = false
+
+    init(session: ScanSession, onExit: @escaping (Exit) -> Void) {
+        self.onExit = onExit
+        _session = State(initialValue: session)
+    }
+
+    private var viewModel: ScanViewModel { session.viewModel }
 
     var body: some View {
         NavigationStack {
             content
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onDismiss)
+                    // The review draws its own, on the left of its name.
+                    if viewModel.step != .review {
+                        ToolbarItem(placement: .cancellationAction) {
+                            ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { onExit(.close) }
+                        }
                     }
                 }
         }
-        .allowsHitTesting(confirmation == nil)
-        .confirmationHUD($confirmation)
-        .allowanceSpent(isPresented: $viewModel.paywallShown, trigger: .scanAllowanceSpent, onDismiss: onDismiss)
+        .allowanceSpent(
+            isPresented: Bindable(viewModel).paywallShown,
+            trigger: .scanAllowanceSpent,
+            onDismiss: { onExit(.close) }
+        )
         .alert(
             "Le scan a échoué",
             isPresented: .init(
@@ -117,7 +102,10 @@ struct ScanScreen: View {
             Text(viewModel.error ?? "")
         }
         .task {
-            switch start {
+            // Taken up again: the book is under review already.
+            guard !session.hasBegun else { return }
+            session.hasBegun = true
+            switch session.start {
             case .camera: break
             case let .photo(data): await scan(imageData: data)
             case let .title(title): await viewModel.lookUp(title: title)
@@ -135,30 +123,38 @@ struct ScanScreen: View {
     ) async {
         switch action {
         case let .save(approved, series):
-            if let book = await viewModel.save(approved, series: series) {
-                await confirm(.addedToLibrary) { onAdded(book) }
+            if let book = await saving(on: viewModel, { await viewModel.save(approved, series: series) }) {
+                onExit(.added(book))
             }
-        case .retake: viewModel.retake()
+        case .close: onExit(.close)
+        case .putAway: onExit(.putAway)
+        case let .open(page): onExit(.open(page))
         case let .awaitEdition(draft, format):
-            await confirm(.awaited) { onAwait(draft, format) }
+            // Not in yet, so nothing claims it is: the floating cover does.
+            onExit(.awaitEdition(draft, format))
         case let .wish(draft):
-            if await viewModel.wish(draft) { await confirm(.addedToWishlist, then: onWished) }
+            if let wish = await saving(on: viewModel, { await viewModel.wish(draft) }) { onExit(.wished(wish)) }
         case let .languageOrFormatChanged(language, format):
-            async let awaitable: Void = viewModel.loadAwaitable(language: language, format: format)
-            async let saga: Void = viewModel.loadSagaVolumes(language: language)
-            async let rating: Void = viewModel.loadPublicRating(language: language, format: format)
-            _ = await (awaitable, saga, rating)
+            await viewModel.loadReview(language: language, format: format)
+        case let .identityChanged(draft):
+            await viewModel.loadHoldings(of: draft)
         case let .openLacking(volume):
             open(volume)
         }
     }
 
-    /// Says what was done over the review, where its button was, and moves on
-    /// only once the word has been read.
-    private func confirm(_ done: Confirmation, then next: () -> Void) async {
-        confirmation = done
-        try? await Task.sleep(for: Confirmation.holdDuration)
-        next()
+    /// Runs an addition the reader may walk away from: the floating cover says
+    /// it is under way, and a volume's refusal, whose page they left, is said
+    /// by the scan's own on their return.
+    private func saving<Added>(on model: ScanViewModel, _ add: () async -> Added?) async -> Added? {
+        session.isSaving = true
+        defer { session.isSaving = false }
+        let added = await add()
+        if added == nil, session.isPutAway, model !== session.viewModel {
+            session.viewModel.error = model.error
+            model.error = nil
+        }
+        return added
     }
 
     @ViewBuilder
@@ -172,6 +168,7 @@ struct ScanScreen: View {
             if let draft = viewModel.draft {
                 ScanReviewPage(
                     draft: draft,
+                    edits: session.edits(of: draft),
                     ownedCopy: viewModel.ownedCopy,
                     communityRating: viewModel.communityRating,
                     isSaving: viewModel.isSaving,
@@ -183,17 +180,19 @@ struct ScanScreen: View {
                     loadSubgenres: viewModel.subgenres,
                     loadVocabulary: viewModel.vocabulary
                 ) { action in
-                    await perform(action, on: viewModel) { openLacking = $0 }
+                    await perform(action, on: viewModel) {
+                        session.openLacking = ScanVolumeSession(lacking: $0, of: draft, client: session.client)
+                    }
                 }
-                .pushesDetail(item: $openLacking) { lacking in
-                    ScanVolumeScreen(lacking: lacking, of: draft, client: client) { action, volumeModel, open in
+                .pushesDetail(item: Bindable(session).openLacking) { volume in
+                    ScanVolumeScreen(volume: volume) { action, volumeModel, open in
                         await perform(action, on: volumeModel, open: open)
                     }
                 }
                 .discoveryTips([.hideScanned])
             }
         case .noResult:
-            ScanNoResultPage(onRetake: viewModel.retake, onTypeTitle: onTypeTitle)
+            ScanNoResultPage(onRetake: viewModel.retake, onTypeTitle: { onExit(.typeTitle) })
         case .failed:
             ScanFailedPage(
                 reason: viewModel.failure,

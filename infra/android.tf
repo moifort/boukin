@@ -66,3 +66,22 @@ resource "google_identity_platform_default_supported_idp_config" "google" {
 
   depends_on = [google_identity_platform_config.this]
 }
+
+# What uploads the App Bundle to Google Play: Release Android impersonates it through the Workload
+# Identity pool, so no key exists. It holds no role here; its rights are the ones Play Console gives
+# it on this app: releasing, production included, and writing the store listing.
+resource "google_service_account" "play_publisher" {
+  project      = google_project.this.project_id
+  account_id   = "shiori-play-publisher"
+  display_name = "Shiori Google Play uploads"
+}
+
+# Only a job of the repository's `google-play` environment, which GitHub opens to `main` and the
+# release tags alone: the other workflows, pull requests included, cannot take this account. The
+# subject carries the owner's and the repository's ids, as GitHub issues it for this repository
+# (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub`).
+resource "google_service_account_iam_member" "play_publisher_wif_user" {
+  service_account_id = google_service_account.play_publisher.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.github.name}/subject/repo:moifort@4958079/boukin@1369683805:environment:google-play"
+}

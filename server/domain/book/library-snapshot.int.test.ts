@@ -165,6 +165,29 @@ describe('the library snapshot', () => {
     )
     expect(lovedPage.books).toBe(0)
 
+    // Default and status/format pages also read the 1-doc snapshot on a cold
+    // instance (0 book query reads) and warm the in-memory cache (0 reads on
+    // the next page), instead of running a `limit + 1` Firestore query each time.
+    const defaultPage = await onColdInstance(() => BookQuery.libraryPage(reader, { limit: 20 }, {}))
+    expect(defaultPage.docs).toBe(1)
+    expect(defaultPage.books).toBe(0)
+    expect(defaultPage.answer.books).toHaveLength(20)
+    expect(defaultPage.answer.hasMore).toBe(true)
+
+    startFakeRequest()
+    await readUserDoc(reader)
+    const warmBefore = { docs: fake.docReads, queries: fake.queryReads, books: fake.queriedDocs }
+    const nextPage = await BookQuery.libraryPage(
+      reader,
+      { limit: 20, after: defaultPage.answer.books.at(-1)?.id },
+      { status: 'read', format: 'book' },
+    )
+    expect(nextPage.books).toHaveLength(20)
+    expect(nextPage.hasMore).toBe(true)
+    expect(fake.docReads - warmBefore.docs).toBe(0)
+    expect(fake.queryReads - warmBefore.queries).toBe(0)
+    expect(fake.queriedDocs - warmBefore.books).toBe(0)
+
     const added = await onColdInstance(() =>
       BookUseCase.add(reader, {
         title: BookTitle('Book 0'),

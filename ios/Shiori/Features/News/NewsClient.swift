@@ -12,7 +12,8 @@ struct NewsClient: Sendable {
     /// A friend's book onto the reader's pile or among the books read, in the
     /// format they take it in.
     /// Answers the reader's new book's id, which its capsule takes back.
-    var addFriendBook: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat) async throws -> String
+    /// `hidden`: kept from the reader's own friends from its first write.
+    var addFriendBook: @Sendable (_ friendId: String, _ bookId: String, CopiedStatus, BookFormat, _ hidden: Bool) async throws -> String
     /// A friend's book onto the wish list; answers the wish's id, which a
     /// second tap on the wished "Envies" takes back.
     var wishFriendBook: @Sendable (_ friendId: String, _ bookId: String, _ format: ReleaseFormat) async throws -> String
@@ -24,10 +25,10 @@ struct NewsClient: Sendable {
     var addReleased: @Sendable (BookDraft) async throws -> String
     var wishReleased: @Sendable (BookDraft) async throws -> String
     var awaitReleased: @Sendable (BookDraft, ReleaseFormat, Wish.Origin) async throws -> String
-    /// Whether nothing can reach the reader: the bell is struck through.
-    var alertsSilenced: @Sendable () async -> Bool
     /// The prizes' winners in print, as Découvrir lists them.
     var awards: @Sendable () async throws -> [AwardSection] = { [] }
+    /// What Goodreads' readers voted for, asked alone when the opening fails.
+    var readersChoice: @Sendable () async throws -> [AwardWinner] = { [] }
     /// The month's discoveries already chosen: read, never asked for, so
     /// opening the tab never sets the model to work.
     var discoveries: @Sendable () async throws -> [Suggestion] = { [] }
@@ -71,8 +72,8 @@ extension NewsClient {
         upcoming: { try await NewsAPI.upcoming() },
         yearReleases: { try await NewsAPI.yearReleases() },
         narratorNews: { try await NewsAPI.narratorNews() },
-        addFriendBook: { friendId, bookId, status, format in
-            try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format)
+        addFriendBook: { friendId, bookId, status, format, hidden in
+            try await FriendsAPI.addBook(friendId: friendId, bookId: bookId, status: status, format: format, hidden: hidden)
         },
         wishFriendBook: { friendId, bookId, format in
             try await WishlistAPI.wish(friendId: friendId, bookId: bookId, format: format).id
@@ -83,8 +84,8 @@ extension NewsClient {
         addReleased: { draft in try await BookAddition.add(draft, source: .discover).id },
         wishReleased: { draft in try await WishlistAPI.wish(draft, origin: .discovery).id },
         awaitReleased: { draft, format, origin in try await AwaitedAPI.awaitScanned(draft, format: format, origin: origin).id },
-        alertsSilenced: { await DiscoverClient.live.alertsSilenced() },
         awards: { try await AwardsAPI.sections(format: .book) },
+        readersChoice: { try await AwardsAPI.readersChoice(format: .book) },
         discoveries: { try await SuggestionsAPI.monthly(format: .book, lookUp: false).suggestions },
         opening: { try await NewsAPI.opening(limit: $0) },
         friendsLiked: { try await NewsAPI.friendsLiked() },
@@ -116,14 +117,14 @@ extension NewsClient {
         upcoming: { UpcomingRelease.previews },
         yearReleases: { UpcomingRelease.previews },
         narratorNews: { [.preview] },
-        addFriendBook: { _, _, _, _ in "preview-book" },
+        addFriendBook: { _, _, _, _, _ in "preview-book" },
         wishFriendBook: { _, _, _ in "preview-wish" },
         awaitFriendBook: { _, _, _ in "preview-edition" },
         addReleased: { _ in "preview-book" },
         wishReleased: { _ in "preview-wish" },
         awaitReleased: { _, _, _ in "preview-edition" },
-        alertsSilenced: { false },
         awards: { AwardSection.previews },
+        readersChoice: { AwardWinner.readersChoicePreviews },
         discoveries: { MonthlyDiscoveries.preview.suggestions },
         friendsLiked: { FeedEvent.likedPreviews },
         wishlistReleases: { UpcomingRelease.wishlistPreviews },

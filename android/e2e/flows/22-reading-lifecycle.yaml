@@ -8,6 +8,8 @@
 # holds no book read in December nor given up, so each filter's top month holds Bel-Ami alone.
 appId: ${APP_ID}
 name: Lecture suivie, terminée, abandonnée
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - extendedWaitUntil:
@@ -40,7 +42,9 @@ name: Lecture suivie, terminée, abandonnée
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000
@@ -85,6 +89,10 @@ name: Lecture suivie, terminée, abandonnée
     notVisible: "Où en êtes-vous ?"
     timeout: 10000
 - assertVisible: "Lu"
+# The day it was read comes with the server's answer: the relaunch below would lose the write.
+- extendedWaitUntil:
+    visible: "lu le .*"
+    timeout: 15000
 - takeScreenshot: screens/fiche-terminee
 
 # The figures: one more book read this year.
@@ -97,7 +105,8 @@ name: Lecture suivie, terminée, abandonnée
 - assertVisible:
     text: ${output.readAfter}
     above: "LUS EN .*"
-# The Statistics hero counts the same year, the finished book among the year's covers.
+# The Statistics hero counts the same year, the finished book among the year's covers
+# once they are enlarged.
 - tapOn: "LUS EN .*"
 - extendedWaitUntil:
     visible: "STATISTIQUES"
@@ -108,6 +117,11 @@ name: Lecture suivie, terminée, abandonnée
 - assertVisible:
     text: ${output.readAfter}
     leftOf: "livres? lus? en .*"
+- evalScript: ${output.thisYear = String(new Date().getFullYear())}
+- runFlow:
+    file: common/enlarge-year.yaml
+    env:
+      YEAR: "${output.thisYear}"
 - scrollUntilVisible:
     element: "Bel-Ami.*"
     direction: DOWN
@@ -155,7 +169,9 @@ name: Lecture suivie, terminée, abandonnée
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000
@@ -163,6 +179,11 @@ name: Lecture suivie, terminée, abandonnée
 - extendedWaitUntil:
     visible: "Progression"
     timeout: 10000
+# "Progression" is drawn before the server answers, the date once it did: what follows is a
+# second write.
+- extendedWaitUntil:
+    visible: "commencé aujourd'hui.*"
+    timeout: 15000
 - tapOn: "Plus d'actions"
 - tapOn: "Abandonner"
 - extendedWaitUntil:

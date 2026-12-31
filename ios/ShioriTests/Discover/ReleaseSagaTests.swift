@@ -66,6 +66,57 @@ struct ReleaseSagaTests {
         #expect(saga.discovery?.series.ownedCount == 0)
     }
 
+    // A cover picked on the page changes the book after its row was read.
+    @Test func theRowDrawsTheBookAsItsPageNowHasIt() async {
+        let lacked = lacking(5)
+        let saga = ReleaseSaga { _, _ in [lacked] }
+        await saga.load(shown: edition)
+        var picked = edition
+        picked.coverURL = URL(string: "https://covers.example/picked.jpg")
+
+        let row = saga.volumes(drawing: picked)
+
+        #expect(row.map(\.id) == [edition.id, "missing-v5"])
+        guard case let .owned(drawn) = row[0] else { Issue.record("the book is not in its row"); return }
+        #expect(drawn.coverURL == picked.coverURL)
+    }
+
+    @Test func theReadersOwnCopyKeepsItsCover() async {
+        var copy = Book(id: "copy", title: edition.title, authors: edition.authors, status: .read)
+        copy.series = edition.series
+        let held = copy
+        let saga = ReleaseSaga { _, _ in [.owned(held)] }
+        await saga.load(shown: edition)
+        var picked = edition
+        picked.coverURL = URL(string: "https://covers.example/picked.jpg")
+
+        #expect(saga.volumes(drawing: picked) == [.owned(held)])
+    }
+
+    // A cover picked on another volume's page: the row is read again, off the
+    // stored catalogue, which no change notice may have built.
+    @Test func aRefreshReadsTheRowAgainAndBuildsNothing() async {
+        let asked = AskedSaga()
+        let built = AskedSaga()
+        let lacked = lacking(5)
+        let saga = ReleaseSaga(
+            sagaVolumes: { id, language in
+                await asked.record(id, language)
+                return await asked.calls.count == 1 ? [] : [lacked]
+            },
+            cataloguedSagaVolumes: { id, language, _ in
+                await built.record(id, language)
+                return []
+            }
+        )
+        await saga.load(shown: edition)
+
+        await saga.refresh()
+
+        #expect(saga.volumes.map(\.id) == [edition.id, "missing-v5"])
+        #expect(await built.calls.count == 1)
+    }
+
     @Test func theReadersCopyLeadsWhenThePageHasOne() async {
         var copy = Book(id: "copy", title: edition.title, authors: edition.authors, status: .read)
         copy.language = .en

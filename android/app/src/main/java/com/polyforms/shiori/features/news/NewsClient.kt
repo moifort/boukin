@@ -6,6 +6,7 @@ import com.polyforms.shiori.features.book.BookAddition
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwardSection
+import com.polyforms.shiori.features.discover.AwardWinner
 import com.polyforms.shiori.features.discover.AwardsApi
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.DismissalReason
@@ -14,14 +15,11 @@ import com.polyforms.shiori.features.discover.Suggestion
 import com.polyforms.shiori.features.discover.SuggestionsApi
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.friends.FriendsApi
-import com.polyforms.shiori.features.settings.NotificationsApi
 import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.features.wishlist.WishlistApi
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.CursorPage
-import com.polyforms.shiori.shared.NotificationAuthorization
-import com.polyforms.shiori.shared.PushRegistrar
 
 /**
  * Everything the Actualités tab asks of the server: `live` goes through the domain's APIs and the
@@ -40,7 +38,7 @@ interface NewsClient {
     suspend fun narratorNews(): List<NarratorNews>
 
     /** A friend's book onto the pile or among the books read; answers the new book's id. */
-    suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat): String
+    suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean): String
 
     /** A friend's book onto the wish list; answers the wish's id. */
     suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat): String
@@ -51,11 +49,11 @@ interface NewsClient {
     suspend fun wishReleased(draft: BookDraft): String
     suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin): String
 
-    /** Whether nothing can reach the reader: the bell is struck through. */
-    suspend fun alertsSilenced(): Boolean
-
     /** The prizes' winners in print. */
     suspend fun awards(): List<AwardSection> = emptyList()
+
+    /** What Goodreads' readers voted for, asked alone when the opening fails. */
+    suspend fun readersChoice(): List<AwardWinner> = emptyList()
 
     /** The month's discoveries already chosen: read, never asked for. */
     suspend fun discoveries(): List<Suggestion> = emptyList()
@@ -109,20 +107,15 @@ interface NewsClient {
             override suspend fun upcoming() = NewsApi.upcoming()
             override suspend fun yearReleases() = NewsApi.yearReleases()
             override suspend fun narratorNews() = NewsApi.narratorNews()
-            override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat) =
-                FriendsApi.addBook(friendId, bookId, status, format)
+            override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) =
+                FriendsApi.addBook(friendId, bookId, status, format, hidden)
             override suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = WishlistApi.wish(friendId, bookId, format).id
             override suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat) =
                 AwaitedApi.awaitEdition(friendId, bookId, format).id
             override suspend fun addReleased(draft: BookDraft) = BookAddition.add(draft, source = AnalyticsEvent.BookSource.DISCOVER).id
             override suspend fun wishReleased(draft: BookDraft) = WishlistApi.wish(draft, Wish.Origin.DISCOVERY).id
             override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = AwaitedApi.awaitScanned(draft, format, origin).id
-            override suspend fun alertsSilenced(): Boolean {
-                // The system already blocks every alert: no need to ask the server.
-                if (PushRegistrar.authorization() == NotificationAuthorization.DENIED) return true
-                val settings = runCatching { NotificationsApi.settings() }.getOrNull()
-                return settings?.enabled?.isEmpty() == true
-            }
+            override suspend fun readersChoice() = AwardsApi.readersChoice(ReleaseFormat.BOOK)
             override suspend fun awards() = AwardsApi.sections(ReleaseFormat.BOOK)
             override suspend fun discoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = false).suggestions
             override val opening: (suspend (Int) -> NewsOpening) = { NewsApi.opening(it) }
@@ -150,14 +143,14 @@ interface NewsClient {
             override suspend fun upcoming() = NewsFixtures.upcoming
             override suspend fun yearReleases() = NewsFixtures.released
             override suspend fun narratorNews() = listOf(NewsFixtures.narrator)
-            override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat) = "preview-book"
+            override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) = "preview-book"
             override suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "preview-wish"
             override suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "preview-edition"
             override suspend fun addReleased(draft: BookDraft) = "preview-book"
             override suspend fun wishReleased(draft: BookDraft) = "preview-wish"
             override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = "preview-edition"
-            override suspend fun alertsSilenced() = false
             override suspend fun awards() = NewsFixtures.awards
+            override suspend fun readersChoice() = NewsFixtures.readersChoice
             override suspend fun discoveries() = NewsFixtures.suggestions
             override suspend fun friendsLiked() = NewsFixtures.liked
             override suspend fun wishlistReleases() = NewsFixtures.wishlist

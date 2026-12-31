@@ -239,7 +239,7 @@ fun ShelfImportScreen(
     onTypeTitle: () -> Unit = {},
     client: ScanClient = ScanClient.live,
 ) {
-    // In the phone's scheme; the camera and the photo's analysis stay on black (below).
+    // In the app's scheme; the camera and the photo's analysis stay on black (below).
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
         val viewModel = remember { ShelfImportViewModel(client) }
@@ -258,7 +258,7 @@ fun ShelfImportScreen(
         val onCamera = viewModel.step == ShelfImportViewModel.Step.CAMERA
         // Dark in both schemes: the camera and the photo's analysis draw on black.
         val immersive = onCamera || viewModel.step == ShelfImportViewModel.Step.DETECTING
-        com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = immersive || androidx.compose.foundation.isSystemInDarkTheme()) {
+        com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = immersive || com.polyforms.shiori.shared.components.isAppInDarkTheme()) {
         Box(Modifier.fillMaxSize().background(if (onCamera) Color.Black else Shiori.colors.groupedBackground)) {
             when (viewModel.step) {
                 ShelfImportViewModel.Step.CAMERA -> {

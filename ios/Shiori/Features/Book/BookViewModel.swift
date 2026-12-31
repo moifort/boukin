@@ -53,6 +53,8 @@ final class BookViewModel {
 
     /// What the page offers to await in the app's language, and what it awaits.
     private(set) var offer = EditionOffer()
+    /// Sent to a friend from its page: the hero's paper plane fills.
+    var hasRecommended = false
     /// The volumes of its saga, held or lacking, for the row on its page.
     /// How many volumes of the saga the reader holds, as the row has them.
     var ownedVolumeCount: Int {
@@ -167,6 +169,16 @@ final class BookViewModel {
               built.listsLackingVolume, book?.series?.id == series.id
         else { return }
         withAnimation(.snappy) { sagaVolumes = built }
+    }
+
+    /// The saga's row read again after a change, off the stored catalogue
+    /// alone: a change notice pays for no model call. A failure keeps the row.
+    func refreshSagaVolumes() async {
+        guard let book, let series = book.series, !isCataloguingSaga,
+              let volumes = try? await client.sagaVolumes(series.id, book.language),
+              self.book?.series?.id == series.id, !isCataloguingSaga
+        else { return }
+        withAnimation(.snappy) { sagaVolumes = volumes }
     }
 
     /// The friends' words on the story, after the book: the page draws

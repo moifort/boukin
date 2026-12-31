@@ -45,7 +45,7 @@ struct GoodreadsSameBookSheet: View {
             Text(label)
                 .font(.footnote)
                 .foregroundStyle(.secondary)
-            BookCover(book: book, width: 96, showsFormatBadge: false)
+            BookCover(book: book, width: 96, showsAudioTag: false)
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .multilineTextAlignment(.center)

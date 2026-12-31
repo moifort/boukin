@@ -119,14 +119,13 @@ export namespace NarratorUseCase {
     return withFaces(narrators, await NarratorQuery.favoriteKeys(userId))
   }
 
-  /** These narrators with their faces, the entries read in one getAll: only
-   *  the rows about to be drawn should be passed. */
+  /** These narrators with their faces, served from the compact portrait index:
+   *  only the rows about to be drawn should be passed. */
   const withFaces = async (
     narrators: readonly ShelvedNarrator<Book>[],
     hearted: ReadonlySet<NarratorKey>,
   ): Promise<FollowedNarrator[]> => {
-    const entries = await NarratorQuery.byKeys(narrators.map((narrator) => narrator.key))
-    const portraits = new Map(entries.map((entry) => [entry.key, entry.portraitUrl]))
+    const portraits = await NarratorQuery.portraitsOf(narrators.map((narrator) => narrator.key))
     return narrators.map((narrator) => ({
       ...narrator,
       portraitUrl: portraits.get(narrator.key),

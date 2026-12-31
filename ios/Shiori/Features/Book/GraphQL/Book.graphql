@@ -146,6 +146,7 @@ fragment BookDetail on Book {
   publicRating {
     stars
     count
+    source
   }
   amazonUrl
   language
@@ -241,6 +242,7 @@ query BookPublicRating($id: BookId!) {
   bookPublicRating(id: $id) {
     stars
     count
+    source
   }
 }
 
@@ -255,5 +257,6 @@ query PublicRating(
   publicRating(title: $title, author: $author, language: $language, format: $format) {
     stars
     count
+    source
   }
 }

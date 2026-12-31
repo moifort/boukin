@@ -40,6 +40,7 @@ import com.polyforms.shiori.features.settings.components.pages.SettingsHomePage
 import com.polyforms.shiori.features.subscription.LocalSubscriptionStore
 import com.polyforms.shiori.features.subscription.components.pages.PremiumSheet
 import com.polyforms.shiori.features.subscription.components.pages.PremiumTrigger
+import com.polyforms.shiori.shared.DisplayChoices
 import com.polyforms.shiori.shared.L
 
 import com.polyforms.shiori.shared.PushRegistrar
@@ -68,6 +69,8 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val export = remember { LibraryExportViewModel(File(context.cacheDir, LibraryExportViewModel.FOLDER)) }
+    val audibleOnly = remember { AudibleOnlyViewModel() }
+    LaunchedEffect(Unit) { audibleOnly.load() }
     // An import closes back onto the settings: the first book makes the export possible.
     val importShown = source != null || goodreads
     LaunchedEffect(importShown) { if (!importShown) export.load() }
@@ -83,18 +86,25 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
             session.user?.displayName ?: session.user?.email,
             store.isPremium,
             notifications,
+            audibleOnly.isOn,
             export.state,
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE.toString(),
+            audibleOnlyRefusals = audibleOnly.refusals,
+            appearance = DisplayChoices.appearance,
         ) { action ->
             when (action) {
                 is SettingsHomeAction.Open -> navigator.push {
                     when (action.destination) {
                         SettingsDestination.PROFILE -> ProfileSettingsScreen()
                         SettingsDestination.NOTIFICATIONS -> NotificationSettingsScreen()
+                        SettingsDestination.GRID_SIZE -> CoverGridSizeScreen()
                         SettingsDestination.CHANGELOG -> ChangelogScreen()
                     }
                 }
+                is SettingsHomeAction.SetAudibleOnly -> scope.launch { audibleOnly.set(action.enabled) }
+                // Kept on the phone, drawn by the app's root.
+                is SettingsHomeAction.SetAppearance -> DisplayChoices.keep(action.appearance)
                 SettingsHomeAction.ShowFeedback -> feedback = true
                 is SettingsHomeAction.OpenSource -> source = action.source
                 SettingsHomeAction.OpenGoodreads -> goodreads = true
@@ -174,7 +184,7 @@ fun ProfileSettingsScreen(onClose: (() -> Unit)? = null) {
 
 /** The alerts page, connected: the server's switches and the phone's permission. */
 @Composable
-fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
+fun NotificationSettingsScreen() {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var settings by remember { mutableStateOf<NotificationSettings?>(null) }
@@ -222,7 +232,7 @@ fun NotificationSettingsScreen(onClose: (() -> Unit)? = null) {
                 )
             }
         }
-        ScreenBar(title = L("Notifications"), onClose = onClose)
+        ScreenBar(title = L("Notifications"))
     }
 }
 

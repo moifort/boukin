@@ -13,7 +13,8 @@ final class AwaitedEditionViewModel {
         describer = ReleaseDescriber(release: edition.release) { try await client.describe(item) }
     }
 
-    let edition: AwaitedEdition
+    /// Its recommendation is replaced once the reader says who gave it.
+    private(set) var edition: AwaitedEdition
     private let client: DiscoverClient
     private let describer: ReleaseDescriber
 
@@ -34,7 +35,7 @@ final class AwaitedEditionViewModel {
     /// only bring: its row is read again when it changes.
     var namedSeriesId: String? { describer.release.series?.id }
     /// Where it is ordered, which its description may only bring.
-    var storeURL: URL? { describer.release.storeURL }
+    var store: UnownedBookStore? { describer.release.store }
     var storeAnswer: StoreAnswer { describer.storeAnswer }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
@@ -85,8 +86,9 @@ final class AwaitedEditionViewModel {
         }
     }
 
-    /// Onto the pile as shown, or read already.
-    func add(_ addition: UnownedBookAddition = .pile) async {
+    /// Onto the pile as shown, or read already; kept from friends from its
+    /// first write when `hidden`.
+    func add(_ addition: UnownedBookAddition = .pile, hidden: Bool = false) async {
         if addition == .wishlist {
             await toggleWish()
             return
@@ -94,6 +96,7 @@ final class AwaitedEditionViewModel {
         do {
             var draft = edition.draft(from: shown)
             if addition == .read { draft.status = .read }
+            draft.hidden = hidden
             bookAdded = try await client.addSuggestion(draft)
             let isAudio = edition.format == .audiobook
             taken = addition == .read ? .read(isAudio: isAudio) : .toRead(isAudio: isAudio)
@@ -101,6 +104,22 @@ final class AwaitedEditionViewModel {
         } catch {
             refusals += 1
             actionError = reportError(error)
+        }
+    }
+
+    /// Records who recommended it; nil forgets them. Answers nil once saved,
+    /// or what the sheet, which stays open, says of the failure. The rest of
+    /// the page stays as described.
+    func setRecommendation(_ recommendation: BookRecommendation?) async -> String? {
+        do {
+            let updated = try await client.setRecommendation(edition.id, recommendation)
+            withAnimation(.smooth) {
+                edition.recommendation = updated.recommendation
+                edition.recommendedBy = updated.recommendedBy
+            }
+            return nil
+        } catch {
+            return reportError(error)
         }
     }
 

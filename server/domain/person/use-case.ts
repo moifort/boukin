@@ -30,7 +30,7 @@ export namespace PersonUseCase {
       books,
       wishlistRecommenders: [
         ...wishes.map(accountBehindWish),
-        ...awaited.map((edition) => accountBehindEdition(edition, userId)),
+        ...awaited.map(accountBehindEdition),
       ].filter(isPresent),
       accountKeys: new Set(sightings.map(({ key }) => key)),
       friends,

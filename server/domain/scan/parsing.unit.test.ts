@@ -74,7 +74,7 @@ describe('coverReadingFrom', () => {
     expect(coverReadingFrom({ ...base, postedBy: null }).postedBy).toBeUndefined()
   })
 
-  test('reads the network a screenshot was posted on only beside who posted it', () => {
+  test('reads the network a screenshot was posted on, its account legible or not', () => {
     const base = { recognized: true, title: 'Dune', authors: ['Frank Herbert'] }
     expect(coverReadingFrom({ ...base, postedBy: '@lea', postedOn: 'tiktok' }).postedOn).toBe(
       'tiktok',
@@ -83,9 +83,11 @@ describe('coverReadingFrom', () => {
       'other',
     )
     expect(coverReadingFrom({ ...base, postedBy: '@lea', postedOn: null }).postedOn).toBeUndefined()
-    expect(
-      coverReadingFrom({ ...base, postedBy: null, postedOn: 'tiktok' }).postedOn,
-    ).toBeUndefined()
+    const nobody = coverReadingFrom({ ...base, postedBy: null, postedOn: 'tiktok' })
+    expect(nobody.postedOn).toBe('tiktok')
+    expect(nobody).not.toHaveProperty('postedBy')
+    expect(coverReadingFrom({ ...base, postedOn: 'other' }).postedOn).toBeUndefined()
+    expect(coverReadingFrom({ ...base, postedOn: 'myspace' }).postedOn).toBeUndefined()
   })
 
   test('drops what does not validate', () => {
@@ -319,5 +321,11 @@ describe('authorsFrom', () => {
   test('drops the names that are none', () => {
     expect(authorsFrom(['Frank Herbert', '', '  '])).toEqual([AuthorName('Frank Herbert')])
     expect(authorsFrom(undefined)).toEqual([])
+  })
+
+  test('drops a preface writer the model read as an author', () => {
+    expect(authorsFrom(['Frank Herbert', 'Brian Herbert (préface)'])).toEqual([
+      AuthorName('Frank Herbert'),
+    ])
   })
 })

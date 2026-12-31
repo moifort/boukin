@@ -318,7 +318,7 @@ private struct SeriesHitRow: View {
     var body: some View {
         HStack(spacing: 12) {
             if let cover {
-                BookCover(book: cover, width: 40, showsFormatBadge: false)
+                BookCover(book: cover, width: 40, showsAudioTag: false)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(hit.name)

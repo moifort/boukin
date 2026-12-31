@@ -284,10 +284,17 @@ export namespace AudibleUseCase {
    *  the edition's language at the volume's place is kept.
    *
    *  `not-found` when the saga has no catalogue or no such volume, or when
-   *  Audible sells no recording of it there. */
+   *  Audible sells no recording of it there.
+   *
+   *  `hidden` catalogues the volume not shared from its first write. */
   export const addSeriesVolume = async (
     userId: UserId,
-    { saga, volume, language }: { saga: SagaKey; volume: VolumeNumber; language: BookLanguage },
+    {
+      saga,
+      volume,
+      language,
+      hidden = false,
+    }: { saga: SagaKey; volume: VolumeNumber; language: BookLanguage; hidden?: boolean },
   ): Promise<Book | 'not-connected' | 'not-found'> => {
     const connected = await connectedCredentials(userId)
     if (connected === 'not-connected') return connected
@@ -316,7 +323,10 @@ export namespace AudibleUseCase {
     if (!recording) return 'not-found'
 
     const membership = { saga, name: catalogue.name, volume, kind: 'main' as const }
-    return BookUseCase.add(userId, volumeBookFrom(recording, membership, language))
+    return BookUseCase.add(userId, {
+      ...volumeBookFrom(recording, membership, language),
+      hidden,
+    })
   }
 
   /** What the app's player needs to play one title: a licence in the DRM of

@@ -54,6 +54,14 @@ class SharedRequests(
         }
     }
 
+    /**
+     * A write landed: a request on its way may answer from before it, so the next one asked goes
+     * to the server. Those already waiting keep theirs.
+     */
+    fun startAfresh() {
+        synchronized(lock) { running.clear() }
+    }
+
     /** One caller fewer: the last one gone calls the request off, and a caller arriving after starts afresh. */
     private fun leave(key: Any, entry: Entry) {
         val abandoned = synchronized(lock) {

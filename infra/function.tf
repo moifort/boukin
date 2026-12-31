@@ -55,9 +55,9 @@ import {
 
 locals {
   server_env = {
-    # Public, not credentials: the app's App Store id is printed on its store
-    # page, and a Firebase uid names an account without opening it. Plain
-    # environment variables, so Secret Manager holds only real secrets.
+    # Not credentials: a Firebase uid or an email names an account without
+    # opening it. Plain environment variables, so Secret Manager holds only real
+    # secrets.
     NITRO_PREMIUM_USER_IDS    = var.premium_user_ids
     NITRO_PREMIUM_USER_EMAILS = var.premium_user_emails
     NITRO_TEST_USER_EMAILS    = var.test_user_emails
@@ -70,7 +70,7 @@ locals {
     NITRO_APNS_KEY_ID  = var.apns_key_id
     NITRO_APNS_TEAM_ID = var.apns_key_id != "" ? var.apple_team_id : ""
     # The private bucket holding the cover and avatar photos (see storage.tf).
-    NITRO_ATTACHMENTS_BUCKET = google_storage_bucket.attachments.name
+    NITRO_ATTACHMENTS_BUCKET = google_storage_bucket.attachments_regional.name
     # The App Links file lists the certificates the Android app is signed with.
     NITRO_ANDROID_CERT_SHA256 = join(",", var.android_cert_sha256)
     # The queue the Goodreads cover passes chain through (tasks.tf), named
@@ -165,6 +165,7 @@ resource "google_cloud_run_v2_service" "server" {
     google_project_iam_member.function_firestore,
     google_project_iam_member.function_fcm,
     google_storage_bucket_iam_member.function_attachments,
+    google_storage_bucket_iam_member.function_attachments_regional,
     google_service_account_iam_member.function_token_creator,
     google_secret_manager_secret_iam_member.function,
   ]

@@ -19,6 +19,12 @@ appId: ${APP_ID}
 # avatar was lost (2026-12-08): the screen settles first, and the tap is tried again until the
 # settings show their profile row.
 - waitForAnimationToEnd
+# A home that opens on a hero (always the case before the first book) tucks its bar away: the avatar
+# is in the hierarchy but takes no touch. Pulled to its very top, as a reader does, the page shows it.
+# Before the retry, never in it: the same gesture would close the settings just opened.
+- swipe:
+    direction: DOWN
+- waitForAnimationToEnd
 - retry:
     maxRetries: 2
     commands:

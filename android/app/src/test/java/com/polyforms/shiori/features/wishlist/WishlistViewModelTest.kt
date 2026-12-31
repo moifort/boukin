@@ -1,6 +1,7 @@
 package com.polyforms.shiori.features.wishlist
 
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.shared.BookRecommendation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ class WishlistViewModelTest {
             override suspend fun remove(wishId: String) = Unit
             override suspend fun addBook(draft: BookDraft) = Unit
             override suspend fun stopAwaiting(editionId: String) = Unit
+            override suspend fun setRecommendation(wishId: String, recommendation: BookRecommendation?) = error("not asked")
         }
         val viewModel = WishlistViewModel(client, CoroutineScope(Dispatchers.Unconfined), caching = false)
 

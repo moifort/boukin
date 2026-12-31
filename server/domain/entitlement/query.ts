@@ -69,7 +69,9 @@ export namespace EntitlementQuery {
       ...entitlements
         .filter((entitlement) => isActive(entitlement, now))
         .map((entitlement) => entitlement.userId),
-      ...grants.filter((grant) => isGrantActive(grant)).map((grant) => grant.userId),
+      ...grants
+        .filter((grant) => isGrantActive(grant) && grant.source !== 'test')
+        .map((grant) => grant.userId),
     ])
   }
 

@@ -52,6 +52,51 @@ class ReleaseSagaTest {
         assertEquals("my-copy", currentId)
     }
 
+    // A cover picked on the page changes the book after its row was read.
+    @Test
+    fun `the row draws the book as its page now has it`() = runBlocking {
+        val saga = ReleaseSaga(sagaVolumes = { _, _ -> listOf(lacking(5)) })
+        saga.load(edition)
+        val picked = edition.copy(coverURL = "https://covers.example/picked.jpg")
+
+        val row = saga.volumes(drawing = picked)
+
+        assertEquals(listOf(edition.id, "missing-v5"), row.map { it.id })
+        assertEquals(SeriesStripItem.Owned(picked), row.first())
+    }
+
+    @Test
+    fun `the reader's own copy keeps its cover`() = runBlocking {
+        val held = Book(id = "copy", title = edition.title, authors = edition.authors, series = edition.series, status = ReadingStatus.READ)
+        val saga = ReleaseSaga(sagaVolumes = { _, _ -> listOf(SeriesStripItem.Owned(held)) })
+        saga.load(edition)
+        assertEquals(listOf<SeriesStripItem>(SeriesStripItem.Owned(held)), saga.volumes(drawing = edition.copy(coverURL = "https://covers.example/picked.jpg")))
+    }
+
+    // A cover picked on another volume's page: the row is read again, off the stored catalogue,
+    // which no change notice may have built.
+    @Test
+    fun `a refresh reads the row again and builds nothing`() = runBlocking {
+        var asked = 0
+        var built = 0
+        val saga = ReleaseSaga(
+            sagaVolumes = { _, _ ->
+                asked += 1
+                if (asked == 1) emptyList() else listOf(lacking(5))
+            },
+            cataloguedSagaVolumes = { _, _, _ ->
+                built += 1
+                emptyList()
+            },
+        )
+        saga.load(edition)
+
+        saga.refresh()
+
+        assertEquals(listOf(edition.id, "missing-v5"), saga.volumes.map { it.id })
+        assertEquals(1, built)
+    }
+
     @Test
     fun `with no copy the saga is the one named on the release, in its edition`() = runBlocking {
         val asked = mutableListOf<String>()

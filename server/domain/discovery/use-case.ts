@@ -57,6 +57,7 @@ import {
   sagasByAuthorOf,
   sagasToListOnAudible,
   sagaWatchOnAudible,
+  sagaWatchWithoutOtherSellers,
   shownVolumeOf,
   staleKeysOf,
   todayOf,
@@ -114,18 +115,18 @@ import {
   lookUpAllNarrators,
   withCover,
   withoutAsin,
+  withSeller as withSellerOf,
 } from '~/domain/discovery/web-lookups'
 import { EntitlementQuery } from '~/domain/entitlement/query'
 import { shelvedNarratorsOf } from '~/domain/narrator/business-rules'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
-import { QuotaCommand } from '~/domain/quota/command'
 import { listedCoverOf, offeredWorkOf, releaseKeyOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { ScanResult } from '~/domain/scan/types'
-import type { ScanOutcome } from '~/domain/scan/use-case'
+import { type ScanOutcome, ScanUseCase } from '~/domain/scan/use-case'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { SeriesCommand } from '~/domain/series/command'
 import { SeriesQuery } from '~/domain/series/query'
@@ -134,7 +135,6 @@ import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
-import { freeSearchesLeft } from '~/system/gemini/free-searches'
 import { createLogger } from '~/system/logger'
 import { memoizedPerRequest, withRequestCacheScope } from '~/system/request-cache'
 import { slugify } from '~/utils/slug'
@@ -202,12 +202,16 @@ export namespace DiscoveryUseCase {
    *  ASIN only once Audible's catalogue answers for it, with Audible's release
    *  day and cover. */
   export const confirmedRecording = <
-    Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl'>,
+    Found extends Pick<FoundVolume, 'asin' | 'title' | 'date' | 'coverUrl' | 'publisher'>,
   >(
     found: Found,
     known: Found | undefined,
     language: BookLanguage,
   ): Promise<Found> => confirmedOnAudible(found, known, language)
+
+  /** An edition the web named with where it is ordered, sought as the release
+   *  watches seek theirs. */
+  export const withSeller = withSellerOf
 
   /** A printed edition the web named, kept as the release watches keep theirs:
    *  dated as Amazon dates its ISBN, an ISBN Amazon does not know dropped, and
@@ -652,14 +656,12 @@ export namespace DiscoveryUseCase {
       seed,
       appLanguage,
       now,
+      // The caller pays for its search once searches are paid.
+      ScanUseCase.lookUpEdition,
     )
     if (typeof told === 'string' || 'failed' in told) return told
     const kept = told.release.descriptions?.[appLanguage]
     if (!kept) throw new Error('A release just described holds no description')
-    // Described by this very call: the model was asked, and the caller pays for its search
-    // once searches are paid; while the month's free ones last, nobody does.
-    if (told.described && !(await freeSearchesLeft()))
-      await QuotaCommand.record(userId, await EntitlementQuery.planOf(userId))
     return kept.description
   }
 
@@ -1217,12 +1219,13 @@ const watchesOf = async (library: Library, format: ReleaseFormat) => {
 const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[]> => {
   const awaited = await AwaitedEditionQuery.byUser(userId)
   const [releases, audibleOnly] = await Promise.all([
-    ReleaseQuery.byKeys(awaited.map((edition) => edition.watchKey)),
+    ReleaseQuery.watchSummaries(awaited.map((edition) => edition.watchKey)),
     UserQuery.isAudibleOnly(userId),
   ])
   const today = todayOf(now)
-  return awaited.map((edition) =>
-    viewOf(edition, releases.get(edition.watchKey), today, audibleOnly),
+  return AwaitedEditionQuery.named(
+    userId,
+    awaited.map((edition) => viewOf(edition, releases.get(edition.watchKey), today, audibleOnly)),
   )
 }
 
@@ -1251,7 +1254,8 @@ const discoveryOf = async (
     if (!isDiscoverable(series)) return []
     if (formatOf(series.saga) !== format) return []
     followedCount += 1
-    const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
+    const known = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
+    const watch = known && library.audibleOnly ? sagaWatchWithoutOtherSellers(known) : known
     if (watch) {
       const outThisYear = yearVolumesOf(watch, series.catalogue, today).filter(isSold)
       if (outThisYear.length > 0) {
@@ -1401,10 +1405,22 @@ const withListedCovers = async <
       editions.map((edition) => keyOf(row, work, edition)),
     ),
   )
-  const [kept, catalogues] = await Promise.all([
-    ReleaseQuery.sparseByKeys([...new Set(keys)]),
+  const uniqueKeys = [...new Set(keys)]
+  const [overlays, summaries, catalogues] = await Promise.all([
+    ReleaseQuery.viewOverlays(uniqueKeys),
+    ReleaseQuery.watchSummaries(uniqueKeys),
     AuthorQuery.byKeys(worked.map((row) => row.author.key)),
   ])
+  const releaseOf = (key: string) => {
+    const overlay = overlays.get(key)
+    const summary = summaries.get(key)
+    if (!overlay && !summary) return undefined
+    return {
+      ...(overlay?.chosenCover ? { chosenCover: overlay.chosenCover } : {}),
+      ...(overlay?.descriptions ? { descriptions: overlay.descriptions } : {}),
+      ...(summary?.found ? { found: summary.found } : {}),
+    }
+  }
   const authors = new Map(catalogues.map((author) => [author.key, author]))
   const covered = (row: Row, work: FoundWork): FoundWork => {
     const author = authors.get(row.author.key)
@@ -1413,13 +1429,13 @@ const withListedCovers = async <
     )?.[1]
     const recorded =
       format === 'audiobook'
-        ? listedCoverOf(kept.get(keyOf(row, work, format)), work.coverUrl, {
+        ? listedCoverOf(releaseOf(keyOf(row, work, format)), work.coverUrl, {
             language: row.language,
           })
         : undefined
     const coverUrl =
       recorded ??
-      listedCoverOf(kept.get(keyOf(row, work, 'book')), work.coverUrl, {
+      listedCoverOf(releaseOf(keyOf(row, work, 'book')), work.coverUrl, {
         listed: bibliography && offeredWorkOf(bibliography, work.title),
         language: row.language,
       })

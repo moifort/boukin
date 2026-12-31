@@ -120,10 +120,6 @@
  "%@ vous le conseillent": {
   "en": "%@ recommend it to you"
  },
- "%@ · %@": {
-  "fr": "%1$@ · %2$@",
-  "en": "%1$@ · %2$@"
- },
  "%@ · Tome %lld": {
   "fr": "%1$@ · Tome %2$lld",
   "en": "%1$@ · Volume %2$lld"
@@ -145,13 +141,6 @@
  "%@, %@, à paraître": {
   "fr": "%1$@, %2$@, à paraître",
   "en": "%1$@, %2$@, coming soon"
- },
- "%@, %lld séries": {
-  "fr": "%1$@, %2$lld séries",
-  "en": "%1$@, %2$lld series"
- },
- "%@, 1 série": {
-  "en": "%@, 1 series"
  },
  "%@, dont %@": {
   "fr": "%1$@, dont %2$@",
@@ -533,12 +522,6 @@
  "Ajouté le": {
   "en": "Added on"
  },
- "Ajouté à la bibliothèque": {
-  "en": "Added to library"
- },
- "Ajouté à la liste d'envies": {
-  "en": "Added to wishlist"
- },
  "Ajouté à vos livres lus": {
   "en": "Added to your read books"
  },
@@ -550,6 +533,9 @@
  },
  "Ajoutés": {
   "en": "Added"
+ },
+ "Ajout…": {
+  "en": "Adding…"
  },
  "Alertes de sortie": {
   "en": "Release alerts"
@@ -610,6 +596,9 @@
  },
  "Année d'édition": {
   "en": "Edition year"
+ },
+ "Apparence": {
+  "en": "Appearance"
  },
  "Appellation": {
   "en": "Name"
@@ -820,6 +809,9 @@
  },
  "Audible refuse la lecture": {
   "en": "Audible won't play this title"
+ },
+ "Audible uniquement": {
+  "en": "Audible only"
  },
  "Audio": {
   "en": "Audio"
@@ -1130,6 +1122,9 @@
  "Choisissez une série de votre bibliothèque pour y ranger ce livre avec les autres tomes. Un hors-série — préquelle, nouvelle, guide — se range à part, sous son propre numéro. Videz le nom pour le sortir de sa série.": {
   "en": "Pick a series from your library to file this book with its other volumes. A spin-off — prequel, novella, guide — is filed apart, under its own number. Clear the name to take it out of its series."
  },
+ "Clair": {
+  "en": "Light"
+ },
  "Clarice Starling": {
   "en": "Clarice Starling"
  },
@@ -1150,6 +1145,9 @@
  },
  "Commander": {
   "en": "Order"
+ },
+ "Commander %@": {
+  "en": "Order %@"
  },
  "Commencer": {
   "en": "Get started"
@@ -1363,6 +1361,12 @@
  "Dans Boukin": {
   "en": "In Boukin"
  },
+ "Dans la bibliothèque": {
+  "en": "In the library"
+ },
+ "Dans la liste d'envies": {
+  "en": "On the wishlist"
+ },
  "Dans la pile de %@": {
   "en": "On %@'s pile"
  },
@@ -1423,8 +1427,14 @@
  "Depuis Goodreads": {
   "en": "From Goodreads"
  },
+ "Depuis aujourd'hui": {
+  "en": "Since today"
+ },
  "Depuis hier": {
   "en": "Since yesterday"
+ },
+ "Depuis le %@": {
+  "en": "Since %@"
  },
  "Dernier import": {
   "en": "Last import"
@@ -1462,6 +1472,9 @@
  },
  "Dites-nous ce qui ne va pas": {
   "en": "Tell us what is wrong"
+ },
+ "Document": {
+  "en": "Nonfiction"
  },
  "Don Quichotte": {
   "en": "Don Quixote"
@@ -1659,6 +1672,9 @@
  "Fantasy Urbaine, Roman Initiatique, Dark Fantasy, et une ligne de plus": {
   "en": "Urban fantasy, Coming of age, Dark fantasy, and one more line"
  },
+ "Fantasy jeunesse": {
+  "en": "YA fantasy"
+ },
  "Favori": {
   "en": "Favorite"
  },
@@ -1755,6 +1771,9 @@
  "Goûts": {
   "en": "Tastes"
  },
+ "Grande": {
+  "en": "Large"
+ },
  "Grands classiques": {
   "en": "Classics"
  },
@@ -1848,9 +1867,6 @@
  },
  "Idées cadeaux": {
   "en": "Gift ideas"
- },
- "Il rejoindra votre fiche, désormais en %@. Un seul livre, quel que soit le support.": {
-  "en": "It will join your record, now in %@. One book, whatever the medium."
  },
  "Il y a %lld ans": {
   "en": "%lld years ago"
@@ -2201,8 +2217,14 @@
  "Le nombre de pages doit être un nombre positif.": {
   "en": "The page count must be a positive number."
  },
+ "Le numérique rejoindra cette fiche.": {
+  "en": "The digital copy will join this page."
+ },
  "Le numéro de hors-série doit être un nombre entre 1 et 200.": {
   "en": "The spin-off number must be between 1 and 200."
+ },
+ "Le papier rejoindra cette fiche.": {
+  "en": "The print copy will join this page."
  },
  "Le plus abandonné, %@, %lld sur %lld commencés": {
   "en": "Most often abandoned, %@, %lld of %lld started"
@@ -2361,12 +2383,6 @@
  "Liste d'envies indisponible": {
   "en": "Wishlist unavailable"
  },
- "Liste d'envies · %@": {
-  "en": "Wishlist · %@"
- },
- "Liste d'envies · conseillé par %@": {
-  "en": "Wishlist · recommended by %@"
- },
  "Littérature": {
   "en": "Literary fiction"
  },
@@ -2423,6 +2439,9 @@
  },
  "Lu aujourd'hui": {
   "en": "Read today"
+ },
+ "Lu en %@": {
+  "en": "Read in %@"
  },
  "Lu hier": {
   "en": "Yesterday"
@@ -2583,11 +2602,14 @@
  "Mélanger la pile": {
   "en": "Shuffle reading list"
  },
+ "Mémoires": {
+  "en": "Memoir"
+ },
  "Même livre": {
   "en": "Same book"
  },
- "Même édition : il rejoindra votre fiche.": {
-  "en": "Same edition: it will join your book."
+ "Même édition, une seule fiche.": {
+  "en": "Same edition, a single page."
  },
  "Naissance": {
   "en": "Born"
@@ -2688,6 +2710,9 @@
  "Non traduit": {
   "en": "Not translated"
  },
+ "Normale": {
+  "en": "Standard"
+ },
  "Note": {
   "en": "Rating"
  },
@@ -2702,9 +2727,6 @@
  "Note des lecteurs : %@ sur 5, %lld notes": {
   "fr": "Note des lecteurs : %1$@ sur 5, %2$lld notes",
   "en": "Readers' rating: %1$@ out of 5, %2$lld ratings"
- },
- "Note moyenne %@": {
-  "en": "Average rating %@"
  },
  "Noter": {
   "en": "Rate"
@@ -2897,6 +2919,9 @@
  "Partager avec un ami": {
   "en": "Share with a friend"
  },
+ "Partagé": {
+  "en": "Shared"
+ },
  "Partenaire Amazon": {
   "en": "Amazon Associate"
  },
@@ -2962,6 +2987,9 @@
  },
  "Peter Pan": {
   "en": "Peter Pan"
+ },
+ "Petite": {
+  "en": "Small"
  },
  "Peut-être déjà chez vous": {
   "en": "Maybe already yours"
@@ -3056,6 +3084,9 @@
  "Pour le mettre à jour, importez un nouvel export depuis les réglages.": {
   "en": "To update it, import a new export from the settings."
  },
+ "Pour les livres audio disponibles": {
+  "en": "For available audiobooks"
+ },
  "Pourquoi ce conseil ?": {
   "en": "Why this recommendation?"
  },
@@ -3067,6 +3098,9 @@
  },
  "Poésie": {
   "en": "Poetry"
+ },
+ "Premier roman": {
+  "en": "Debut novel"
  },
  "Premium": {
   "en": "Premium"
@@ -3142,6 +3176,9 @@
  },
  "Précommander": {
   "en": "Pre-order"
+ },
+ "Précommander %@": {
+  "en": "Pre-order %@"
  },
  "Préféré": {
   "en": "Favorite"
@@ -3226,6 +3263,9 @@
  },
  "Recherches récentes": {
   "en": "Recent searches"
+ },
+ "Recherche…": {
+  "en": "Searching…"
  },
  "Recommandé": {
   "en": "Recommended"
@@ -3353,11 +3393,20 @@
  "Rocky": {
   "en": "Rocky"
  },
+ "Roman": {
+  "en": "Fiction"
+ },
  "Roman historique": {
   "en": "Historical fiction"
  },
+ "Roman jeunesse": {
+  "en": "YA fiction"
+ },
  "Romance": {
   "en": "Romance"
+ },
+ "Romantasy": {
+  "en": "Romantasy"
  },
  "Rose": {
   "en": "Pink"
@@ -3382,6 +3431,9 @@
  },
  "Réduire": {
   "en": "Show less"
+ },
+ "Réduire la fiche": {
+  "en": "Minimize"
  },
  "Réduit les couvertures de l’année": {
   "en": "Shrinks the year’s covers"
@@ -3505,6 +3557,9 @@
  },
  "Signaler une erreur": {
   "en": "Report an error"
+ },
+ "Sombre": {
+  "en": "Dark"
  },
  "Son Goku": {
   "en": "Son Goku"
@@ -3644,6 +3699,9 @@
  "Synchroniser maintenant": {
   "en": "Sync now"
  },
+ "Système": {
+  "en": "System"
+ },
  "Sélectionnez des livres": {
   "en": "Select books"
  },
@@ -3703,6 +3761,9 @@
  },
  "S’abonner": {
   "en": "Subscribe"
+ },
+ "Taille des grilles": {
+  "en": "Grid Size"
  },
  "Tendances": {
   "en": "Trends"
@@ -3888,6 +3949,9 @@
  "Trier par": {
   "en": "Sort by"
  },
+ "Très grande": {
+  "en": "Extra Large"
+ },
  "Type": {
   "en": "Type"
  },
@@ -3989,6 +4053,10 @@
  },
  "Voir la fiche": {
   "en": "View profile"
+ },
+ "Voir la fiche (livre)": {
+  "fr": "Voir la fiche",
+  "en": "View book"
  },
  "Voir la fiche de %@": {
   "en": "View %@’s profile"
@@ -4155,9 +4223,6 @@
  "Vous pourrez réessayer depuis les réglages": {
   "en": "You can try again from the settings"
  },
- "Vous pouvez l'ajouter une seconde fois, pour une autre édition par exemple.": {
-  "en": "You can add it a second time, for another edition for example."
- },
  "Vous vous connectez sur sa page : Boukin ne le voit pas, et ne change rien à votre compte.": {
   "en": "You sign in on its page: Boukin never sees it, and changes nothing on your account."
  },
@@ -4265,12 +4330,6 @@
  },
  "en cours %@": {
   "en": "reading %@"
- },
- "et %lld autres": {
-  "en": "and %lld more"
- },
- "et 1 autre": {
-  "en": "and 1 more"
  },
  "favoris": {
   "en": "favourites"

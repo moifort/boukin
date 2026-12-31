@@ -120,10 +120,12 @@ data class NewsAgenda(
     /** Whether the reader has any friend's move to show. */
     val hasFriends: Boolean,
     val popular: List<NewsCard> = emptyList(),
+    /** What Goodreads' readers voted for at the latest Choice Awards, in the server's order, until the next vote; none hides the rail. */
+    val readersChoice: List<NewsCard> = emptyList(),
 ) {
-    val firstDiscovery: NewsCard? get() = shelves.upcoming.firstOrNull()?.card ?: prizes.firstOrNull() ?: popular.firstOrNull()
+    val firstDiscovery: NewsCard? get() = shelves.upcoming.firstOrNull()?.card ?: prizes.firstOrNull() ?: readersChoice.firstOrNull() ?: popular.firstOrNull()
         ?: shelves.liked.firstOrNull()?.card ?: shelves.authors.firstOrNull()?.card ?: shelves.narrators.firstOrNull()?.card
-    val isEmpty: Boolean get() = days.isEmpty() && headlines.isEmpty() && prizes.isEmpty() && popular.isEmpty() && shelves == NewsShelves.empty
+    val isEmpty: Boolean get() = days.isEmpty() && headlines.isEmpty() && prizes.isEmpty() && readersChoice.isEmpty() && popular.isEmpty() && shelves == NewsShelves.empty
 
     /** The day the page opens on: today when it holds news, else the nearest day that does. */
     val openingDay: LocalDate?
@@ -162,6 +164,7 @@ data class NewsAgenda(
          * @param announced everything announced, dated or not, for the shelves; `upcoming` when null.
          * @param wishlist the wish list rail, in the server's order.
          * @param dismissed cards whose book was turned down or taken, gone at once.
+         * @param readersChoice the readers' vote, in the server's order.
          * @param liked what the friends liked, in the server's order.
          */
         fun of(
@@ -175,6 +178,7 @@ data class NewsAgenda(
             dismissed: Set<String> = emptySet(),
             now: Instant = Instant.now(),
             liked: List<FeedEvent> = emptyList(),
+            readersChoice: List<AwardWinner> = emptyList(),
         ): NewsAgenda {
             val today = dayOf(now)
             val since = today.minusDays(PAST_DAYS)
@@ -220,6 +224,8 @@ data class NewsAgenda(
                     liked.filter { it.bookId !in dismissed },
                 ),
                 hasFriends = moves.isNotEmpty() || liked.isNotEmpty(),
+                // Voted in December: read well into the year that follows.
+                readersChoice = readersChoice.map(NewsCard::Award).filter { it.key !in dismissed },
             )
         }
 

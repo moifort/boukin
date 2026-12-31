@@ -25,6 +25,8 @@ enum LibraryDestination: Identifiable, Hashable {
     case influencers
     case influencer(InfluencerDestination)
     case wishlist
+    case wish(Wish)
+    case edition(AwaitedEdition)
 
     var id: String {
         switch self {
@@ -40,14 +42,16 @@ enum LibraryDestination: Identifiable, Hashable {
         case .influencers: "influencers"
         case let .influencer(influencer): "influencer-\(influencer.name)"
         case .wishlist: "wishlist"
+        case let .wish(wish): "wish-\(wish.id)"
+        case let .edition(edition): "edition-\(edition.id)"
         }
     }
 
     /// A view another tab asked for, as the destination it opens: the pile,
-    /// the books read or being read, the favourites.
+    /// the books read or being read, the favourites, or the very page named.
     init?(_ request: LibraryRequest) {
-        if let seriesId = request.opensSeries {
-            self = .series(seriesId)
+        if let opens = request.opens {
+            self = opens
             return
         }
         if request.opensWishlist {
@@ -98,6 +102,10 @@ struct LibraryDestinationScreen: View {
             InfluencerScreen(name: influencer.name, library: client)
         case .wishlist:
             WishlistScreen()
+        case let .wish(wish):
+            WishScreen(wish: wish)
+        case let .edition(edition):
+            AwaitedEditionScreen(edition: edition)
         }
     }
 }

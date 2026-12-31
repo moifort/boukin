@@ -58,6 +58,8 @@ struct InfluencerScreen: View {
         .pushesDetail(item: $destination) { LibraryDestinationScreen(destination: $0, client: library) }
         .performsBookQuickActions($quick, client: library) { destination = $0 }
         .performsWishlistActions($wishlistAction)
+        // A cover picked on a page opened from here is drawn on the way back.
+        .reloadsOnWideChange { await viewModel.load() }
         .reloadsOnNotice(.shioriWishlistDidChange) { await viewModel.load() }
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.load() }
         .toolbar {

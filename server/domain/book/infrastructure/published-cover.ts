@@ -6,6 +6,7 @@ import { openLibraryCoverOf, openLibraryIsbnsOf } from '~/domain/book/infrastruc
 import type { BookLanguage, CoverUrl, Isbn13 } from '~/domain/book/types'
 import { bnfEditionsOf } from '~/domain/scan/infrastructure/bnf'
 import { createLogger } from '~/system/logger'
+import { probeOpenLibraryImage } from '~/system/open-library'
 import { isPresent } from '~/utils/input'
 import { fetchPublic, isPublicUrl } from '~/utils/public-url'
 import { foldedText } from '~/utils/slug'
@@ -197,6 +198,25 @@ export const isCoverGone = async (url: CoverUrl): Promise<boolean> => {
   }
 }
 
+/** Whether Open Library has the cover at one of its own addresses, or undefined
+ *  for any other address and for an answer that says neither. Its redirect is the
+ *  answer: the archive.org mirror behind it takes two seconds and more to serve,
+ *  so following it ran out of time and refused a cover the picker had just
+ *  offered. Throws when Open Library cannot be reached. */
+const openLibraryServes = async (url: CoverUrl): Promise<boolean | undefined> => {
+  const address = new URL(url)
+  if (address.protocol !== 'https:' || address.hostname !== 'covers.openlibrary.org')
+    return undefined
+  // Without it, a missing cover answers a blank image rather than a 404.
+  address.searchParams.set('default', 'false')
+  const probed = await probeOpenLibraryImage(
+    address.toString(),
+    AbortSignal.timeout(PROBE_TIMEOUT_MS),
+  )
+  if (probed === 'found') return true
+  return probed === 'missing' ? false : undefined
+}
+
 /** Statuses of a bot wall — Cloudflare's challenge on Booknode's CDN — that turns
  *  the server away from an image the reader's phone loads and draws. */
 const BOT_WALL_STATUSES = new Set([401, 403, 429])
@@ -209,13 +229,16 @@ const BOT_WALL_STATUSES = new Set([401, 403, 429])
  *  that cannot be reached says no: the reader is told at once, rather than left
  *  with a cover that never draws. A server that turns this one away says yes:
  *  it shows nothing either way, and the image is drawn by the phone, which the
- *  wall lets through. Never throws. */
+ *  wall lets through. Open Library's own covers are asked of Open Library alone
+ *  (`openLibraryServes`). Never throws. */
 export const isImageAt = async (url: CoverUrl): Promise<boolean> => {
   // Every hop is checked: a pasted address must not have the server probe a
   // private host, directly or through a redirect.
   const answer = (method: 'HEAD' | 'GET') =>
     fetchPublic(url, { method, signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) })
   try {
+    const listed = await openLibraryServes(url)
+    if (listed !== undefined) return listed
     let response = await answer('HEAD')
     if (!response) return false
     if (!response.ok) {

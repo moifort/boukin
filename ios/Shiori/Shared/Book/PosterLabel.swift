@@ -21,9 +21,13 @@ struct PosterLabel: Hashable, Sendable {
     var dimming: Double = 0.12
     /// Drawn in black and white, as a saga no longer followed: a book given up on.
     var isGreyed = false
-    /// An outlined word in the top corner in place of "Audio": a release's
-    /// date, its own line then free for the person it is announced for.
+    /// An outlined word in the top corner in place of "Audio": the language
+    /// of a work not held.
     var cornerTag: String?
+    /// A release's day, `YYYY-MM-DD` or looser: a small calendar leaf in the
+    /// top corner in place of the tags, the line then free for who announces
+    /// it or whom it is announced for.
+    var releaseDate: String?
     /// What VoiceOver says after the line that the cover's look says
     /// without words: "Indisponible" for a greyed edition of the wishlist.
     var spokenState: String?

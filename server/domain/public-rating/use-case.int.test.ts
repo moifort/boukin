@@ -3,6 +3,7 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
+const { clearPublicRatingCache } = await import('~/domain/public-rating/infrastructure/repository')
 const { PublicRatingUseCase } = await import('~/domain/public-rating/use-case')
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n))
@@ -22,6 +23,21 @@ const stores = (answers: Record<string, string>) =>
       : new Response(html, { status: 200 })
   }) as typeof fetch)
 
+/** Goodreads' two searches of a title with no subtitle, then the store. */
+const asked = 3
+
+type Found = [title: string, author: string, stars: string, count: number]
+
+const goodreads = (...books: Found[]) =>
+  JSON.stringify(
+    books.map(([title, name, avgRating, ratingsCount]) => ({
+      title,
+      avgRating,
+      ratingsCount,
+      author: { name },
+    })),
+  )
+
 const hailMary = { title: 'Project Hail Mary', author: 'Andy Weir', language: 'en' as const }
 
 let fake = resetFakeFirestore()
@@ -35,12 +51,102 @@ afterEach(() => {
 })
 
 describe('what readers make of a book', () => {
+  test('is what Goodreads’ readers make of it, Amazon left alone', async () => {
+    const fetched = stores({
+      'goodreads.com': goodreads(
+        ['Project Hail Mary by Andy Weir: Study Guide', 'Quick Reads', '4.90', 5_000_000],
+        ['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000],
+      ),
+      'amazon.com': page('Project Hail Mary', '4.7', '290,159'),
+    })
+
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 4.5,
+      count: 1_200_000,
+      source: 'goodreads',
+    })
+    expect(fetched.mock.calls.map(([url]) => new URL(String(url)).hostname)).toEqual([
+      'www.goodreads.com',
+      'www.goodreads.com',
+    ])
+  })
+
+  test('is Amazon’s when Goodreads knows only another author’s book of that title', async () => {
+    stores({
+      'goodreads.com': goodreads(['Project Hail Mary', 'Somebody Else', '3.10', 900]),
+      'amazon.com': page('Project Hail Mary', '4.7', '290,159'),
+    })
+
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 4.7,
+      count: 290_159,
+      source: 'amazon',
+    })
+  })
+
+  // Each search meets its own five books: the famous one by its title alone.
+  const goodreadsFor = (byTitle: Response) =>
+    spyOn(globalThis, 'fetch').mockImplementation((async (input: string | URL | Request) => {
+      const url = new URL(String(input))
+      if (url.hostname !== 'www.goodreads.com') return new Response('', { status: 503 })
+      return url.searchParams.get('q') === 'Project Hail Mary'
+        ? byTitle
+        : new Response(goodreads(['Project Hail Mary by Andy Weir', 'BookRags', '4.90', 90]))
+    }) as typeof fetch)
+
+  test('is found by the title alone when study guides fill the first search', async () => {
+    goodreadsFor(new Response(goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000])))
+
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 4.5,
+      count: 1_200_000,
+      source: 'goodreads',
+    })
+  })
+
+  test('is asked again the next day when one search was turned away', async () => {
+    goodreadsFor(new Response('', { status: 429 }))
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toBeUndefined()
+
+    stores({ 'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]) })
+    expect((await PublicRatingUseCase.ratingOf(hailMary, day(2)))?.count).toBe(1_200_000)
+  })
+
+  test('of a book without an author is asked again when Amazon could not be', async () => {
+    const authorless = { title: 'Project Hail Mary', language: 'en' as const }
+    stores({})
+    expect(await PublicRatingUseCase.ratingOf(authorless, day(1))).toBeUndefined()
+
+    stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+    expect((await PublicRatingUseCase.ratingOf(authorless, day(2)))?.count).toBe(290_159)
+  })
+
+  // A stray edition two readers rated is not the work.
+  test('is Amazon’s when too few rated it on Goodreads, theirs when Amazon has none', async () => {
+    const few = goodreads(['Project Hail Mary', 'Andy Weir', '3.00', 2])
+    stores({ 'goodreads.com': few, 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 4.7,
+      count: 290_159,
+      source: 'amazon',
+    })
+
+    resetFakeFirestore()
+    stores({ 'goodreads.com': few, 'amazon.com': page('Artemis', '4.2', '429') })
+    expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+      stars: 3,
+      count: 2,
+      source: 'goodreads',
+    })
+  })
+
   test('is the most rated edition the store of its language lists', async () => {
     stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
 
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
   })
 
@@ -50,7 +156,7 @@ describe('what readers make of a book', () => {
     const fetched = stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
     await PublicRatingUseCase.ratingOf(hailMary, day(1))
     await PublicRatingUseCase.ratingOf(hailMary, new Date(Date.UTC(2030, 0, 1)))
-    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(fetched).toHaveBeenCalledTimes(asked)
   })
 
   test('falls back on amazon.com when the store of its language turns the search away', async () => {
@@ -61,7 +167,7 @@ describe('what readers make of a book', () => {
         { title: 'Gagner la guerre', author: 'Jean-Philippe Jaworski', language: 'fr' },
         day(1),
       ),
-    ).toEqual({ stars: 4.6, count: 1_615 })
+    ).toEqual({ stars: 4.6, count: 1_615, source: 'amazon' })
   })
 
   // A store that could not be asked says nothing of the book: it is asked
@@ -70,13 +176,14 @@ describe('what readers make of a book', () => {
     const fetched = stores({})
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toBeUndefined()
     await PublicRatingUseCase.ratingOf(hailMary, day(1))
-    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(fetched).toHaveBeenCalledTimes(asked)
     fetched.mockRestore()
 
     stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(2))).toEqual({
       stars: 4.7,
       count: 290_159,
+      source: 'amazon',
     })
   })
 
@@ -86,13 +193,18 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toBeUndefined()
   })
 
-  test('reads one document while kept', async () => {
+  test('reads zero documents while warm and one after a cold start', async () => {
     stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
     await PublicRatingUseCase.ratingOf(hailMary, day(1))
-    const before = fake.docReads
+    const beforeWarm = fake.docReads
 
     await PublicRatingUseCase.ratingOf(hailMary, day(2))
-    expect(fake.docReads - before).toBe(1)
+    expect(fake.docReads - beforeWarm).toBe(0)
+
+    clearPublicRatingCache()
+    const beforeCold = fake.docReads
+    await PublicRatingUseCase.ratingOf(hailMary, day(2))
+    expect(fake.docReads - beforeCold).toBe(1)
   })
 
   describe('of a recording', () => {
@@ -117,11 +229,13 @@ describe('what readers make of a book', () => {
       expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
         stars: 4.9,
         count: 319_399,
+        source: 'audible',
       })
       // The book keeps Amazon's readers: two questions, two lookups.
       expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
         stars: 4.7,
         count: 290_159,
+        source: 'amazon',
       })
     })
 
@@ -142,14 +256,27 @@ describe('what readers make of a book', () => {
         day(1),
       )
 
-      expect(rating).toEqual({ stars: 4.9, count: 319_399 })
+      expect(rating).toEqual({ stars: 4.9, count: 319_399, source: 'audible' })
       expect(searched).toEqual([
         'Project Hail Mary: A Novel Andy Weir',
         'Project Hail Mary Andy Weir',
       ])
     })
 
-    test('is Amazon’s readers when Audible sells none of that title', async () => {
+    test('is Goodreads’ readers when Audible sells none of that title', async () => {
+      stores({
+        'api.audible.com': audible('Artemis', 4.4, 60_000),
+        'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]),
+      })
+
+      expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
+        stars: 4.5,
+        count: 1_200_000,
+        source: 'goodreads',
+      })
+    })
+
+    test('is Amazon’s readers when neither Audible nor Goodreads answers for it', async () => {
       stores({
         'api.audible.com': audible('Artemis', 4.4, 60_000),
         'amazon.com': page('Project Hail Mary', '4.7', '290,159'),
@@ -158,7 +285,43 @@ describe('what readers make of a book', () => {
       expect(await PublicRatingUseCase.ratingOf(recording, day(1))).toEqual({
         stars: 4.7,
         count: 290_159,
+        source: 'amazon',
       })
+    })
+  })
+
+  describe('in-memory cache and concurrency deduplication', () => {
+    test('serves warm repeat lookups without re-reading Firestore', async () => {
+      fake.seed('public-ratings', 'project-hail-mary--andy-weir--en', {
+        key: 'project-hail-mary--andy-weir--en',
+        lookedUpAt: day(1),
+        rating: { stars: 4.5, count: 1_200_000, source: 'goodreads' },
+      })
+
+      for (let i = 0; i < 5; i++) {
+        expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+          stars: 4.5,
+          count: 1_200_000,
+          source: 'goodreads',
+        })
+      }
+      expect(fake.docReads).toBe(1)
+    })
+
+    test('shares one Firestore read and one store search across concurrent requests', async () => {
+      const fetched = stores({
+        'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]),
+      })
+
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () => PublicRatingUseCase.ratingOf(hailMary, day(1))),
+      )
+
+      for (const rating of results) {
+        expect(rating).toEqual({ stars: 4.5, count: 1_200_000, source: 'goodreads' })
+      }
+      expect(fake.docReads).toBe(1)
+      expect(fetched).toHaveBeenCalledTimes(2)
     })
   })
 })

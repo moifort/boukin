@@ -248,7 +248,7 @@ private fun Chip(title: String, symbol: String, isOn: Boolean, onClick: () -> Un
 private fun SeriesHitRow(hit: SeriesHit, cover: Book?, onClick: () -> Unit) {
     val colors = Shiori.colors
     Row(Modifier.fillMaxWidth().plainClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (cover != null) BookCover(cover, 40.dp, showsFormatBadge = false)
+        if (cover != null) BookCover(cover, 40.dp, showsAudioTag = false)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(hit.name, style = Shiori.type.body.copy(fontWeight = FontWeight.Medium), color = colors.label, maxLines = 2)
             Text(hit.authors.joinToString(", "), style = Shiori.type.subheadline, color = colors.secondaryLabel, maxLines = 1)

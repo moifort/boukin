@@ -23,7 +23,7 @@ struct FriendReadingHero: View {
             HStack(alignment: .top, spacing: 16) {
                 Button { onOpen(entries[index]) } label: {
                     pages(height: height) { entry, _ in
-                        BookCover(book: entry.book.book, width: 108, isBound: true)
+                        BookCover(book: entry.book.book, width: 108, showsAudioTag: false, isBound: true)
                     }
                     .frame(width: 108)
                     .contentShape(.rect)
@@ -98,19 +98,22 @@ struct FriendReadingHero: View {
 
     private func details(_ book: Book, position: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Group {
-                if entries.count == 1 {
-                    Text("Lecture en cours")
-                } else {
-                    Text("En cours · \(position + 1) sur \(entries.count)")
+            HStack(spacing: 8) {
+                Group {
+                    if entries.count == 1 {
+                        Text("Lecture en cours")
+                    } else {
+                        Text("En cours · \(position + 1) sur \(entries.count)")
+                    }
                 }
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .glassEffect(.clear, in: .capsule)
+                CoverTags(book: book, isFrosted: false)
             }
-            .font(.footnote.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .glassEffect(.clear, in: .capsule)
             Text(book.title)
                 .font(.title2.bold())
                 .lineLimit(2)

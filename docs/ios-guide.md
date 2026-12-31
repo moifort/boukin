@@ -159,6 +159,12 @@ the reader home.
   the detail column draw a Close button, a pushed screen leaves it to Back. A screen reads it
   for both the button and its own `dismiss()`; a plain `navigationDestination` or link marks
   its destination `.closesAsPushed()`.
+- **A book page can be put away** (`Features/Book/BookPageDesk.swift`): its cover floats over the
+  app and a tap takes the page up again, three at most. A new book page puts
+  `PutAwayToolbarItem()` first of its trailing buttons, and its screen applies
+  `.putsAway(id, cover:)` right on the page, before the screens it pushes, handing over a screen
+  built anew around the same view model: never a copy of `self`, whose environment stays the old
+  one's. Whatever the opener's model holds for that page must outlive the page's pop.
 - **Sheets are for tasks** — editing, rating, a note, a scan, the search, the settings, an
   alert's options — and for nothing a reader merely opens.
 
@@ -408,17 +414,37 @@ English; the copy inside is French like the app's.
 - **A view that resists previewing is a design smell**: pull the pure part out (as
   `FriendBookPage` was out of `FriendBookView`) rather than skip the preview. The one accepted
   exception is a view built on a StoreKit `Product`, which has no public initializer.
-- To screenshot a screen with data, launch with `-showcase` (the App Store fixtures, no
-  sign-in), on the iPhone first ([Captures](#captures-the-iphone-first-the-simulator-as-fallback)),
-  or feed its page the committed fixtures through a temporary launch-argument harness in
-  `ShioriApp.swift`. Revert the harness; keep the fixtures and previews.
+- Fixtures serve previews, unit tests, the App Store's and the site's images, and the few states
+  the local server cannot give. A screen is checked and captured on the
+  [local server](#captures-the-simulator-on-the-local-server), never on a fixture written for it.
 
-## Captures: the iPhone first, the simulator as fallback
+## Captures: the simulator on the local server
 
-A capture for a validation is taken on the reader's iPhone ("TiPhone junior", plugged in by
-USB): it costs the Mac no simulator, no gigabytes of RAM and no CPU, and shows the real
-device. The simulator is the fallback, when the iPhone is not plugged in or another session
-holds it.
+A screen is checked and captured in the real app, on the simulator, signed in on the
+[local server](local-server.md): a real library, the real queries, the real navigation. It shows
+what a fixture hides: a field the server does not send, a long title, an empty rail, a slow answer.
+
+```bash
+scripts/local-app.sh                          # the server, the build, the install, the app open on the real library
+scripts/local-app.sh --account a              # the onboarding; b: a small library; d: no subscription
+scripts/local-app.sh --appearance dark --language en --no-build
+scripts/local-app.sh --shot build/captures/book.png
+```
+
+- **The page is reached as a reader reaches it**, by taps, with the session's simulator tool. In a
+  session that has T3's device tools, `--no-launch` prints the launch arguments, one a line: each
+  goes in a `--launch-args` of the tool's `open … --relaunch`, which then taps and captures.
+- **A state is made, not faked**: a book is added, a friend invited, a scan sent. The space is thrown
+  away at the end, and `curl -X POST …/mode/slow` (or `down`, `refused`) gives the waits and the failures.
+- One simulator at a time on the Mac: the one already up is used, else the shared iPhone 17.
+- **A state the local server cannot give** comes from the fixtures, on the iPhone, below: a connection
+  to Audible, Kindle or Goodreads, blocked notifications, a release on a given day, the Premium of the
+  App Store, first-time bubbles. A page the local server shows gets no entry in `ShowcaseScreen.swift`.
+
+### The iPhone, for the fixtures
+
+`scripts/device-capture.sh` draws those states on the reader's iPhone ("TiPhone junior", plugged in by
+USB), with no simulator and on the real device.
 
 Both `device-capture.sh` and `install-device.sh` first run `scripts/require-current-main.sh`,
 which refuses a checkout that lacks a commit of `origin/main`: the phone keeps the last build
@@ -433,7 +459,7 @@ SKIP_BUILD=1 scripts/device-capture.sh news out.png   # the build already on the
 ```
 
 Several screens in one run: `scripts/device-capture.sh --batch build/captures home library:dark
-news@bottom book:dark`. The app launches once. Each later screen comes from a showcase link,
+news@bottom statistics:dark`. The app launches once. Each later screen comes from a showcase link,
 `shiori://showcase?screen=<name>&appearance=light|dark&anchor=center|bottom|<0-1>`
 (`ShowcaseSwitch`, Debug-only), which replaces the per-screen launch arguments and redraws the
 signed-in root from the start. A capture is kept once two in a row agree. Files are named
@@ -474,7 +500,8 @@ What the iPhone cannot do, and the way round:
   Android's `preview` extras, e.g. `scripts/device-capture.sh goodreads-books dark out.png`;
   `-- -showcase-anchor center|bottom` opens a long page scrolled, so three captures stitch into
   a full-length board artboard);
-  any other screen deeper than a tab goes through a UI test: `ShioriUITests/DeviceScreenTest` (or a test of its own
+  any other screen deeper than a tab is captured on the local server, or, when it must be the
+  iPhone, through a UI test: `ShioriUITests/DeviceScreenTest` (or a test of its own
   that taps its way there) with
   `TEST_RUNNER_SHIORI_SCREEN=news TEST_RUNNER_SHIORI_APPEARANCE=dark xcodebuild test
   -destination 'id=00008130-000A2068029A001C' -only-testing:ShioriUITests/DeviceScreenTest
@@ -484,7 +511,7 @@ What the iPhone cannot do, and the way round:
 - **Light and dark.** The phone's setting is the reader's: `-showcase-appearance` forces one
   in the app alone.
 - **Several sessions at once.** One iPhone, one lock: sessions take turns. A session that
-  cannot wait uses the simulator.
+  cannot wait draws the same screen on the simulator (`-showcase`, same arguments).
 - **A locked phone.** Installing works locked, launching does not: the script stops and says
   to unlock it. Auto-Lock set to Never keeps it ready while plugged in.
 - **Unit tests** run on the iPhone too, with no simulator, once per batch at the push
@@ -552,6 +579,9 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   in place (Découvrir's favourite authors and narrators while none has a heart: portraits to
   heart, `MissingFavoriteShelf`). The server says when and whom, never the emptiness alone, and
   the card stays until the next visit once used.
+- **A cover always opens its own book**, held or not, in a saga's row and on its screen, a
+  friend's included; only the row's title opens the saga. A volume a friend lacks opens the
+  reader's own copy when they hold it, else the page of a book not in the library.
 - **Icons beside a title and description sit at the top** (`HStack(alignment: .top)`), never
   centred.
 - **No hint text under sections** — no `footer:` caption explaining a picker. A message that
@@ -570,6 +600,12 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   let them through (`scrollBarGround(leavesWhole:)`, `NavigationBarTouches`), because every item
   of their bar leaves with it. A bar that keeps a button (Back, a filter, the sidebar's) keeps
   its touches: `leavesWhole` stays off there.
+- **One rule for the ground of a bar over a scrolling page** (`scrollBarGround`): clear at the top
+  and while the reader scrolls down, a soft blur in dark once they scroll back up, a hard edge in
+  light as soon as the page is off its top. A page named in its bar takes `scrollAwayBar`: the name
+  leaves, Back and the page's buttons stay, and only on a tab's own page does everything leave. A
+  page named by its hero takes `heroBarEdge`. Never `scrollEdgeEffectHidden` nor a hidden
+  `toolbarBackground` by hand. Sheets, forms, settings and imports keep the system's bar.
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
   rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
   page, the reader who uses the feature already included, until « Compris » is pressed; one an
@@ -607,6 +643,12 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   the reverse. Only a choice made here counts down, never what the server already said of the book;
   the row stays on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's
   own page keeps the dialog and closes on nothing.
+- **Every menu that adds a book offers « Ne pas partager »**, at its head
+  (`AddMenuSections`, which draws `AddHiddenToggle` wherever the book may be taken). Ticked, the
+  menu stays open, the wishes go idle (friends see the wish list) and the status touched next
+  adds the book hidden by its first write, never by a second one. The tick lives outside the
+  menu, in the view that opens it, and travels with the choice down to the mutation: a new way
+  of adding a book takes a `hidden` value and sends it.
 - **A button that needs no answer acts at once**. Adding to a list,
   watching (« Guetter »), marking read, a favourite, a recommendation taken: the done state is
   drawn on the tap (after the menu folds, ≈450 ms), the request leaves behind it, and a refusal
@@ -642,7 +684,21 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   PNG app icon or a hand-drawn mark in their place, and never a new copy: the sources are
   Simple Icons' `audible` (https://simpleicons.org/?q=audible) and Iconify's `arcticons:kindle`
   (https://icon-sets.iconify.design/arcticons/kindle/). The board uses the same files, under
-  `project/logos/`. Amazon keeps `amazon-logo`.
+  `project/logos/`. Amazon keeps `amazon-logo`. The line of what readers make of a book
+  (`CommunityRatingLine`) opens on its source's logo; Goodreads' « g » stands there in a rounded
+  square, `goodreads-badge`, since alone it reads as a letter.
+
+- **No icon on a cover.** A recording is said by its outlined « AUDIO » tag (`OutlinedTag`,
+  `CoverTags`), never by headphones: in the cover's top right corner (`BookCover.showsAudioTag`,
+  `PosterCover`), or, in a hero whose details stand beside the cover, among those details
+  (`showsAudioTag: false` on the cover). Where something else holds the top of a poster (a friend's
+  pill, a release's calendar leaf), « AUDIO » gives way: it is not drawn at all, neither under it nor
+  in the foot, whose line stays. A foreign edition's language keeps its tag under the pill, except
+  on the rails of the Amis tab, where it gives way too. No status disc (tick, plus,
+  clock) is pinned to a cover either. What stays on one is the reader's rating, stars or heart, and
+  what an outlined tag holds, as « downloaded ». A tag or a poster's line keeps its standard size
+  whatever the reader's text size (`sizedForCover`), and a cover without a photo starts its title
+  under the tag. Android draws the same.
 
 - **Light mode is designed, not inherited** (most readers use it).
   A page's hero follows the scheme: `CoverBackdrop` is a pale wash of the cover in light (the
@@ -668,6 +724,21 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   any page; only the camera and the photo analysis stay on black.
   **Every new or changed screen is captured in both schemes** (`-showcase-appearance light`
   and `dark`) before it is shown for validation, and gets a showcase screen if it has none.
+
+- **The reader's appearance is set on the window**, once, by `AuthRoot` (`AppAppearance`,
+  « Apparence » in the settings, `.windowAppearance`): the phone's own by default, else light or
+  dark, sheets included. Never `preferredColorScheme` in a shipped view: an open sheet keeps its
+  old scheme when it goes back to the phone's. The widgets follow the phone.
+  `-- -app-appearance dark` opens the app on a choice.
+- **A grid of covers takes its columns from the reader's choice**: `gridItems` of
+  `@Environment(\.coverGridSize)` (`CoverGridSize`, « Taille des grilles » in the settings, set once
+  by `AuthRoot`), never a count of its own; its covers' feet grow with it. The rails, the series'
+  cards and the genres' tiles keep their size. `-- -cover-grid-size large` captures a screen at
+  another size.
+- **A mosaic's cover carries no live effect and no loader of its own**: its foot is `CoverFoot`,
+  whose blur is computed once (`CoverEffect.foot`) and read straight from memory, its stars one
+  image per rating. A grid that changes size zooms between grids already drawn, as the preview of
+  « Taille des grilles » does; it never resizes its covers on each frame.
 
 ## Localisation
 

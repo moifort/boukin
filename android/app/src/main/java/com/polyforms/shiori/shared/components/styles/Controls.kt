@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -134,6 +136,8 @@ fun <T> SegmentedControl(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 32.dp,
+    /** Drawn in place of the label, which TalkBack still reads. */
+    symbol: ((T) -> String)? = null,
 ) {
     val colors = Shiori.colors
     BoxWithConstraints(
@@ -157,10 +161,12 @@ fun <T> SegmentedControl(
         Row(Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEach { option ->
                 Box(
-                    Modifier.weight(1f).fillMaxHeight().plainClickable { onSelect(option) },
+                    Modifier.weight(1f).fillMaxHeight().semantics { selected = option == selection }.plainClickable { onSelect(option) },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    if (symbol != null) {
+                        Icon(Symbol(symbol(option)), label(option), Modifier.size(17.dp), tint = colors.label)
+                    } else Text(
                         label(option),
                         style = Shiori.type.footnote.copy(
                             fontWeight = if (option == selection) FontWeight.SemiBold else FontWeight.Medium,

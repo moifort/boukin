@@ -1,5 +1,6 @@
 package com.polyforms.shiori
 
+import com.polyforms.shiori.features.discover.components.pages.store
 import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.styles.backdropSource
 import com.polyforms.shiori.shared.platform.ScreenBar
@@ -40,7 +41,6 @@ import com.polyforms.shiori.features.listening.components.pages.PlayerPage
 import com.polyforms.shiori.features.listening.components.pages.PlayerPageItem
 import com.polyforms.shiori.features.listening.preview
 import com.polyforms.shiori.shared.platform.NavigationStack
-import com.polyforms.shiori.shared.platform.ScreenBar
 import com.polyforms.shiori.features.discover.book
 import com.polyforms.shiori.features.discover.describedForPreview
 import com.polyforms.shiori.features.discover.release
@@ -92,43 +92,26 @@ fun DebugPreviews(name: String) {
             }
             "review", "review-wanted" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
-                    DebugFixtures.reviewDraft,
+                    remember { com.polyforms.shiori.features.scan.ScanReviewEdits(DebugFixtures.reviewDraft) },
                     null,
                     isSaving = false,
                     awaitable = if (name == "review-wanted") listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) else emptyList(),
-                    wanted = if (name == "review-wanted") listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) else emptyList(),
+                    wanted = if (name == "review-wanted") listOf(com.polyforms.shiori.features.wishlist.WishlistEntry.OfWish(com.polyforms.shiori.features.wishlist.WishlistFixtures.wishes[0])) else emptyList(),
                     loadSubgenres = { emptyList() },
                     loadVocabulary = { null },
                 ) {}
             }
             "review-saga" -> com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
-                com.polyforms.shiori.features.scan.ScanFixtures.sagaDraft,
+                remember { com.polyforms.shiori.features.scan.ScanReviewEdits(com.polyforms.shiori.features.scan.ScanFixtures.sagaDraft) },
                 null,
                 isSaving = false,
                 awaitable = listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK),
                 loadSubgenres = { emptyList() },
                 loadVocabulary = { null },
                 sagaVolumes = com.polyforms.shiori.features.scan.ScanFixtures.sagaVolumes,
-                onClose = {},
             ) {}
-            "review-confirmed" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                com.polyforms.shiori.features.scan.components.pages.ScanReviewPage(
-                    DebugFixtures.reviewDraft,
-                    null,
-                    isSaving = false,
-                    awaitable = listOf(com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK),
-                    loadSubgenres = { emptyList() },
-                    loadVocabulary = { null },
-                    onClose = {},
-                ) {}
-                com.polyforms.shiori.shared.components.molecules.ConfirmationHUD(
-                    com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary.symbol,
-                    com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary.label,
-                    androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.Center),
-                )
-            }
             "scan-analyzing" -> com.polyforms.shiori.features.scan.components.organisms.ScanAnalyzingPage()
-            "scan" -> com.polyforms.shiori.features.scan.ScanScreen(onDismiss = {}, onAwait = { _, _ -> }, onAdded = {})
+            "scan" -> com.polyforms.shiori.features.scan.ScanScreen(remember { com.polyforms.shiori.features.scan.ScanSession(com.polyforms.shiori.features.scan.ScanStart.Camera) }) {}
             "onboarding" -> androidx.compose.runtime.CompositionLocalProvider(com.polyforms.shiori.features.auth.LocalAuthSession provides remember { com.polyforms.shiori.features.auth.AuthSession() }) {
                 com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -204,8 +187,13 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.goodreads.components.pages.GoodreadsSourcePage(com.polyforms.shiori.features.goodreads.GoodreadsFixtures.summary, false, {}, {})
             }
             "settings" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
-                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") {}
+                com.polyforms.shiori.features.settings.components.pages.SettingsHomePage("Thibaut", com.polyforms.shiori.shared.account.AccountAvatar.Initials, "Thibaut Mottet", false, com.polyforms.shiori.shared.NotificationAuthorization.AUTHORIZED, false, com.polyforms.shiori.features.settings.LibraryExportState.READY, "1.0", "1") { action ->
+                    // Live, so the whole window can be seen turning over.
+                    if (action is com.polyforms.shiori.features.settings.components.pages.SettingsHomeAction.SetAppearance) com.polyforms.shiori.shared.DisplayChoices.keep(action.appearance)
+                }
             }
+            // Over the showcase library: `--ez showcase true --es preview grid-size`.
+            "grid-size" -> com.polyforms.shiori.features.settings.CoverGridSizeScreen()
             "friends" -> FriendsPreview(null)
             "friends-one" -> FriendsPreview("sophie")
             "friends-only" -> FriendsPreview("sophie", onlyPicked = true)
@@ -231,7 +219,6 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.news.NewsFixtures.agenda(),
                 isLoading = false,
                 errorMessage = null,
-                alertsSilenced = false,
             ) {}
             "upcoming" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(com.polyforms.shiori.shared.components.styles.Shiori.colors.groupedBackground)) {
                 com.polyforms.shiori.features.news.components.pages.UpcomingReleasesPage(com.polyforms.shiori.features.news.NewsFixtures.upcoming) {}
@@ -282,6 +269,7 @@ fun DebugPreviews(name: String) {
                 }
                 com.polyforms.shiori.shared.platform.NavigationStack(navigator) {}
             }
+            "covers" -> DebugPreviewGround { CoversPreview() }
             "components" -> com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = true) { ComponentsPreview() }
             "home-searching" -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) { com.polyforms.shiori.features.home.components.organisms.HomeSearchingHero("2026-11", 214, null) }
             "generating-pill" -> com.polyforms.shiori.shared.components.molecules.GeneratingPillStages()
@@ -372,7 +360,7 @@ fun DebugPreviews(name: String) {
             }
             "awaited-page" -> {
                 val edition = com.polyforms.shiori.features.discover.DiscoverFixtures.awaitedFromFriend
-                com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage(edition, edition.cover, edition.storeURL, isDescribing = false) {}
+                com.polyforms.shiori.features.discover.components.pages.AwaitedEditionPage(edition, edition.cover, edition.release.store, isDescribing = false) {}
             }
             "award" -> {
                 val winner = com.polyforms.shiori.features.discover.DiscoverFixtures.awardWinner
@@ -402,9 +390,9 @@ fun DebugPreviews(name: String) {
                 com.polyforms.shiori.features.wishlist.components.pages.WishPage(
                     wish,
                     wish.wishRelease.book("wish-${wish.id}"),
-                    "https://www.amazon.fr/s?k=Hyperion",
+                    com.polyforms.shiori.features.discover.components.pages.UnownedBookStore("https://www.amazon.fr/s?k=Hyperion", com.polyforms.shiori.features.discover.components.pages.UnownedBookStore.Seller.Amazon),
                     isDescribing = false,
-                    onAdd = {},
+                    onAdd = { _, _ -> },
                     onRemove = {},
                     onChooseCover = {},
                 )
@@ -530,6 +518,36 @@ fun DebugPreviews(name: String) {
     }
 }
 
+/** A recording's covers at each size, with and without a photo, foreign or under a friend's pill: where its tag sits. */
+@Composable
+private fun CoversPreview() {
+    val heard = DebugFixtures.reading[1]
+    val typeset = heard.copy(id = "typeset", title = "Kaiju Battlefield Surgeon", authors = listOf("Matt Dinniman"), coverURL = null)
+    val foreign = typeset.copy(id = "foreign", title = "The Name of the Wind", language = com.polyforms.shiori.shared.BookLanguage.EN)
+    val books = listOf(heard, typeset, foreign)
+    val spaced = androidx.compose.foundation.layout.Arrangement.spacedBy(13.dp)
+    androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.statusBarsPadding().padding(20.dp), verticalArrangement = spaced) {
+        for (width in listOf(56.dp, 76.dp)) {
+            androidx.compose.foundation.layout.Row(horizontalArrangement = spaced) {
+                books.forEach { com.polyforms.shiori.shared.components.organisms.BookCover(it, width) }
+            }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = spaced) {
+            books.forEach { com.polyforms.shiori.shared.book.PosterCover(it, "10 jours") }
+        }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = spaced) {
+            books.forEach {
+                androidx.compose.foundation.layout.Box {
+                    com.polyforms.shiori.shared.book.PosterCover(it, "Envie", clearsTopPill = true)
+                    com.polyforms.shiori.features.friends.components.organisms.FriendCoverTag(
+                        "Camille", com.polyforms.shiori.shared.account.AccountAvatar.Initials, androidx.compose.ui.Modifier.padding(6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** The shared components the Android catch-up's foundation brought over, on one dark page. */
 @Composable
 private fun ComponentsPreview() {
@@ -562,7 +580,7 @@ private fun ComponentsPreview() {
                 com.polyforms.shiori.shared.components.atoms.OutlinedTag(com.polyforms.shiori.shared.L("Non partagé"), symbol = "eye.slash")
                 com.polyforms.shiori.shared.components.atoms.DownloadedTag()
             }
-            com.polyforms.shiori.shared.components.styles.ActionButton({ hud = com.polyforms.shiori.shared.components.molecules.Confirmation.addedToLibrary }, androidx.compose.ui.Modifier.fillMaxWidth(), size = com.polyforms.shiori.shared.components.styles.ActionSize.LARGE, spansWidth = true) {
+            com.polyforms.shiori.shared.components.styles.ActionButton({ hud = com.polyforms.shiori.shared.components.molecules.Confirmation.offline }, androidx.compose.ui.Modifier.fillMaxWidth(), size = com.polyforms.shiori.shared.components.styles.ActionSize.LARGE, spansWidth = true) {
                 com.polyforms.shiori.shared.components.styles.ActionLabel("Continuer", null, 50.dp)
             }
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {

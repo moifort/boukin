@@ -38,8 +38,9 @@ struct AnnexVolumePage: View {
     var onChooseCover: (() -> Void)? = nil
     /// The cover the reader picked here, drawn over the saga's.
     var drawnCover: URL? = nil
-    /// The pile or the books read, in the format of the menu's section.
-    let onAdd: (ReadingStatus, BookFormat) async -> Void
+    /// The pile or the books read, in the format of the menu's section; the
+    /// last value says « Ne pas partager » was ticked.
+    let onAdd: (ReadingStatus, BookFormat, _ hidden: Bool) async -> Void
 
     var body: some View {
         UnownedBookPage(
@@ -54,7 +55,7 @@ struct AnnexVolumePage: View {
             showsClose: closing.showsCloseButton,
             onClose: { closing.close(dismiss) },
             additions: [.pile, .read],
-            onAddInFormat: { addition, format in await onAdd(addition == .read ? .read : .toRead, format) },
+            onAddInFormat: { addition, format, hidden in await onAdd(addition == .read ? .read : .toRead, format, hidden) },
             onToggleBell: {},
             onChooseCover: onChooseCover
         )
@@ -77,6 +78,6 @@ struct AnnexVolumePage: View {
                 author: "Pierce Brown",
                 format: .book
             )
-        ) { _, _ in }
+        ) { _, _, _ in }
     }
 }

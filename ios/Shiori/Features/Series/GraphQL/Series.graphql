@@ -33,8 +33,9 @@ query SeriesScreen($id: SeriesId!, $proposed: ProposedSagaInput) {
 # summary, narrators, running time — read through the reader's account.
 # `NOT_FOUND` when Audible sells no recording of it, `AUDIBLE_NOT_CONNECTED`
 # without an account: the app then adds it by its title, as a book.
-mutation AddAudibleSeriesVolume($seriesId: SeriesId!, $volume: VolumeNumber!) {
-  addAudibleSeriesVolume(seriesId: $seriesId, volume: $volume) {
+# `hidden`: "Ne pas partager" was ticked, the volume is never shown to friends.
+mutation AddAudibleSeriesVolume($seriesId: SeriesId!, $volume: VolumeNumber!, $hidden: Boolean) {
+  addAudibleSeriesVolume(seriesId: $seriesId, volume: $volume, hidden: $hidden) {
     ...BookDetail
   }
 }

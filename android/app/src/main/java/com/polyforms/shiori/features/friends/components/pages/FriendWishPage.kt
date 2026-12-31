@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends.components.pages
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -38,15 +39,17 @@ fun FriendWishPage(
     friendAvatar: AccountAvatar,
     /** The wish once described, as a book's page draws it. */
     shown: Book,
-    storeURL: String?,
+    store: UnownedBookStore?,
     isDescribing: Boolean,
     taken: TakenState? = null,
     isWished: Boolean = false,
     refusals: Int = 0,
     onChooseCover: (() -> Unit)? = null,
-    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
+    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat, Boolean) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
+    /** The recording of a book in another language, awaited in the app's. */
+    onAwait: suspend (ReleaseFormat) -> Unit = {},
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
@@ -69,13 +72,14 @@ fun FriendWishPage(
         book = shown,
         onChooseCover = onChooseCover,
         releaseDate = null,
-        store = storeURL?.let { UnownedBookStore(it, isAudible = wish.format == BookFormat.AUDIOBOOK) },
+        store = store,
         isAlerted = false,
         onToggleBell = {},
         isDescribing = isDescribing,
         state = state,
         isOut = true,
-        isAdded = taken != null,
+        // On the shelf from here: an edition awaited is on the wish list.
+        isAdded = taken is TakenState.ToRead || taken is TakenState.Read,
         sagaName = shown.series?.name,
         sagaVolumes = sagaVolumes,
         isCataloguingSaga = isCataloguingSaga,
@@ -87,6 +91,7 @@ fun FriendWishPage(
         taken = taken,
         onUndo = onUndo,
         refusals = refusals,
+        onAwait = onAwait,
         onOpenSaga = onOpenSaga,
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,
@@ -104,9 +109,9 @@ private fun FriendWishPagePreview() = PreviewSurface {
         "Camille",
         AccountAvatar.Initials,
         wish.release.book("wish-${wish.id}"),
-        storeURL = null,
+        store = null,
         isDescribing = false,
-        onAdd = { _, _ -> },
+        onAdd = { _, _, _ -> },
         onToggleWish = {},
     )
 }

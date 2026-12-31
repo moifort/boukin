@@ -18,7 +18,9 @@ name: Pile à lire depuis la Bibliothèque, par raison et par série
 - scrollUntilVisible:
     element: "Pile à lire"
     direction: DOWN
-- tapOn: "Pile à lire"
+- tapOn:
+    text: "Pile à lire"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "À finir"
     timeout: 15000

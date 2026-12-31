@@ -188,7 +188,7 @@ private fun Artwork(share: GenreInsights.FormatShare, books: Map<BookFormat, Lis
                             translationY = (drop + if (front) 0f else 10f).dp.toPx()
                             shadowElevation = 7.dp.toPx()
                         },
-                    showsFormatBadge = false,
+                    showsAudioTag = false,
                 )
             }
         }

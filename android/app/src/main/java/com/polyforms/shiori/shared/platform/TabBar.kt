@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -266,7 +268,19 @@ object BottomRoom {
      * less, and a foot that shrank under the thumb would make the page's end jump.
      */
     fun covered(navigation: Dp, accessory: Dp?): Dp =
-        navigation + BarPadding + BarHeight + BarPadding + (accessory?.let { it + AccessoryGap } ?: 0.dp)
+        navigation + BarPadding + BarHeight + BarPadding + raised(accessory)
+
+    /** What the title playing, `accessory` its height, raises over the bar; nothing while none plays. */
+    fun raised(accessory: Dp?): Dp = accessory?.let { it + AccessoryGap } ?: 0.dp
+}
+
+/**
+ * For what floats over the title playing, which [BottomRoom.covered] keeps above it: once the bar
+ * folds and that title slides into its row, it comes down with it. Read as it is laid out, so a fold
+ * in the middle of a scroll composes nothing again.
+ */
+fun Modifier.comesDownWithBar(accessory: Dp?, fold: () -> Float): Modifier = offset {
+    IntOffset(0, (BottomRoom.raised(accessory).toPx() * fold()).roundToInt())
 }
 
 /** What chrome covers at the foot of the screen here: the tab bar and the player, else the system navigation. */

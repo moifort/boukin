@@ -5,6 +5,7 @@ import com.polyforms.shiori.features.book.FriendOpinions
 import com.polyforms.shiori.features.book.BookApi
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwaitedEdition
+import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.wishlist.WishlistApi
@@ -19,7 +20,22 @@ import java.time.Instant
  * (empty until somebody built it), so the row under one of their books lists every volume, as the
  * saga's screen does.
  */
-data class FriendSagaShelf(val volumes: List<Book> = emptyList(), val spine: List<Volume> = emptyList(), val catalogedAt: Instant? = null)
+data class FriendSagaShelf(
+    val volumes: List<Book> = emptyList(),
+    val spine: List<Volume> = emptyList(),
+    val catalogedAt: Instant? = null,
+    /** The reader's own volumes of it: one the friend lacks opens the reader's copy, never a page offering to add it again. */
+    val mine: List<Book> = emptyList(),
+)
+
+/** Where a volume the friend lacks leads. */
+sealed interface FriendLackingVolume {
+    /** The reader holds it: their own copy. */
+    data class Mine(val book: Book) : FriendLackingVolume
+
+    /** Neither holds it: its page, as a book's own saga row opens it. */
+    data class Unowned(val volume: DiscoveryVolume) : FriendLackingVolume
+}
 
 /** Everything the friends' screens ask of the server: `live` goes through `FriendsApi`. */
 interface FriendsClient {
@@ -33,7 +49,7 @@ interface FriendsClient {
     suspend fun sagaPage(friendId: String, state: SeriesState?, loved: Boolean, after: String?): Pair<List<FriendSaga>, Boolean>
     suspend fun book(friendId: String, bookId: String): FriendBook?
     suspend fun audio(friendId: String, bookId: String): AudioAvailability?
-    suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat)
+    suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean)
     suspend fun offer(friendId: String, bookId: String): EditionOffer?
     suspend fun awaitEdition(friendId: String, bookId: String, format: ReleaseFormat): AwaitedEdition
     suspend fun stopAwaiting(editionId: String)
@@ -74,8 +90,8 @@ interface FriendsClient {
                 FriendsApi.sagaPage(friendId, state, loved, after)
             override suspend fun book(friendId: String, bookId: String) = FriendsApi.book(friendId, bookId)
             override suspend fun audio(friendId: String, bookId: String) = FriendsApi.audio(friendId, bookId)
-            override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat) {
-                FriendsApi.addBook(friendId, bookId, status, format)
+            override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) {
+                FriendsApi.addBook(friendId, bookId, status, format, hidden)
             }
             override suspend fun offer(friendId: String, bookId: String) = AwaitedApi.offer(friendId, bookId)
             override suspend fun awaitEdition(friendId: String, bookId: String, format: ReleaseFormat) = AwaitedApi.awaitEdition(friendId, bookId, format)

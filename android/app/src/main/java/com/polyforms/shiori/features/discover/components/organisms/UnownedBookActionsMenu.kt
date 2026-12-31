@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun UnownedBookActionsMenu(
     onChooseCover: (() -> Unit)?,
+    /** Who recommended it, for a book on the wish list. Null draws no « Conseillé par ». */
+    onRecommend: (() -> Unit)? = null,
     book: com.polyforms.shiori.shared.Book? = null,
     place: com.polyforms.shiori.features.book.ReportPlace = com.polyforms.shiori.features.book.ReportPlace.DISCOVERY,
     extra: List<MenuEntry> = emptyList(),
@@ -48,6 +50,7 @@ fun UnownedBookActionsMenu(
         "ellipsis",
         extra + listOfNotNull(
             onChooseCover?.let { MenuEntry.Item(L("Couverture"), "photo", action = it) },
+            onRecommend?.let { MenuEntry.Item(L("Conseillé par"), "person.badge.plus", action = it) },
             book?.let { com.polyforms.shiori.features.book.components.pages.reportEntry(it, place, onReporting) },
         ) + removal,
     )
@@ -63,5 +66,5 @@ fun UnownedBookActionsMenu(
 @Preview(showBackground = true)
 @Composable
 private fun UnownedBookActionsMenuPreview() = PreviewSurface {
-    Box(Modifier.padding(16.dp)) { UnownedBookActionsMenu(onChooseCover = {}, onRemoveFromList = {}) }
+    Box(Modifier.padding(16.dp)) { UnownedBookActionsMenu(onChooseCover = {}, onRecommend = {}, onRemoveFromList = {}) }
 }

@@ -59,6 +59,7 @@ enum GraphQLHelpers {
             )
         }
         let data = try unwrap(response)
+        SharedRequests.shared.startAfresh()
         // The write landed: every list and the dashboard are told, once, here,
         // rather than by each screen remembering to say so.
         guard changesLibrary else { return data }

@@ -1,9 +1,15 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.influencers.graphQL
+import com.polyforms.shiori.features.influencers.asShared
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.apollographql.apollo.api.Optional
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.book.graphQL
+import com.polyforms.shiori.features.book.wordsOnTheList
 import com.polyforms.shiori.features.discover.asDomain
 import com.polyforms.shiori.graphql.RemoveWishMutation
+import com.polyforms.shiori.graphql.SetWishRecommendationMutation
 import com.polyforms.shiori.graphql.WishBookMutation
 import com.polyforms.shiori.graphql.WishFriendBookMutation
 import com.polyforms.shiori.features.discover.ReleaseFormat
@@ -12,6 +18,7 @@ import com.polyforms.shiori.graphql.fragment.WishFields
 import com.polyforms.shiori.graphql.type.SeriesPlacementInput
 import com.polyforms.shiori.graphql.type.WishOrigin
 import com.polyforms.shiori.graphql.type.WishedBookInput
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.GraphQLClient
 import com.polyforms.shiori.shared.Showcase
 import com.polyforms.shiori.shared.asDomain
@@ -33,7 +40,7 @@ object WishlistApi {
         return Wishlist(data.wishes.map { it.wishFields.asDomain }, data.awaited.map { it.awaitedEditionFields.asDomain })
     }
 
-    suspend fun wish(draft: BookDraft, origin: Wish.Origin, label: String? = null): Wish {
+    suspend fun wish(draft: BookDraft, origin: Wish.Origin, label: String? = null, sharedOn: SocialPlatform? = null): Wish {
         val book = WishedBookInput(
             authors = draft.authors.ifEmpty { null }.present(),
             coverUrl = draft.coverURL.asOptional(),
@@ -44,7 +51,16 @@ object WishlistApi {
             series = draft.series?.let { SeriesPlacementInput(name = it.name, volume = it.volume.present()) }.present(),
             title = draft.title,
         )
-        val data = GraphQLClient.perform(WishBookMutation(book, WishOrigin.safeValueOf(origin.name), Optional.presentIfNotNull(label)), changesLibrary = false)
+        val data = GraphQLClient.perform(
+            WishBookMutation(
+                book = book,
+                origin = WishOrigin.safeValueOf(origin.name),
+                originLabel = Optional.presentIfNotNull(label),
+                sharedOn = Optional.presentIfNotNull(sharedOn?.graphQL),
+                recommendation = draft.recommendation.wordsOnTheList,
+            ),
+            changesLibrary = false,
+        )
         changes.tryEmit(Unit)
         return data.wishBook.wishFields.asDomain
     }
@@ -54,6 +70,14 @@ object WishlistApi {
         val data = GraphQLClient.perform(WishFriendBookMutation(friendId, bookId, Optional.presentIfNotNull(format?.graphQL)), changesLibrary = false)
         changes.tryEmit(Unit)
         return data.wishFriendBook.wishFields.asDomain
+    }
+
+    /** Records who recommended a wish, replacing what was there; null forgets it. The book takes it once the library holds the story. */
+    suspend fun setRecommendation(id: String, recommendation: BookRecommendation?): Wish {
+        if (Showcase.isOn) WishlistFixtures.wishes.firstOrNull { it.id == id }?.let { return it.copy(recommendation = recommendation) }
+        val data = GraphQLClient.perform(SetWishRecommendationMutation(id, recommendation.graphQL), changesLibrary = false)
+        changes.tryEmit(Unit)
+        return data.setWishRecommendation.wishFields.asDomain
     }
 
     suspend fun remove(id: String) {
@@ -79,4 +103,6 @@ val WishFields.asDomain: Wish
         friendId = friendId,
         wishedAt = parseISO8601(wishedAt) ?: Instant.now(),
         genre = genre?.asDomain,
+        sharedOn = sharedOn?.asShared,
+        recommendation = recommendation?.let { BookRecommendation(it.recommenderName, it.comment) },
     )

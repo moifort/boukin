@@ -6,6 +6,14 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 mock.module('~/system/config/index', () => ({ config: () => ({ premiumUserIds: [] }) }))
+const logger = await import('~/system/logger')
+const lines: unknown[][] = []
+const line = (level: string) => (message: string, context?: unknown) =>
+  lines.push([level, message, context])
+mock.module('~/system/logger', () => ({
+  ...logger,
+  createLogger: () => ({ info: line('info'), warn: line('warn'), error: line('error') }),
+}))
 
 // The signature check is Apple's library against real certificates; the route
 // is tested against what a payload verifies to.
@@ -46,6 +54,7 @@ let fake = resetFakeFirestore()
 
 beforeEach(() => {
   fake = resetFakeFirestore()
+  lines.length = 0
   verified = 'invalid-signature'
 })
 
@@ -74,6 +83,29 @@ describe('the App Store notification webhook', () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ status: 'ignored' })
     expect(fake.snapshot('entitlements').size).toBe(0)
+  })
+
+  test('leaves one line with its outcome, and nothing that names the account', async () => {
+    const lineOf = async (notification: AppleNotification) => {
+      lines.length = 0
+      verified = notification
+      await post({ signedPayload: 'signed' })
+      return [...lines]
+    }
+    const received = (context: Record<string, unknown>) => [
+      ['info', 'store notification received', context],
+    ]
+
+    expect(await lineOf({ type: 'DID_RENEW', transaction: aTransaction() })).toEqual(
+      received({ type: 'DID_RENEW', outcome: 'unknown-account' }),
+    )
+    expect(await lineOf({ type: 'TEST' })).toEqual(
+      received({ type: 'TEST', outcome: 'no-subscription' }),
+    )
+    await EntitlementCommand.record(reader, aTransaction())
+    expect(
+      await lineOf({ type: 'EXPIRED', subtype: 'VOLUNTARY', transaction: aTransaction() }),
+    ).toEqual(received({ type: 'EXPIRED', subtype: 'VOLUNTARY', outcome: 'applied' }))
   })
 
   test('refuses a payload Apple did not sign', async () => {

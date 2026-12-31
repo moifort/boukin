@@ -24,21 +24,21 @@ struct GenreInsightsScreen: View {
                 }
             } else if let errorMessage = model.genresError {
                 EmptyState.failure("Genres indisponibles", message: errorMessage) { await reload() }
-                    .navigationTitle("Genres lus")
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .navigationTitle("Genres lus")
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if closing.showsCloseButton {
-                ToolbarItem(placement: .cancellationAction) {
-                    ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { dismiss() }
-                }
-            }
-        }
+        .navigationTitle("Genres lus")
+        .scrollAwayBar(
+            String(localized: "Genres lus"),
+            onClose: closing.showsCloseButton ? { dismiss() } : nil
+        )
+        .background(.black)
+        // Dark in both schemes: the statistics wall continues behind the genres,
+        // while they load as once they are drawn.
+        .environment(\.colorScheme, .dark)
+        .immersiveNavigationBar()
         .pushesDetail(item: $explored) { GenreScreen(genre: $0) }
         .refreshable { await reload() }
         .task { await reload() }

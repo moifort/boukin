@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// A book wished for, drawn as a book to have is (`UnownedBookPage`): the
-/// hero over the cover's colours, where it came from on the detail line, the
+/// hero over the cover's colours, where it came from on the detail line (a
+/// person who recommended it speaks under "Commentaires" instead), the
 /// white button that orders it from its store and the "+" that puts it on
 /// the pile or among the books read, and the "Envie" capsule beside it,
 /// which asks before taking the book off the list. Then its summary, its saga and its facts. No bell: nothing is awaited. Pure and previewable.
@@ -9,15 +10,17 @@ struct WishPage: View {
     let wish: Wish
     /// The wish once described, as a book's page draws it.
     let shown: Book
-    let storeURL: URL?
+    let store: UnownedBookStore?
     let isDescribing: Bool
     /// False when the page is pushed: Back closes it, not a Close button.
     var showsClose = true
     var onClose: () -> Void = {}
-    let onAdd: (ReadingStatus) async -> Void
+    let onAdd: (ReadingStatus, _ hidden: Bool) async -> Void
     let onRemove: () async -> Void
     /// Another cover picked for the book, for every reader.
     var onChooseCover: (() -> Void)? = nil
+    /// Who recommended it, and what they said of it.
+    var onEditRecommendation: (() -> Void)? = nil
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
     /// The saga's catalogue is being built: covers wait in the row.
@@ -39,9 +42,9 @@ struct WishPage: View {
             book: shown,
             releaseDate: nil,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: wish.format == .audiobook) },
+            store: store,
             isAlerted: false,
-            state: BookState(text: wish.originLine, tint: .gray),
+            state: wish.originLine.map { BookState(text: $0, tint: .gray) },
             isOut: true,
             isAdded: false,
             sagaName: shown.series?.name,
@@ -51,7 +54,7 @@ struct WishPage: View {
             showsClose: showsClose,
             onClose: onClose,
             additions: [.pile, .read],
-            onAdd: { addition in await onAdd(addition == .read ? .read : .toRead) },
+            onAdd: { addition, hidden in await onAdd(addition == .read ? .read : .toRead, hidden) },
             // The book is on the list: "+ Ajouter" says "Envie", and a tap
             // on it asks before taking it off. No "Retirer" beside it.
             isWished: true,
@@ -61,7 +64,9 @@ struct WishPage: View {
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover,
+            onEditRecommendation: onEditRecommendation,
             recommendedBy: wish.recommendedBy,
+            recommendationComment: wish.recommendation?.comment,
             recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: wish.recommender.flatMap { recommender in
@@ -78,9 +83,9 @@ struct WishPage: View {
         WishPage(
             wish: wish,
             shown: wish.release.book(id: wish.id),
-            storeURL: URL(string: "https://www.amazon.fr/s?k=Piranesi"),
+            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr/s?k=Piranesi")!, seller: .amazon),
             isDescribing: false,
-            onAdd: { _ in },
+            onAdd: { _, _ in },
             onRemove: {}
         )
     }

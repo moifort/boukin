@@ -18,7 +18,7 @@ struct AwardLaurels: View {
                 Text(verbatim: String(mention.year))
                     .font(.system(size: compact ? 16 : 23, weight: .heavy))
                     .monospacedDigit()
-                Text(mention.award.categoryName)
+                Text(mention.category?.name ?? mention.award.categoryName)
                     .font(.system(size: compact ? 10 : 12))
                     .foregroundStyle(.white.opacity(0.85))
             }
@@ -43,7 +43,11 @@ extension LiteraryAward {
 }
 
 #Preview("Award laurels") {
-    AwardLaurels(mention: AwardMention(award: .hugo, year: 2026))
+    VStack(spacing: 24) {
+        AwardLaurels(mention: AwardMention(award: .hugo, year: 2026))
+        AwardLaurels(mention: AwardMention(award: .goodreads, year: 2026, category: .historicalFiction))
+        AwardLaurels(mention: AwardMention(award: .goodreads, year: 2026, category: .horror), compact: true)
+    }
         .padding()
         .background(.black)
 }

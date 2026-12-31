@@ -115,6 +115,61 @@ describe('awardSections of one genre', () => {
   })
 })
 
+describe('readersChoice', () => {
+  const winners = async () => {
+    const result = await ask(`{
+      readersChoice(format: BOOK) {
+        key
+        awards { award category year }
+        release { title coverUrl }
+        awaitableFormats
+        wishableFormats
+      }
+    }`)
+    expect(result.errors).toBeUndefined()
+    return result.data?.readersChoice as {
+      key: string
+      awards: { award: string; category: string; year: number }[]
+      release: { title: string; coverUrl: string | null }
+      awaitableFormats: string[]
+      wishableFormats: string[]
+    }[]
+  }
+
+  test('gives the readers’ vote with its covers, its French editions left to await', async () => {
+    const shown = await winners()
+    expect(shown.length).toBeGreaterThan(5)
+    expect(shown.every((winner) => winner.release.coverUrl?.startsWith('https://'))).toBe(true)
+    expect(shown.find((winner) => winner.release.title === 'Yesteryear')).toMatchObject({
+      awards: [
+        { award: 'GOODREADS', category: 'FICTION' },
+        { award: 'GOODREADS', category: 'DEBUT_NOVEL' },
+      ],
+      awaitableFormats: ['BOOK', 'AUDIOBOOK'],
+      // A wish would keep the English edition: the French one is awaited.
+      wishableFormats: [],
+    })
+  })
+
+  test('leaves out a book held and one turned down', async () => {
+    shelve('four', 'Mad Mabel', 'Sally Hepworth', 'to-read')
+    const [first] = await winners()
+    await ask(`mutation { dismissAwardWinner(key: "${first?.key}") }`)
+
+    const shown = await winners()
+    expect(shown.map((winner) => winner.release.title)).not.toContain('Mad Mabel')
+    expect(shown.map((winner) => winner.key)).not.toContain(first?.key)
+  })
+
+  test('reads the library once, whatever the number of winners', async () => {
+    const before = { queries: fake.queryReads, docs: fake.docReads }
+    await winners()
+    // The library, the dismissals, the editions awaited and the plan.
+    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(4)
+    expect(fake.docReads - before.docs).toBeLessThanOrEqual(4)
+  })
+})
+
 describe('dismissAwardWinner and reconsiderAwardWinner', () => {
   test('refuse an award key Firestore would read as a path', async () => {
     const dismissed = await ask('mutation { dismissAwardWinner(key: "a/sub/doc") }')

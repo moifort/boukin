@@ -23,9 +23,10 @@ Every figure below is either **measured** (read from a bill or a counter) or **e
 
 A scan is the app's only variable cost. It runs a vision call and grounded lookups: the book's
 enrichment, plus its series and its author when they are new to the shared catalogue. A
-grounded Gemini call bills about four Google searches; the first 5,000 a month are free, then
-≈ 0.012 € each. Past the free searches, the grounded steps switch to Claude Haiku (since
-2026-10-21), billed by Anthropic rather than on the GCP export.
+grounded Gemini call bills about four Google searches (4.2 measured on the first 900 calls of
+December 2026); the first 5,000 a month are free, then ≈ 0.012 € each. Past the free searches,
+the grounded steps switch to Claude Haiku (since 2026-10-21), billed by Anthropic rather than on
+the GCP export.
 
 | | Value | How |
 |---|---|---|
@@ -72,6 +73,9 @@ discoveries) serve subscribers only (`EntitlementQuery.subscribers`).
 | Without Premium (`FREE_MONTHLY_SCANS`) | 0 (5 a month until 2026-11-25) | nothing |
 | Premium welcome credit, once, first paid period (`PREMIUM_WELCOME_SCANS`) | 200 (500 until 2026-11-25) | 6 to 30 € |
 | Premium monthly ceiling (`PREMIUM_MONTHLY_SCANS`) | 30 a month (100 until 2026-11-25) | 0.90 to 4.50 € a month |
+
+Whatever they are for, the paid model calls an account's requests make stop at 500 a day
+(`DAILY_MODEL_CALLS`), counted before each call is sent: ≈ 25 € at the paid rate.
 
 A trial costs at most its 30 monthly scans, 0.90 to 4.50 €, plus the page lookups it opens; it
 earns nothing if cancelled, which the conversion rate has to pay for.

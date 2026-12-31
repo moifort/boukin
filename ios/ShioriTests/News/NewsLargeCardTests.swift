@@ -54,6 +54,15 @@ struct NewsLargeCardTests {
         #expect(card.day == NewsShelfItem.isoDay(move.lead.at))
     }
 
+    @Test func aReleaseToComeSaysWhoAnnouncesItAndOneOutDoesNot() {
+        let piranesi = release("author~piranesi")
+
+        #expect(item(.upcoming(piranesi)).announcer == piranesi.announcer)
+        #expect(piranesi.announcer != nil)
+        #expect(item(.released(.release(piranesi, day: .now))).announcer == nil)
+        #expect(NewsShelfItem(card: .upcoming(piranesi), caption: "", standing: "6 nov.").announcer == nil)
+    }
+
     @Test func aPrizeHasNoDay() {
         #expect(item(.award(.preview)).day == nil)
     }

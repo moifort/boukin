@@ -2,7 +2,7 @@ import { BookQuery } from '~/domain/book/query'
 import type { Book, BookId, CoverUrl } from '~/domain/book/types'
 import { editionKeyOfBook } from '~/domain/release/business-rules'
 import * as repository from '~/domain/release/infrastructure/repository'
-import type { Release, ReleaseView } from '~/domain/release/types'
+import type { Release, ReleaseOverlay, ReleaseView, WatchSummary } from '~/domain/release/types'
 import { objectStore } from '~/system/object-store'
 import type { SignedUrl } from '~/system/object-store/types'
 
@@ -18,6 +18,19 @@ export namespace ReleaseQuery {
    *  multiple keys are looked up together (sparse list screens). */
   export const sparseByKeys = async (keys: readonly string[]): Promise<Map<string, Release>> =>
     new Map((await repository.findSparseReleases(keys)).map((release) => [release.key, release]))
+
+  /** Watch summaries (`checkedAt`, `found`, `foundAt`) for the requested keys,
+   *  served from `edition-watches/current` in one document read when multiple
+   *  keys are asked together. */
+  export const watchSummaries = (keys: readonly string[]): Promise<Map<string, WatchSummary>> =>
+    repository.findWatchSummaries(keys)
+
+  /** View overlays (`descriptions`, `chosenCover`, `translation`, `series`) for
+   *  the requested keys, batched across resolvers in the same turn and served
+   *  from `release-overlays/current` in one document read when multiple keys
+   *  are asked together. */
+  export const viewOverlays = (keys: readonly string[]): Promise<Map<string, ReleaseOverlay>> =>
+    repository.findViewOverlays(keys)
 
   /** The cover a reader picked for each edition, by its release key, for the
    *  editions that have one. One compact index document read per request. */

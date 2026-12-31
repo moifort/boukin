@@ -18,12 +18,12 @@ struct BookHero<Actions: View>: View {
     /// Where the edition stands, as a word in an outlined tag before the
     /// format's: "Pas annoncé" while nothing is.
     var stateTag: String? = nil
+    /// Who publishes a release to come or just out, in an outlined tag after
+    /// the format's. Nil on every other page: the facts say it.
+    var publisherTag: String? = nil
     /// Why nothing sells a recording that is out, in an outlined tag after the
-    /// format's: "Pas sur Audible".
+    /// publisher's: "Pas sur Audible".
     var storeTag: String? = nil
-    /// On the reader's wish list: a bookmark and "Liste d'envies" under the
-    /// detail line.
-    var isOnWishlist = false
     /// The reader awaits an edition of it: "Guetté" joins the tags. Off where
     /// the page's own "Guetter" already says what is awaited.
     var isAwaited = false
@@ -82,7 +82,7 @@ struct BookHero<Actions: View>: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .bottom, spacing: 16) {
                 // No format badge: the outlined tags over the saga say it.
-                BookCover(book: book, width: coverWidth, showsFormatBadge: false)
+                BookCover(book: book, width: coverWidth, showsAudioTag: false)
                     .saturation(isSetAside ? 0 : 1)
                     .animation(.setAside, value: isSetAside)
                     .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
@@ -274,23 +274,26 @@ struct BookHero<Actions: View>: View {
 
     /// What the edition is, in outlined tags over the saga: only a foreign
     /// edition and a recording are tagged, paper in the phone's language being
-    /// what a book is taken to be, and a recording kept on the iPhone. Then
-    /// what the reader decided of it, a symbol before the word: kept out of
-    /// the shared libraries, an edition awaited. Words only, never a button:
-    /// the "…" changes them. Clear over the hero's colours: no glass behind
-    /// the words.
+    /// what a book is taken to be, the house that brings out a release, and a
+    /// recording kept on the iPhone. Then what the reader decided of it, a
+    /// symbol before the word: kept out of the shared libraries, an edition
+    /// awaited. Words only, never a button: the "…" changes them. Clear over
+    /// the hero's colours: no glass behind the words.
     @ViewBuilder private var tags: some View {
         let cover = CoverTags(book: book, isFrosted: false)
-        if !cover.isEmpty || storeTag != nil || isDownloaded || book.hidden || isAwaited {
-            HStack(spacing: 6) {
+        if !cover.isEmpty || publisherTag != nil || storeTag != nil || isDownloaded || book.hidden || isAwaited {
+            // On a second line where the leaf leaves no room.
+            PillFlow(spacing: 6, lineSpacing: 4) {
+                if !cover.isEmpty { cover }
+                if let publisherTag {
+                    OutlinedTag(text: publisherTag, isFrosted: false, truncates: true)
+                        .accessibilityLabel(Text(verbatim: "\(String(localized: "Éditeur")), \(publisherTag)"))
+                        .accessibilityIdentifier("book-publisher-tag")
+                        .transition(.opacity)
+                }
                 if let storeTag {
-                    // One under the other where the leaf leaves no room.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) { cover; storeTagView(storeTag) }
-                        VStack(alignment: .leading, spacing: 4) { cover; storeTagView(storeTag) }
-                    }
-                } else if !cover.isEmpty {
-                    cover
+                    OutlinedTag(text: storeTag, isFrosted: false)
+                        .accessibilityIdentifier("book-store-tag")
                 }
                 if isDownloaded {
                     OutlinedTag(text: String(localized: "Téléchargé"), isFrosted: false, trailingSystemImage: "arrow.down")
@@ -308,11 +311,6 @@ struct BookHero<Actions: View>: View {
             .padding(.trailing, besideLeaf)
             .padding(.bottom, 3)
         }
-    }
-
-    private func storeTagView(_ text: String) -> some View {
-        OutlinedTag(text: text, isFrosted: false)
-            .accessibilityIdentifier("book-store-tag")
     }
 
     /// Where the reader stands and how long the book runs, as the home's card
@@ -338,12 +336,6 @@ struct BookHero<Actions: View>: View {
                         .accessibilityLabel(Text("Dans \(countdown)"))
                         .accessibilityIdentifier("book-countdown")
                 }
-            }
-            if isOnWishlist {
-                WishlistLine(font: .caption)
-                    .foregroundStyle(Color.primary.opacity(0.75))
-                    // As close under the date as the lines above it.
-                    .padding(.top, details.isEmpty && stateTag == nil && countdown == nil ? -8 : -4)
             }
             // Only while the book is under way, or where it was given up: a
             // finished one has nothing left.
@@ -436,6 +428,17 @@ extension BookState {
 #Preview("No cover") {
     ScrollView {
         BookHero(book: .previewFromShelf, state: .reading(of: .previewFromShelf))
+    }
+}
+
+#Preview("Announced, long publisher") {
+    var book = Book.preview
+    book.format = .audiobook
+    return ScrollView {
+        BookHero(
+            book: book, publisherTag: "Les Éditions du Livre de Poche Jeunesse", storeTag: "Pas sur Audible",
+            releaseDate: "2099-12-18", countdown: "1 mois"
+        ) { EmptyView() }
     }
 }
 

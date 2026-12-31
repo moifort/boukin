@@ -18,6 +18,8 @@ When a mission arrives:
 
 - **Rename yourself first**: « BN · <theme> » (`set_session_title`, `self`), a short theme
   that stays readable in the sidebar. Then read CLAUDE.md (Workflow) and board.md.
+- **Start on the latest `main`**: `git fetch origin`, then `main` brought up to date as CLAUDE.md
+  says (Workflow, its first paragraph: never a stash) before reading the code or starting a branch.
 - **The brief is prepared, not gospel.** The parent has read the request and the code and gives
   you the need, the files, a lead and what done looks like. Start from it rather than redoing
   the analysis, but verify the lead before building on it: when the code says otherwise, follow
@@ -53,14 +55,14 @@ When a mission arrives:
   `SendUserFile`, a « Valider » question in your wrap-up. iOS only after that yes, a capture, a
   second validation. Every validation ask comes with a capture of what it asks about as it
   stands now, sent in the same turn: a new edit means a new capture before asking again.
-- **Captures: the iPhone when it is plugged in and free, the simulator otherwise.**
-  `scripts/device-capture.sh <screen> [light|dark] <out.png>`, or
-  `--batch <dir> <screen>[:dark][@bottom]…` for several screens in one launch (the iPhone
-  section of [ios-guide.md](ios-guide.md#captures-the-iphone-first-the-simulator-as-fallback)).
-  When the iPhone is absent, or another session holds it, use the one existing simulator
-  (`iPhone 17`), started in the background through DeviceHub (`open -g`), captured from the
-  command line, never two at once. A capture that shows another app means the phone is in use:
-  delete it unseen and take the simulator.
+- **Captures: the simulator, on the local server.** `scripts/local-app.sh` starts the server,
+  builds, installs and opens the app signed in on a real library; go to the page by taps and capture
+  it ([ios-guide.md](ios-guide.md#captures-the-simulator-on-the-local-server)). Use the simulator
+  already up, else the one existing `iPhone 17`, never two at once. Only a state the local server
+  cannot give (an Audible connection, blocked notifications, a dated release) is drawn from the
+  fixtures, on the iPhone: `scripts/device-capture.sh <screen> [light|dark] <out.png>`, or `--batch`.
+  An iPhone capture that shows another app means the phone is in use: delete it unseen and use the
+  simulator. Never write a fixture screen for a page the local server shows.
 - **A simulator that crashes is restarted, not abandoned.** At a SpringBoard crash (« The system
   shell probably crashed », a new `SpringBoard-*.ips`) or a boot that fails, shut it down
   (`xcrun simctl shutdown <udid>`), reopen DeviceHub in the background if it closed, boot it

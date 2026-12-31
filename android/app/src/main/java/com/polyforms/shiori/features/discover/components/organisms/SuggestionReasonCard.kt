@@ -55,7 +55,7 @@ fun SuggestionReasonCard(reason: String, references: List<SuggestionReference>, 
                         Box(Modifier.padding(start = 10.dp).width(if (covers.size > 1) 82.dp else 72.dp).height(if (covers.size > 1) 120.dp else 108.dp)) {
                             covers.withIndex().reversed().forEach { (index, reference) ->
                                 Box(Modifier.offset(if (index == 0) 0.dp else 10.dp, if (index == 0 && covers.size > 1) 12.dp else 0.dp).rotate(if (index == 0) 0f else 6f)) {
-                                    BookCover(reference.cover, 72.dp, showsFormatBadge = false)
+                                    BookCover(reference.cover, 72.dp, showsAudioTag = false)
                                 }
                             }
                         }

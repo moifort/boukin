@@ -29,12 +29,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.features.authors.PortraitChoice
 import com.polyforms.shiori.features.authors.components.organisms.AuthorAvatar
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
 import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
+import com.polyforms.shiori.shared.components.organisms.PickerGrid
 import com.polyforms.shiori.shared.components.styles.PlainTextField
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.components.styles.Symbol
@@ -49,7 +51,7 @@ import com.polyforms.shiori.PreviewSurface
 
 private val portraitSize = 92.dp
 
-/** The faces found for a person, three to a row, and a field to paste one from the web. */
+/** The faces found for a person, three to a row unless the reader sized the grids otherwise, and a field to paste one from the web. */
 @Composable
 fun PortraitPickerSheet(
     initials: String,
@@ -85,15 +87,8 @@ fun PortraitPickerSheet(
             val colors = Shiori.colors
             when {
                 choices != null && offered.isEmpty() -> Message(L("Aucun portrait trouvé. Collez l'adresse d'une image."))
-                choices != null -> offered.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        row.forEach { choice ->
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                                Tile(initials, choice, choice.url == selection) { picked = choice.url }
-                            }
-                        }
-                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
-                    }
+                choices != null -> PickerGrid(offered, portraitSize) { choice, size ->
+                    Tile(initials, choice, size, choice.url == selection) { picked = choice.url }
                 }
                 loadFailed != null -> Message(loadFailed)
                 else -> Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -138,12 +133,12 @@ private fun Message(text: String) {
 }
 
 @Composable
-private fun Tile(initials: String, choice: PortraitChoice, isPicked: Boolean, onPick: () -> Unit) {
+private fun Tile(initials: String, choice: PortraitChoice, size: Dp, isPicked: Boolean, onPick: () -> Unit) {
     val colors = Shiori.colors
     Column(Modifier.plainClickable(onClick = onPick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             Box(Modifier.border(3.dp, if (isPicked) colors.accent else Color.Transparent, CircleShape).padding(4.dp)) {
-                AuthorAvatar(initials, choice.url, size = portraitSize)
+                AuthorAvatar(initials, choice.url, size = size)
                 if (choice.isCurrent) {
                     Text(
                         L("Actuel"),

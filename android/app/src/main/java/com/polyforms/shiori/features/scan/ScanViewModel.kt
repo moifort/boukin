@@ -1,5 +1,10 @@
 package com.polyforms.shiori.features.scan
 
+import com.polyforms.shiori.shared.ReadingStatus
+import com.polyforms.shiori.shared.CommunityRating
+import com.polyforms.shiori.features.wishlist.WishlistEntry
+import com.polyforms.shiori.features.wishlist.Wish
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,26 +20,31 @@ import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.shared.BookOrigin
-import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.listsLackingVolume
 import com.polyforms.shiori.features.series.SeriesProposal
 import com.polyforms.shiori.shared.reportError
 import com.polyforms.shiori.shared.isCancellation
-import kotlinx.coroutines.async
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import com.polyforms.shiori.shared.track
 
 /** A scan: the photo or text, the AI's reading, the review, the book added. */
 class ScanViewModel(
     private val client: ScanClient,
-    /** How a book saved here reached the library: a scan, a typed title, a share. */
-    private val origin: BookOrigin.Kind = BookOrigin.Kind.SCAN,
+    /** How a book saved here reached the library: a scan, a typed title, a share. The camera taken up after a share makes it a scan. */
+    private var origin: BookOrigin.Kind = BookOrigin.Kind.SCAN,
     /**
      * False for a page or a photo shared, a photo picked and a title typed: there is already
      * something to analyse, so the first frame is the analysis. A viewfinder drawn before it, even
      * for an instant, starts the camera nobody asked for.
      */
     opensCamera: Boolean = true,
+    /** Where the review's own loads run: they outlive the page, put away meanwhile. */
+    private val scope: CoroutineScope? = null,
 ) {
     enum class Step { CAMERA, ANALYZING, REVIEW, NO_RESULT, FAILED }
 
@@ -61,8 +71,13 @@ class ScanViewModel(
     /** The formats the book under review may be wished for in, and so taken in from its "+": the book, and its recording once the server found it. */
     var wishable by mutableStateOf<List<ReleaseFormat>>(emptyList())
         private set
-    /** A previous wish or awaited edition is informative. The reader can wish again. */
-    var wanted by mutableStateOf<List<ReleaseFormat>>(emptyList())
+
+    /** The reader's wish for it and its editions awaited: a card each. The reader can wish again. */
+    var wanted by mutableStateOf<List<WishlistEntry>>(emptyList())
+        private set
+
+    /** What the public thinks of it, which comes after the review opened. */
+    var communityRating by mutableStateOf<CommunityRating?>(null)
         private set
 
     /** The scanned book's saga, every volume of it, as its page will list them. */
@@ -73,6 +88,12 @@ class ScanViewModel(
         private set
     private var typedTitle: String? = null
     private var sharedLink: String? = null
+
+    /** The language and format the review was last asked for. */
+    private var loadedEdition: Pair<BookLanguage?, BookFormat>? = null
+    private var loading: Job? = null
+    private val reviewScope by lazy { scope ?: MainScope() }
+    private var holdingsAsked = 0
 
     private suspend fun read(source: suspend () -> ScannedBook) {
         step = Step.ANALYZING
@@ -85,7 +106,7 @@ class ScanViewModel(
                 return
             }
             track(AnalyticsEvent.ScanSucceeded)
-            draft = scanned.asDraft
+            draft = proposal(scanned)
             wanted = emptyList()
             ownedCopy = scanned.ownedCopy
             step = Step.REVIEW
@@ -102,6 +123,12 @@ class ScanViewModel(
             if (isCancellation(failed)) throw failed
             fail(failed)
         }
+    }
+
+    /** The scan's draft, saying it was shared to the app when it was and no network was read off it. */
+    private fun proposal(scanned: ScannedBook): BookDraft {
+        val draft = scanned.asDraft
+        return if (origin == BookOrigin.Kind.SHARE && draft.sharedOn == null) draft.copy(sharedOn = SocialPlatform.OTHER) else draft
     }
 
     private fun fail(failed: Exception) {
@@ -187,49 +214,99 @@ class ScanViewModel(
         }
     }
 
-    suspend fun wish(draft: BookDraft): Boolean {
+    /** Onto the wishlist: the wish as the server keeps it, null when it was refused. */
+    suspend fun wish(draft: BookDraft): Wish? {
         isSaving = true
         return try {
             client.wish(draft)
-            true
         } catch (failed: Exception) {
             error = reportError(failed)
-            false
+            null
         } finally {
             isSaving = false
         }
     }
 
-    suspend fun loadAwaitable(language: BookLanguage?, format: BookFormat) = kotlinx.coroutines.coroutineScope {
-        val scanned = draft
-        val previous = async {
-            val author = scanned?.authors?.firstOrNull()
-            if (scanned == null || scanned.title.isBlank() || author.isNullOrBlank()) {
-                emptyList()
-            } else {
-                try {
-                    client.wantedFormats(scanned.title, author)
-                } catch (failed: Exception) {
-                    if (isCancellation(failed)) throw failed
-                    reportError(failed)
-                    emptyList()
-                }
+    /**
+     * Everything the review draws under the book, for its language and format. Taken up again on the
+     * same ones, nothing is asked: the saga's catalogue is a paid call the first time. The work is the
+     * review's own, so a page gone meanwhile stops waiting for it without stopping it.
+     */
+    suspend fun loadReview(language: BookLanguage?, format: BookFormat) {
+        val edition = language to format
+        if (edition != loadedEdition) {
+            loadedEdition = edition
+            loading?.cancel()
+            loading = reviewScope.launch {
+                launch { loadAwaitable(language, format) }
+                launch { loadSagaVolumes(language) }
+                launch { loadPublicRating(language, format) }
             }
         }
+        loading?.join()
+    }
+
+    /**
+     * Asked again whenever the language or the format is corrected. A failure leaves the offer out:
+     * the book's page makes it once added.
+     */
+    suspend fun loadAwaitable(language: BookLanguage?, format: BookFormat) = coroutineScope {
         if (language == null) {
             awaitable = emptyList()
             wishable = emptyList()
-        } else {
-            val wishes = async { loadWishable(language, format) }
-            try {
-                awaitable = client.awaitableFormats(language, format)
-            } catch (failed: Exception) {
-                if (!isCancellation(failed)) reportError(failed)
-            }
-            wishes.await()
+            return@coroutineScope
         }
-        val formats = previous.await()
-        if (draft === scanned) wanted = formats
+        launch { loadWishable(language, format) }
+        try {
+            awaitable = client.awaitableFormats(language, format)
+        } catch (failed: Exception) {
+            if (isCancellation(failed)) throw failed
+            reportError(failed)
+        }
+    }
+
+    /**
+     * What the reader keeps of the book as they corrected it: asked again each time the review is
+     * taken up. A failure says nothing and keeps what was known.
+     */
+    suspend fun loadHoldings(draft: BookDraft) {
+        val author = draft.authors.firstOrNull()
+        if (draft.title.isBlank() || author.isNullOrBlank()) return
+        holdingsAsked += 1
+        val asked = holdingsAsked
+        val holdings = try {
+            client.holdings(draft.title, author, draft.isbn13)
+        } catch (failed: Exception) {
+            if (isCancellation(failed)) throw failed
+            reportError(failed)
+            return
+        }
+        // Corrected again or retaken meanwhile: that answer is for another book.
+        if (asked != holdingsAsked) return
+        ownedCopy = holdings.ownedCopy
+        wanted = holdings.wanted
+    }
+
+    /** The public's rating, looked up while the reader reviews the book. */
+    suspend fun loadPublicRating(language: BookLanguage?, format: BookFormat) {
+        val scanned = draft
+        if (scanned == null || scanned.title.isBlank()) {
+            communityRating = null
+            return
+        }
+        val rating = try {
+            client.publicRating(
+                Book(
+                    id = "review", title = scanned.title, authors = scanned.authors, format = format,
+                    language = language ?: BookLanguage.FR, status = ReadingStatus.TO_READ,
+                ),
+            )
+        } catch (failed: Exception) {
+            if (isCancellation(failed)) throw failed
+            // The review stays clean without it; the book's page asks later.
+            return
+        }
+        if (draft?.title == scanned.title) communityRating = rating
     }
 
     /** Asked with the awaitable editions. A failure leaves the book alone. */
@@ -243,7 +320,8 @@ class ScanViewModel(
         wishable = try {
             client.wishableFormats(scanned.title, author, language, format)
         } catch (failed: Exception) {
-            if (!isCancellation(failed)) reportError(failed)
+            if (isCancellation(failed)) throw failed
+            reportError(failed)
             emptyList()
         }
     }
@@ -298,9 +376,14 @@ class ScanViewModel(
         sharedLink = null
         failure = null
         draft = null
-        wanted = emptyList()
         ownedCopy = null
+        wanted = emptyList()
+        holdingsAsked += 1
+        loadedEdition = null
+        loading?.cancel()
+        communityRating = null
         sagaVolumes = emptyList()
+        origin = BookOrigin.Kind.SCAN
         firstStep = Step.CAMERA
         step = Step.CAMERA
     }

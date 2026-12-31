@@ -1,20 +1,28 @@
 # iOS end-to-end tests
 
 The counterpart of the Android nightly run ([android/e2e/README.md](../../android/e2e/README.md)):
-Maestro flows played on the Mac's simulator against **production**, with B shared with Android
-and iOS's own throwaway reader. Scheduled since 2026-12-02: task `shiori-e2e-ios` on pi6 (routine
-`e2e-nightly` of the stack lib, iOS side), every night at 5:45, once Android's phone lock is free.
+Maestro flows played on the Mac's simulator, every journey against the **local stack** of
+`scripts/e2e.sh` (the Nitro server and the Firebase emulators, on the Mac itself), then one short journey
+against **production**: iOS's own throwaway reader signs up, sees its home and is deleted, with no friend
+and in under three minutes. Task `shiori-e2e-ios` on pi6 (routine `e2e-nightly` of the stack lib, iOS
+side), every night at 5:45.
+
+**Which server it talks to** is two defaults of the app `run.sh` writes before the local part and deletes
+after it: `serverURL` (`http://127.0.0.1:3000`) and `uiTestAuthEmulator` (`127.0.0.1:9099`). The emulators
+run under the project id of `GoogleService-Info.plist`: a token carries its project, and only the name is
+shared. B, its library and what the journeys expect come from `scripts/e2e-seed.ts`, as on Android.
 
 ## How it is meant to run
 
-The Mac stays on in the workshop, on Wi-Fi and on power. At 5:45 pi6 waits for the Android run
-(which shares B) to free its phone lock, connects to the Mac over SSH and runs
+The Mac stays on in the workshop, on Wi-Fi and on power. At 5:45 pi6 connects to the Mac over SSH and runs
 `ios/e2e/run.sh` in a checkout of `main` kept for it; the Mac builds the e2e app, boots the one
 existing simulator through DeviceHub, runs the flows, and pi6 copies the report and the screens
 back (`$E2E_DATA/runs/latest/`, `$E2E_DATA/screens/`).
 
 ```sh
-ios/e2e/run.sh                      # the account flows, then the iOS reader's deletion
+ios/e2e/run.sh                      # the local journeys, the reader's deletion, then production's short one
+ios/e2e/run.sh --local-only         # the local part alone
+ios/e2e/run.sh --prod-smoke         # the production part alone
 ios/e2e/run.sh --showcase           # the showcase flows: no account, no server
 ios/e2e/run.sh --no-build ios/e2e/flows/20-book-journey.yaml   # one flow, last build
 ```
@@ -41,10 +49,9 @@ The e2e build signs the test readers in by **Firebase email and password** inste
   copies a promised `public.url`), and the new reader found nothing to paste. The code sits inside `#if DEBUG`
   and `#if E2E`: no Release build, so no App Store or TestFlight build, contains it (checked by
   `bun run ios:release-check`).
-- **B is shared with Android, the throwaway reader is not.** B is a Google account; a password
-  is added to it (`set-test-passwords.ts`), so the iOS run signs into the same Firebase user:
-  same uid, same friends, same library, same Premium. The iOS run only reads B's shelves and
-  has it invite; nothing of B is changed, and the friendship ends with the iOS reader.
+- **Two readers.** Locally, both are accounts of the Auth emulator, with one password that opens nothing
+  else; B comes from the seed. In production, the iOS reader alone, with its real password: B is
+  neither signed in nor read there.
   - **The iOS reader** is `shiori.e2e.a+ios@gmail.com` (first name `E2E-iOS`), password only,
     thrown away every night and signed up again by the run. It is iOS's own: Android's A
     (`shiori.e2e.a@gmail.com`) is never signed in or deleted by iOS. On 2026-12-02 the two
@@ -76,7 +83,7 @@ The e2e build signs the test readers in by **Firebase email and password** inste
    gcloud auth application-default login     # if the credentials have expired
    bun ios/e2e/set-test-passwords.ts
    ```
-   It draws two random passwords, writes `~/Code/.shiori-e2e.env` (600) and adds the password
+   It draws the random passwords, writes `~/Code/.shiori-e2e.env` (600) and adds one
    to B (and to the iOS reader if it exists tonight). `--rotate` draws new ones.
 3. **Let pi6 in over SSH.** Done on 2026-12-02 except the first item, which needs the admin
    password:
@@ -88,7 +95,7 @@ The e2e build signs the test readers in by **Firebase email and password** inste
      `restrict,from="192.168.1.33",command="/Users/thibaut/Code/shiori/ios/e2e/ssh-entry.sh" ssh-ed25519 … shiori-e2e-ios@pi6`
    - `ssh-entry.sh` takes the action as the SSH command: `run` (clone or update the night
      checkout `~/Code/shiori-e2e` to origin/main, copy the gitignored files from the working
-     checkout, generate the Apollo code, then `run.sh`), `results` (the last run and the
+     checkout, then that night checkout's own `run.sh`), `results` (the last run and the
      screens as a tar on stdout), `status` (GUI session, locks, passwords, sleep settings).
      From pi6:
      `ssh -i ~/.claude/taches-donnees/shiori-e2e-ios/ssh/id_ed25519 -o StrictHostKeyChecking=accept-new thibaut@192.168.1.225 run`
@@ -119,6 +126,11 @@ on stdin, never on a command line) and passes `RESET=0` to `00-reset` when it do
 case: the reset then does nothing rather than sign a reader up only to delete it (90 s). No answer
 either way plays it.
 
+**One part never inherits the other's session.** Both parts sign in the same email, and the simulator's
+keychain keeps a session whatever server opened it. The e2e build notes the backend its session belongs
+to and signs out when it starts on another one, so a local deletion that failed cannot redden production's
+part with a token its server refuses. Between two Maestro sessions, `run.sh` ends the app itself.
+
 `run.sh` keeps the Mac awake while it runs (`caffeinate -w`), stops with a clear message when
 there is no GUI session, takes the build slot for the build alone
 (`~/.cache/build-slot-1.lock`, shared by every project on the Mac) and the simulator for the whole run
@@ -139,11 +151,10 @@ an SSH failure as "Mac unreachable (asleep, off, or off the network)".
 | `50-friend-library` | the iOS reader opens B's shelves: Amis, B's books, B's series | yes |
 | `60-tour` | every main screen, on the iOS reader's data | yes |
 | `end/90-delete-account` | the iOS reader deleted, after every night | yes |
+| `smoke-prod/01-prod-smoke` | against production: the iOS reader signed up, its home, its deletion | yes |
 
-The account flows were first played against production on 2026-12-02: the sign-in, the
-invitation, the book journey and the tour pass; their first run found two real problems, now
-fixed (the simulator build must be signed to reach the keychain, and a link copied as a URL
-was not offered for pasting).
+The simulator build must be signed to reach the keychain, and an invitation copied as a URL must be
+offered for pasting.
 
 ## Divergences from the Android flows
 
@@ -157,10 +168,10 @@ was not offered for pasting).
   form with "Enregistrer".
 - **Book journey**: iOS has no manual form since 2026-12-09 (a book is always added through
   the AI), so `20` starts from the same free Bel-Ami scan as `30` (the newest photo, answered
-  by the server's scan cache), shelved with the review's "Ajouter" > "À lire", renamed
+  by the local server's simulated models), shelved with the review's "Ajouter" > "À lire", renamed
   "Bel-Ami E2E" and deleted at the end, so `30` finds it absent again. It needs a reader who
-  does not hold Bel-Ami: a fresh one, as at night. A typed title is never used: the AI looks
-  it up, uncached, and that is paid.
+  does not hold Bel-Ami: a fresh one, as at night. A typed title is not used: the
+  production journey could not.
 - **Invitation**: iOS's share sheet copies with "Copier"; the pasted invitation is read by the
   system Paste button ("Coller"), which asks no permission.
 - **Profile guard**: the iOS reader has no Google name; the profile shows its onboarding first
@@ -177,8 +188,7 @@ was not offered for pasting).
 
 ## Cost
 
-Two flows scan, and neither pays: `20-book-journey` and `30-scan` read Android's Bel-Ami cover
-(`android/e2e/assets/cover.jpg`), which `run.sh` adds to the simulator's photo library before
-every run. The app re-encodes it (1000 px, JPEG 0.7) to the same bytes every night, so the server's scan cache answers: the first iOS scan, on 2026-12-02,
-was the only Gemini call (two `[scan] gemini usage` lines in the logs, none on the next run).
-The other flows open the accounts' own pages or read what the server already holds; the showcase flows call no server at all. Every night after the first: €0.
+€0. The local server's models are simulated (`scripts/local/ai.ts`) and answer every scan with Bel-Ami. `20-book-journey` and `30-scan` pick Android's cover
+(`android/e2e/assets/cover.jpg`), which `run.sh` adds to the simulator's photo library before every run.
+The production journey opens the home of an empty library and scans nothing; the server refuses the test
+accounts every paid call besides (`server/system/subscriber-gate.ts`). The showcase flows call no server.

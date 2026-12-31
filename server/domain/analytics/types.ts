@@ -32,7 +32,7 @@ export type BookCard = {
   id: BookId
   title: BookTitle
   authors: AuthorName[]
-  /** A recording's cover carries the headphones, on the dashboard as anywhere. */
+  /** A recording's cover carries the "Audio" tag, on the dashboard as anywhere. */
   format: BookFormat
   coverPath?: ObjectPath
   publishedCoverUrl?: CoverUrl
@@ -278,8 +278,7 @@ export type YearBook = Pick<
 >
 
 /** A year of reading as the statistics page draws it: one cover per book
- *  finished that year, the last finished first. `count` is every book of the
- *  year; `books` stops at what the page draws. */
+ *  finished that year, the last finished first. */
 export type ReadingYear<Card = DashboardBook> = { year: number; count: number; books: Card[] }
 export type MonthPages = { month: number; pages: number }
 export type MonthHours = { month: number; hours: number }

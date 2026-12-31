@@ -21,6 +21,8 @@ struct FriendWishlistScreen: View {
     @State private var genre: BookGenre?
     @State private var source: WishlistSource?
     @State private var openedWish: Wish?
+    /// Marks the latest load: an earlier one never lands over it.
+    @State private var generation = 0
 
     /// The friend's wishes as last shown, one file per friend.
     private let cache: SnapshotCache<[Wish]>?
@@ -72,17 +74,22 @@ struct FriendWishlistScreen: View {
             FriendWishScreen(wish: wish, friendId: friendId, friendName: friendName, friendAvatar: friendAvatar)
         }
         .task { await load() }
+        // A cover picked on a page opened from here is drawn on the way back.
+        .reloadsOnWideChange { await load() }
     }
 
     private func load() async {
+        generation += 1
+        let requested = generation
         do {
             let wishes = try await client.wishes(friendId)
+            guard requested == generation else { return }
             // A first fill over the spinner is not animated; a refresh slides in.
             withAnimation(wishlist == nil ? nil : .smooth) { wishlist = Wishlist(wishes: wishes) }
             errorMessage = nil
             if let cache { Task.detached { cache.write(wishes) } }
         } catch {
-            guard !isCancellation(error) else { return }
+            guard !isCancellation(error), requested == generation else { return }
             errorMessage = reportError(error)
         }
     }

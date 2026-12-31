@@ -137,9 +137,9 @@ fun RoundedTextField(
     }
 }
 
-/** An iOS switch: green when on. */
+/** An iOS switch: green when on. Drawn alone, with no tap of its own, when the row holding it is the switch. */
 @Composable
-fun ShioriSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun ShioriSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true) {
     val colors = Shiori.colors
     Switch(
         checked,

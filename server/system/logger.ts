@@ -4,7 +4,12 @@ import { consola } from 'consola'
  *  whatever identifies the case — a reader, an ISBN, a saga. Kept apart from
  *  the message so the message stays the same from one case to the next, and
  *  Sentry gathers every occurrence of a problem into one issue. */
-export type LogContext = { error?: unknown } & Record<string, unknown>
+export type LogContext = {
+  error?: unknown
+  /** What a person typed or their photo said (a name, a note): it stays in our
+   *  own logs and never leaves for Sentry. */
+  typed?: Record<string, unknown>
+} & Record<string, unknown>
 
 export type ErrorReporter = (
   level: 'warning' | 'error',
@@ -27,15 +32,23 @@ export const registerErrorReporter = (
   activeFlusher = flush
 }
 
-/** Forwards one warning or error to Sentry with its tag, extras and optional
- *  fingerprint. Shared between the production Sentry runtime (which loads
+/** Whether an error says where it was thrown. A fetch whose `AbortSignal.timeout`
+ *  ran out does not: the platform throws it with an empty stack. */
+const hasStack = (error: Error): boolean => /^\s*at /m.test(error.stack ?? '')
+
+/** Forwards one warning or error to Sentry with its tag, extras and fingerprint.
+ *  A line without an error is grouped by its logger and message: the only stack
+ *  it has is the logger's own, which would file unrelated problems together and
+ *  one problem apart from itself. An error without a stack is grouped the same way,
+ *  its kind added: Sentry would otherwise file the timeout of every outside source
+ *  as one issue. Shared between the production Sentry runtime (which loads
  *  `@sentry/bun` lazily) and tests that spy on `@sentry/bun` directly. */
 export const reportToSentry = (
   Sentry: typeof import('@sentry/bun'),
   level: 'warning' | 'error',
   tag: string,
   message: string,
-  { error, ...extra }: LogContext,
+  { error, typed: _typed, ...extra }: LogContext,
 ): void => {
   Sentry.withScope((scope) => {
     scope.setLevel(level)
@@ -43,6 +56,8 @@ export const reportToSentry = (
     scope.setExtras({ ...extra, message })
     const fingerprint = (error as { fingerprint?: unknown } | undefined)?.fingerprint
     if (Array.isArray(fingerprint)) scope.setFingerprint(fingerprint)
+    else if (!(error instanceof Error)) scope.setFingerprint([tag, message])
+    else if (!hasStack(error)) scope.setFingerprint([tag, message, error.name])
     if (error instanceof Error) Sentry.captureException(error)
     else {
       if (error !== undefined) scope.setExtra('error', String(error))

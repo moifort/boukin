@@ -12,8 +12,10 @@ import {
   keptDescriptionOf,
   knownCoversOf,
   listedCoverOf,
+  releaseAnnouncerOf,
   releaseCoverChoicesOf,
   releaseKeyOf,
+  releaseSellerOf,
   releaseViewOf,
   watchedWorkOf,
   watchedWorkReleaseOf,
@@ -225,6 +227,34 @@ describe('releaseViewOf', () => {
     const view = releaseViewOf(shown(), { descriptions: { fr: stale } }, 'fr', now)
     expect(view.publisher).toBe('Longanesi' as never)
     expect(view.described).toBe(false)
+  })
+
+  test('names the house of a recording only where Audible or its watch did', () => {
+    const publisherOf = (
+      overrides: Partial<ReleaseShown>,
+      narrators: string[],
+      durationMinutes?: number,
+    ) =>
+      releaseViewOf(
+        shown(overrides),
+        {
+          descriptions: {
+            fr: {
+              ...kept(),
+              description: { ...description, narrators, durationMinutes } as ReleaseDescription,
+            },
+          },
+        },
+        'fr',
+        now,
+      ).publisher as string | undefined
+    const found = { title: 'La Fille dans le brouillard', publisher: 'Lizzie' } as never
+
+    expect(publisherOf({}, ['Alberto Angrisano'])).toBe('Longanesi')
+    expect(publisherOf({}, [], 455)).toBe('Longanesi')
+    expect(publisherOf({}, [])).toBeUndefined()
+    expect(publisherOf({ found }, [])).toBe('Lizzie')
+    expect(publisherOf({ releaseFormat: 'book' }, [])).toBe('Longanesi')
   })
 
   test('keeps a complete description for good, however old', () => {
@@ -633,5 +663,41 @@ describe('a work an author’s watch announced', () => {
     )
     expect(after.shown.seed.releasedOn).toBe('2026-12-10' as ReleaseDate)
     expect(after.shown.fallbackCoverUrl).toBe(CoverUrlOf('https://covers.example/gwendy.jpg'))
+  })
+
+  test('is shown with its house and where it is ordered', () => {
+    const seller = { name: 'Audiolib', pages: { fr: 'https://www.audiolib.fr/gwendy' } }
+    const announced = watch('audiobook', 'Gwendy')
+    const found = watchedWorkOf(
+      [
+        { ...announced, works: [{ ...announced.works[0], publisher: 'Audiolib', seller }] },
+      ] as never,
+      BookTitle('Gwendy'),
+    )
+    if (!found) throw new Error('found')
+
+    const view = releaseViewOf(
+      watchedWorkReleaseOf(found, '2026-12-01').shown,
+      undefined,
+      'fr',
+      now,
+    )
+
+    expect(view.publisher as string).toBe('Audiolib')
+    expect(releaseAnnouncerOf(view)).toBe('Audiolib')
+    expect(releaseSellerOf(view, 'fr') as object).toEqual({
+      name: 'Audiolib',
+      url: 'https://www.audiolib.fr/gwendy',
+    })
+    expect(releaseSellerOf(view, 'en')).toBeUndefined()
+  })
+
+  test('is never announced, recorded, by the house its description names for the book', () => {
+    const recording = { state: 'announced', releaseFormat: 'audiobook', publisher: 'Albin Michel' }
+
+    expect(releaseAnnouncerOf(recording as never)).toBeUndefined()
+    expect(releaseAnnouncerOf({ ...recording, releaseFormat: 'book' } as never)).toBe(
+      'Albin Michel',
+    )
   })
 })

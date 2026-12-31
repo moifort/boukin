@@ -11,7 +11,7 @@ import SwiftUI
 struct AuthorWorkPage: View {
     /// The work once described, as a book's page draws it.
     let shown: Book
-    let storeURL: URL?
+    let store: UnownedBookStore?
     /// The day of a work announced or just out. Nil keeps its year alone.
     var releaseDate: String? = nil
     var isUpcoming = false
@@ -24,9 +24,11 @@ struct AuthorWorkPage: View {
     var onClose: () -> Void = {}
     /// The pile, the books read or the wishlist, in the format of the
     /// menu's section: « Livre » or « Livre audio ».
-    let onAdd: (UnownedBookAddition, BookFormat) async -> Void
+    let onAdd: (UnownedBookAddition, BookFormat, _ hidden: Bool) async -> Void
     var onUndo: () async -> Void = {}
     let onToggleWish: () async -> Void
+    /// The recording of a book in another language, awaited in the app's.
+    var onAwait: (ReleaseFormat) async -> Void = { _ in }
     /// Its saga's volumes, this book in its place; empty draws no row.
     var sagaVolumes: [SeriesStripItem] = []
     /// The saga's catalogue is being built: covers wait in the row.
@@ -44,11 +46,11 @@ struct AuthorWorkPage: View {
             book: shown,
             releaseDate: releaseDate,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: shown.format == .audiobook) },
+            store: store,
             isAlerted: false,
             state: state,
             isOut: !isUpcoming,
-            isAdded: taken != nil,
+            isAdded: isAdded,
             sagaName: shown.series?.name,
             sagaVolumes: sagaVolumes,
             isCataloguingSaga: isCataloguingSaga,
@@ -62,11 +64,20 @@ struct AuthorWorkPage: View {
             taken: taken,
             onUndo: onUndo,
             refusals: refusals,
+            onAwait: onAwait,
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover
         )
+    }
+
+    /// On the shelf from here: an edition awaited is on the wish list.
+    private var isAdded: Bool {
+        switch taken {
+        case .toRead, .read: true
+        default: false
+        }
     }
 
     /// Where it went once the reader took it; nothing before.
@@ -83,10 +94,10 @@ struct AuthorWorkPage: View {
     NavigationStack {
         AuthorWorkPage(
             shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
-            storeURL: URL(string: "https://www.amazon.fr/dp/2355847844"),
+            store: UnownedBookStore(url: URL(string: "https://www.amazon.fr/dp/2355847844")!, seller: .amazon),
             isDescribing: false,
             showsClose: false,
-            onAdd: { _, _ in },
+            onAdd: { _, _, _ in },
             onToggleWish: {}
         )
     }
@@ -98,12 +109,12 @@ struct AuthorWorkPage: View {
     NavigationStack {
         AuthorWorkPage(
             shown: recording.release(author: "Dan Simmons").book(id: "work"),
-            storeURL: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH"),
+            store: UnownedBookStore(url: URL(string: "https://www.audible.fr/pd/B0HNPC2DBH")!, seller: .audible),
             releaseDate: recording.date,
             isUpcoming: true,
             isDescribing: false,
             showsClose: false,
-            onAdd: { _, _ in },
+            onAdd: { _, _, _ in },
             onToggleWish: {}
         )
     }
@@ -114,10 +125,10 @@ struct AuthorWorkPage: View {
     NavigationStack {
         AuthorWorkPage(
             shown: AuthorWork.preview.release(author: "Stuart Turton").book(id: "work"),
-            storeURL: nil,
+            store: nil,
             isDescribing: true,
             showsClose: false,
-            onAdd: { _, _ in },
+            onAdd: { _, _, _ in },
             onToggleWish: {}
         )
     }

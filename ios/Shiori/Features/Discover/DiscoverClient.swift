@@ -7,6 +7,9 @@ struct DiscoverClient: Sendable {
     var discovery: @Sendable (ReleaseFormat) async throws -> DiscoveryPage
     var awaited: @Sendable (ReleaseFormat) async throws -> [AwaitedEdition]
     var stopAwaiting: @Sendable (_ editionId: String) async throws -> Void
+    /// Who recommended an edition awaited and what they said of it; nil
+    /// forgets them.
+    var setRecommendation: @Sendable (_ editionId: String, BookRecommendation?) async throws -> AwaitedEdition
     /// Awaits a book not in the library, and answers with the edition the
     /// server now watches.
     var awaitEdition: @Sendable (BookDraft, ReleaseFormat, Wish.Origin) async throws -> AwaitedEdition
@@ -34,10 +37,7 @@ struct DiscoverClient: Sendable {
     /// The same taken back from the red thumb.
     var reconsiderWinner: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// A saga's recording through the reader's Audible account.
-    var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int) async throws -> String
-    /// Whether nothing can reach the reader: the system said no, or every
-    /// alert is off.
-    var alertsSilenced: @Sendable () async -> Bool
+    var addAudibleVolume: @Sendable (_ seriesId: String, _ volume: Int, _ hidden: Bool) async throws -> String
     /// The volumes of a saga, held or lacking, for the row on a book to
     /// come's page. None by default: a preview that draws no saga leaves it.
     var sagaVolumes: @Sendable (_ seriesId: String, BookLanguage?) async throws -> [SeriesStripItem] = { _, _ in [] }
@@ -55,6 +55,7 @@ extension DiscoverClient {
         discovery: { try await DiscoverAPI.discovery(format: $0) },
         awaited: { try await AwaitedAPI.awaited(format: $0) },
         stopAwaiting: { try await AwaitedAPI.stop(id: $0) },
+        setRecommendation: { try await AwaitedAPI.setRecommendation(id: $0, recommendation: $1) },
         awaitEdition: { try await AwaitedAPI.awaitScanned($0, format: $1, origin: $2) },
         editionOffer: { try await AwaitedAPI.offer(draft: $0) },
         dismissSuggestion: { try await SuggestionsAPI.dismiss(id: $0, reason: $1) },
@@ -67,18 +68,10 @@ extension DiscoverClient {
         reconsiderSuggestion: { try await SuggestionsAPI.reconsider(id: $0) },
         dismissWinner: { try await AwardsAPI.dismiss(key: $0) },
         reconsiderWinner: { try await AwardsAPI.reconsider(key: $0) },
-        addAudibleVolume: { seriesId, volume in
-            let book = try await SeriesAPI.addAudibleVolume(seriesId: seriesId, volume: volume)
+        addAudibleVolume: { seriesId, volume, hidden in
+            let book = try await SeriesAPI.addAudibleVolume(seriesId: seriesId, volume: volume, hidden: hidden)
             track(.bookAdded(source: .discover))
             return book.id
-        },
-        alertsSilenced: {
-            // The system already blocks every alert: no need to ask the server.
-            if await PushRegistrar.shared.authorizationStatus() == .denied {
-                return true
-            }
-            let settings = try? await NotificationsAPI.settings()
-            return settings?.enabled.isEmpty ?? false
         },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
         cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) },
@@ -90,12 +83,17 @@ extension DiscoverClient {
         discovery: { DiscoveryFeed.preview.page($0) },
         awaited: { DiscoveryFeed.preview.awaited[$0] ?? [] },
         stopAwaiting: { _ in },
+        setRecommendation: { _, recommendation in
+            var edition = AwaitedEdition.preview
+            edition.recommendation = recommendation
+            edition.recommendedBy = recommendation?.recommenderName
+            return edition
+        },
         awaitEdition: { draft, format, _ in .pending(format: format, of: draft) },
         editionOffer: { draft in EditionOffer(formats: draft.format == .audiobook ? [] : [.audiobook]) },
         dismissSuggestion: { _, _ in },
         describe: { _ in .preview },
         addBook: { _ in },
-        addAudibleVolume: { _, _ in "" },
-        alertsSilenced: { false }
+        addAudibleVolume: { _, _, _ in "" }
     )
 }

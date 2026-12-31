@@ -1,3 +1,4 @@
+import { recommendedAs } from '~/domain/awaited-edition/business-rules'
 import * as repository from '~/domain/awaited-edition/infrastructure/repository'
 import type {
   AwaitedEdition,
@@ -5,6 +6,7 @@ import type {
   EditionPassState,
   EditionWatch,
 } from '~/domain/awaited-edition/types'
+import type { Recommendation } from '~/domain/book/types'
 import { ReleaseCommand } from '~/domain/release/command'
 import type { UserId } from '~/domain/shared/types'
 
@@ -21,7 +23,25 @@ export namespace AwaitedEditionCommand {
   export const markNotified = (
     awaited: AwaitedEdition,
     now: Date,
-  ): Promise<AwaitedEdition | undefined> => repository.markNotified(awaited.id, now)
+  ): Promise<AwaitedEdition | undefined> =>
+    revise(awaited, (stored) => ({ ...stored, notifiedAt: now }))
+
+  /** Rewrite an edition as it is stored now, so what the reader records
+   *  meanwhile is kept. Undefined when they stopped awaiting it. */
+  export const revise = (
+    { userId, id }: AwaitedEdition,
+    change: (edition: AwaitedEdition) => AwaitedEdition,
+  ): Promise<AwaitedEdition | undefined> => repository.revise(userId, id, change)
+
+  /** Record who recommended the book, or forget them: passing none — or one
+   *  that names nobody and says nothing — clears it. */
+  export const recommend = async (
+    userId: UserId,
+    id: AwaitedEditionId,
+    recommendation: Recommendation | undefined,
+  ): Promise<AwaitedEdition | 'not-found'> =>
+    (await repository.revise(userId, id, (stored) => recommendedAs(stored, recommendation))) ??
+    'not-found'
 
   /** What the web says of an edition, beside the descriptions its release
    *  keeps. */

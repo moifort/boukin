@@ -5,6 +5,7 @@ import type { AuthorKey } from '~/domain/author/types'
 import type { Book, BookLanguage, CoverUrl } from '~/domain/book/types'
 import {
   alertOf,
+  announcerOf,
   authorReleasesOf,
   authorWatchIsStale,
   digestOf,
@@ -1151,6 +1152,24 @@ describe('the releases of authors and narrators', () => {
   })
 })
 
+describe('who announced an edition', () => {
+  const lizzie = { name: 'Lizzie', pages: {} } as never
+  const house = 'Bragelonne' as never
+
+  test('is Audible for a recording it lists, else the platform, else the house', () => {
+    const asin = 'B0DM67WR2V' as never
+    expect(announcerOf({ asin, seller: lizzie, publisher: house }, 'audiobook')).toBe('Audible')
+    expect(announcerOf({ seller: lizzie, publisher: house }, 'audiobook')).toBe('Lizzie')
+    expect(announcerOf({ publisher: house }, 'audiobook')).toBe('Bragelonne')
+    expect(announcerOf({}, 'audiobook')).toBeUndefined()
+  })
+
+  test('is the house of a printed book, else who sells it', () => {
+    expect(announcerOf({ seller: lizzie, publisher: house }, 'book')).toBe('Bragelonne')
+    expect(announcerOf({ seller: lizzie }, 'book')).toBe('Lizzie')
+  })
+})
+
 describe('the Découvrir projection', () => {
   const builtAt = new Date('2026-09-26T08:00:00Z')
   const state = (overrides: Partial<DiscoveryProjectionState> = {}): DiscoveryProjectionState => ({
@@ -1405,6 +1424,17 @@ describe('releaseDescriptionOf', () => {
   test('keeps the saga the description it replaces named, when the new one names none', () => {
     const previous = { ...(answered as object), series } as never
     expect(releaseDescriptionOf(seed, answered, undefined, previous).book.series).toBe(series)
+  })
+
+  test('gives a recording the house Audible names, never the one the model does', () => {
+    const printed = { ...(answered as object), publisher: 'Actes Sud' } as never
+    const houseOf = (format: string, recording?: object) =>
+      releaseDescriptionOf({ ...(seed as object), format } as never, printed, recording as never)
+        .book.publisher as string | undefined
+
+    expect(houseOf('book')).toBe('Actes Sud')
+    expect(houseOf('audiobook')).toBeUndefined()
+    expect(houseOf('audiobook', { publisher: 'Audiolib' })).toBe('Audiolib')
   })
 
   test('takes the saga the new description names over the old one', () => {

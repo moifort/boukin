@@ -11,7 +11,7 @@ guard arguments.count == 3, let icon = NSImage(contentsOfFile: arguments[1]) els
 }
 let output = URL(fileURLWithPath: arguments[2])
 
-func render(width: Int, height: Int, draw: (CGContext) -> Void) -> Data {
+func render(width: Int, height: Int, opaque: Bool, draw: (CGContext) -> Void) -> Data {
   let rep = NSBitmapImageRep(
     bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
@@ -20,7 +20,17 @@ func render(width: Int, height: Int, draw: (CGContext) -> Void) -> Data {
   NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
   draw(NSGraphicsContext.current!.cgContext)
   NSGraphicsContext.restoreGraphicsState()
-  return rep.representation(using: .png, properties: [:])!
+  return (opaque ? withoutAlpha(rep) : rep).representation(using: .png, properties: [:])!
+}
+
+/// The same pixels without the alpha channel, which Play refuses on the feature graphic.
+func withoutAlpha(_ rep: NSBitmapImageRep) -> NSBitmapImageRep {
+  let image = rep.cgImage!
+  let flat = CGContext(
+    data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+    space: image.colorSpace!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+  flat.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  return NSBitmapImageRep(cgImage: flat.makeImage()!)
 }
 
 let iconImage = icon.cgImage(forProposedRect: nil, context: nil, hints: nil)!
@@ -28,7 +38,7 @@ let iconImage = icon.cgImage(forProposedRect: nil, context: nil, hints: nil)!
 // The icon's own background, read from its bottom corner, the darkest of its gradient.
 let corner = NSBitmapImageRep(cgImage: iconImage).colorAt(x: 4, y: 1019)!
 
-let iconData = render(width: 512, height: 512) { context in
+let iconData = render(width: 512, height: 512, opaque: false) { context in
   context.interpolationQuality = .high
   context.draw(iconImage, in: CGRect(x: 0, y: 0, width: 512, height: 512))
 }
@@ -37,7 +47,7 @@ try iconData.write(to: output.appendingPathComponent("icon-512.png"))
 for (language, tagline) in [
   ("fr-FR", "Scannez et suivez vos lectures"), ("en-US", "Scan and track your reading"),
 ] {
-  let banner = render(width: 1024, height: 500) { context in
+  let banner = render(width: 1024, height: 500, opaque: true) { context in
     context.setFillColor(corner.cgColor)
     context.fill(CGRect(x: 0, y: 0, width: 1024, height: 500))
     context.interpolationQuality = .high

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors.components.pages
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.polyforms.shiori.DebugFixtures
@@ -25,7 +26,7 @@ import com.polyforms.shiori.shared.components.molecules.TakenState
 fun AuthorWorkPage(
     /** The work once described, as a book's page draws it. */
     shown: Book,
-    storeURL: String?,
+    store: UnownedBookStore?,
     /** The day of a work announced or just out. Null keeps its year alone. */
     releaseDate: String? = null,
     isUpcoming: Boolean = false,
@@ -34,9 +35,11 @@ fun AuthorWorkPage(
     isWished: Boolean = false,
     refusals: Int = 0,
     onChooseCover: (() -> Unit)? = null,
-    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat) -> Unit,
+    onAdd: suspend (UnownedBookAddition, com.polyforms.shiori.shared.BookFormat, Boolean) -> Unit,
     onUndo: suspend () -> Unit = {},
     onToggleWish: suspend () -> Unit,
+    /** The recording of a book in another language, awaited in the app's. */
+    onAwait: suspend (ReleaseFormat) -> Unit = {},
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
@@ -57,12 +60,13 @@ fun AuthorWorkPage(
         book = shown,
         onChooseCover = onChooseCover,
         releaseDate = releaseDate,
-        store = storeURL?.let { UnownedBookStore(it, isAudible = shown.format == BookFormat.AUDIOBOOK) },
+        store = store,
         isAlerted = false,
         isDescribing = isDescribing,
         state = state,
         isOut = !isUpcoming,
-        isAdded = taken != null,
+        // On the shelf from here: an edition awaited is on the wish list.
+        isAdded = taken is TakenState.ToRead || taken is TakenState.Read,
         sagaName = shown.series?.name,
         sagaVolumes = sagaVolumes,
         isCataloguingSaga = isCataloguingSaga,
@@ -74,6 +78,7 @@ fun AuthorWorkPage(
         taken = taken,
         onUndo = onUndo,
         refusals = refusals,
+        onAwait = onAwait,
         onOpenSaga = onOpenSaga,
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,
@@ -84,7 +89,7 @@ fun AuthorWorkPage(
 @Composable
 private fun AuthorWorkPagePreview() = PreviewSurface {
     val work = DebugFixtures.authorPage.booksNotHeld[0]
-    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), storeURL = "https://www.amazon.fr", isDescribing = false, onAdd = { _, _ -> }, onToggleWish = {})
+    AuthorWorkPage(work.release("Patrick Rothfuss").book("work"), store = UnownedBookStore("https://www.amazon.fr", UnownedBookStore.Seller.Amazon), isDescribing = false, onAdd = { _, _, _ -> }, onToggleWish = {})
 }
 
 @Preview(showBackground = true)
@@ -93,11 +98,11 @@ private fun AuthorWorkPageUpcomingRecordingPreview() = PreviewSurface {
     val recording = DebugFixtures.recordingToCome
     AuthorWorkPage(
         recording.release("Dan Simmons").book("work"),
-        storeURL = "https://www.audible.fr/pd/B0HNPC2DBH",
+        store = UnownedBookStore("https://www.audible.fr/pd/B0HNPC2DBH", UnownedBookStore.Seller.Audible),
         releaseDate = recording.date,
         isUpcoming = true,
         isDescribing = false,
-        onAdd = { _, _ -> },
+        onAdd = { _, _, _ -> },
         onToggleWish = {},
     )
 }

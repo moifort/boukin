@@ -12,7 +12,9 @@ name: Liste d'envies, ajout et guet d'une traduction
 - scrollUntilVisible:
     element: "Tome 1"
     direction: DOWN
-- tapOn: "Tome 1"
+- tapOn:
+    text: "Tome 1"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 1"
     timeout: 15000
@@ -29,11 +31,28 @@ name: Liste d'envies, ajout et guet d'une traduction
 - scrollUntilVisible:
     element: "Tome 2"
     direction: DOWN
-- tapOn: "Tome 2"
+- tapOn:
+    text: "Tome 2"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "A Court of Thorns and Roses · Tome 2"
     timeout: 15000
 - tapOn: "Plus d'actions"
+# The row comes with the server's answer, and an open menu never takes it in: opened again until
+# it is there.
+- repeat:
+    times: 10
+    while:
+      notVisible: "Guetter la traduction"
+    commands:
+      - extendedWaitUntil:
+          visible: "Supprimer"
+          timeout: 10000
+      - back
+      - extendedWaitUntil:
+          notVisible: "Supprimer"
+          timeout: 10000
+      - tapOn: "Plus d'actions"
 - tapOn: "Guetter la traduction"
 - extendedWaitUntil:
     visible: "GUETTÉ"
@@ -46,7 +65,9 @@ name: Liste d'envies, ajout et guet d'une traduction
     file: common/tab.yaml
     env:
       TAB: "Bibliothèque"
-- tapOn: "Liste d'envies"
+- tapOn:
+    text: "Liste d'envies"
+    retryTapIfNoChange: true
 # The page is cut by what can be had (c94cb18b, ported by d177a90a), a wish always under
 # "Disponibles". Where each book came from is what its cover reads out last in "Livres", below.
 - extendedWaitUntil:
@@ -57,16 +78,14 @@ name: Liste d'envies, ajout et guet d'une traduction
 # d177a90a), then handed to Android's share sheet, which is not Shiori's and never captured.
 # Copying closes that one, back closes the message.
 - tapOn: "Partager"
-# The sheet's own button, under its title: drawn once the message is written.
+# The sheet's own button: drawn once the message is written.
 - extendedWaitUntil:
     visible:
-      text: "Partager"
-      below: "Idées cadeaux"
+      id: "share-list-send"
     timeout: 15000
 - assertVisible: "Mes idées cadeaux.*"
 - tapOn:
-    text: "Partager"
-    below: "Idées cadeaux"
+    id: "share-list-send"
 - extendedWaitUntil:
     visible:
       id: "com.android.intentresolver:id/copy"
@@ -93,11 +112,28 @@ name: Liste d'envies, ajout et guet d'une traduction
 - scrollUntilVisible:
     element: "Tome 2"
     direction: DOWN
-- tapOn: "Tome 2"
+- tapOn:
+    text: "Tome 2"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "GUETTÉ"
     timeout: 15000
 - tapOn: "Plus d'actions"
+# The row comes with the server's answer, and an open menu never takes it in: opened again until
+# it is there.
+- repeat:
+    times: 10
+    while:
+      notVisible: "Ne plus guetter la traduction"
+    commands:
+      - extendedWaitUntil:
+          visible: "Supprimer"
+          timeout: 10000
+      - back
+      - extendedWaitUntil:
+          notVisible: "Supprimer"
+          timeout: 10000
+      - tapOn: "Plus d'actions"
 - tapOn: "Ne plus guetter la traduction"
 - extendedWaitUntil:
     notVisible: "GUETTÉ"
@@ -110,14 +146,18 @@ name: Liste d'envies, ajout et guet d'une traduction
     file: common/tab.yaml
     env:
       TAB: "Bibliothèque"
-- tapOn: "Liste d'envies"
+- tapOn:
+    text: "Liste d'envies"
+    retryTapIfNoChange: true
 # The wish, the one cover of "Livres" that came from a discovery. Its page asks before taking it
 # off the list, then closes once the server did.
 - tapOn: "Livres"
 - extendedWaitUntil:
     visible: ".*, Découverte"
     timeout: 15000
-- tapOn: ".*, Découverte"
+- tapOn:
+    text: ".*, Découverte"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Envie"
     timeout: 15000
@@ -140,7 +180,9 @@ name: Liste d'envies, ajout et guet d'une traduction
     file: common/tab.yaml
     env:
       TAB: "Bibliothèque"
-- tapOn: "Liste d'envies"
+- tapOn:
+    text: "Liste d'envies"
+    retryTapIfNoChange: true
 # The Goodreads import's wishes stay: once they are drawn, neither of the two is among them.
 - tapOn: "Livres"
 - extendedWaitUntil:

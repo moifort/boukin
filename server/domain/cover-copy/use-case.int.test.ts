@@ -19,6 +19,12 @@ mock.module('~/system/object-store', () => ({
     downloadUrl: async (path: string) => `https://signed.example/${path}`,
   }),
 }))
+const pauses: number[] = []
+mock.module('node:timers/promises', () => ({
+  setTimeout: async (ms: number) => {
+    pauses.push(ms)
+  },
+}))
 
 const { CoverCopyUseCase } = await import('~/domain/cover-copy/use-case')
 const { CoverCopyQuery } = await import('~/domain/cover-copy/query')
@@ -49,6 +55,7 @@ beforeEach(() => {
   fake = resetFakeFirestore()
   objects.clear()
   asked = []
+  pauses.length = 0
   sources = { [amazon]: jpeg, [picked]: jpeg }
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     asked.push(`${init?.method} ${String(input)}`)
@@ -176,8 +183,10 @@ describe('the nightly pass over the covers', () => {
     await aBook('one', { publishedCoverUrl: amazon })
     await CoverCopyUseCase.keepCopies(night(1))
     sources[amazon] = refused(429)
+    asked = []
 
     expect(await CoverCopyUseCase.keepCopies(night(2))).toMatchObject({ failing: 0 })
+    expect(asked).toEqual([`HEAD ${amazon}`])
   })
 
   test('asks with GET a source that refuses HEAD', async () => {
@@ -210,12 +219,76 @@ describe('the nightly pass over the covers', () => {
     expect((await storedCopy(amazon))?.unusedSince).toBeUndefined()
   })
 
+  test('asks Wikimedia for one image at a time, and the others side by side meanwhile', async () => {
+    const inFlight: Record<string, number> = {}
+    const most: Record<string, number> = {}
+    const finished: string[] = []
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const { hostname } = new URL(String(input))
+      const source = hostname.split('.').slice(-2).join('.')
+      inFlight[source] = (inFlight[source] ?? 0) + 1
+      most[source] = Math.max(most[source] ?? 0, inFlight[source])
+      await Bun.sleep(20)
+      inFlight[source] -= 1
+      finished.push(source)
+      return jpeg()
+    }) as typeof fetch
+    // Two hosts of the same source, which counts them together.
+    const portraits = ['upload', 'commons'].map((host) => `https://${host}.wikimedia.org/a.jpg`)
+    for (const url of portraits) await aBook(url.slice(8, 14), { publishedCoverUrl: url })
+    for (const name of ['a', 'b', 'c', 'd'])
+      await aBook(name, { publishedCoverUrl: `https://m.media-amazon.com/${name}.jpg` })
+
+    expect(await CoverCopyUseCase.keepCopies(night(1))).toMatchObject({ copied: 6, notServed: 0 })
+    expect(most).toEqual({ 'wikimedia.org': 1, 'media-amazon.com': 4 })
+    expect(finished.at(-1)).toBe('wikimedia.org')
+    expect(pauses).toEqual([1000, 1000])
+
+    // The nightly check follows the same rule.
+    for (const source of Object.keys(most)) most[source] = 0
+    expect(await CoverCopyUseCase.keepCopies(night(2))).toMatchObject({ checked: 6, failing: 0 })
+    expect(most).toEqual({ 'wikimedia.org': 1, 'media-amazon.com': 4 })
+  })
+
   test('leaves for the next night what its budget does not reach', async () => {
     await aBook('one', { publishedCoverUrl: amazon })
 
     const run = await CoverCopyUseCase.keepCopies(night(1), Date.now() - 170_000)
 
     expect(run).toMatchObject({ copied: 0, deferred: 1, notServed: 0 })
+  })
+
+  test('reads cover-copy-index and release-summaries in 1 docRead each instead of scanning every document', async () => {
+    const urls = Array.from({ length: 30 }, (_, index) => `https://cdn.example/cover-${index}.jpg`)
+    for (const [index, url] of urls.entries()) {
+      sources[url] = jpeg
+      fake.seed('releases', `book-${index}--author--book--fr`, {
+        key: `book-${index}--author--book--fr`,
+        title: `Book ${index}`,
+        author: 'Author',
+        originalLanguage: 'fr',
+        format: 'book',
+        language: 'fr',
+        checkedAt: night(1),
+        found: { title: `Book ${index}`, date: '2026-12-01', coverUrl: url },
+      })
+    }
+
+    // First night lazily backfills `cover-copy-index/current` and `release-summaries/current`.
+    expect(await CoverCopyUseCase.keepCopies(night(1))).toMatchObject({ copied: 30, copies: 30 })
+
+    // Second night reads 1 doc from `cover-copy-index/current` (not 30 cover-copies),
+    // 1 doc from `release-summaries/current` (not 30 releases), 1 doc from `series-index/current`,
+    // and 1 doc from `lost-covers/current`: 0 queriedDocs across cover-copies, releases and series.
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    await withRequestCacheScope(async () => {
+      const beforeDocs = fake.docReads
+      const beforeQueried = fake.queriedDocs
+      const run = await CoverCopyUseCase.keepCopies(night(2))
+      expect(run).toMatchObject({ copied: 0, checked: 30, copies: 30, failing: 0 })
+      expect(fake.queriedDocs - beforeQueried).toBe(0)
+      expect(fake.docReads - beforeDocs).toBe(4)
+    })
   })
 })
 

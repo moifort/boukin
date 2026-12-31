@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.book.LocalBookPageDesk
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.platform.ConfirmationChoice
 import com.polyforms.shiori.shared.platform.ConfirmationSheet
@@ -122,6 +123,7 @@ fun FriendsOverlays(router: AppRouter, client: FriendsClient = FriendsClient.liv
     // effect, which cancelled the call it had just made, so no invitation was ever taken up
     // (found by the E2E run on the test Pixel, 2026-11-30).
     val scope = rememberCoroutineScope()
+    val pages = LocalBookPageDesk.current
 
     LaunchedEffect(router.invitation) {
         val request = router.invitation ?: return@LaunchedEffect
@@ -131,6 +133,7 @@ fun FriendsOverlays(router: AppRouter, client: FriendsClient = FriendsClient.liv
             try {
                 val friend = client.accept(request.code)
                 DataChanges.post(null)
+                pages?.putAwayOpen()
                 router.selectedTab = TabSelection.FRIENDS
                 router.welcomedFriend = friend.userId
             } catch (error: Throwable) {
