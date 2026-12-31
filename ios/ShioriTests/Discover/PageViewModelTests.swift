@@ -547,6 +547,22 @@ struct AddedWithoutSharingTests {
         #expect(sent.all == ["toRead true", "read false"])
     }
 
+    @Test func aWorkIsAddedWithEveryoneWhoWroteIt() async {
+        let sent = Calls()
+        var client = DiscoverClient.preview
+        client.addSuggestion = { draft in
+            sent.record(draft.authors.joined(separator: ", "))
+            return "added"
+        }
+        var work = AuthorWork.preview
+        work.people = WorkPeople(authors: ["Neil Gaiman", "Terry Pratchett"], authorKeys: nil, narrators: [], narratorKeys: nil)
+        let viewModel = AuthorWorkViewModel(work: work, item: .wish(id: "work"), author: "Neil Gaiman", client: client)
+
+        await viewModel.add(.pile, .book, hidden: false)
+
+        #expect(sent.all == ["Neil Gaiman, Terry Pratchett"])
+    }
+
     @Test func aFriendsWishIsAddedHidden() async {
         let sent = Calls()
         let viewModel = FriendWishViewModel(

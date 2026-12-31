@@ -82,7 +82,10 @@ final class AuthorWorkViewModel {
     /// The book as it lands on the reader's side: what the page showed of it,
     /// found on its author's page.
     private func draft(status: ReadingStatus, format: BookFormat) -> BookDraft {
-        var draft = BookDraft(title: shown.title, authors: author.isEmpty ? [] : [author], format: format)
+        // Everyone who wrote it, as its hero names them.
+        let named = shown.authors.filter { !$0.isEmpty }
+        let authors = named.isEmpty && !author.isEmpty ? [author] : named
+        var draft = BookDraft(title: shown.title, authors: authors, format: format)
         draft.media = format == .audiobook ? [] : [.print]
         draft.language = shown.language ?? work.language
         draft.isbn13 = shown.isbn13
