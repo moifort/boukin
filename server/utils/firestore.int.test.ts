@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
-import { type QueryDocumentSnapshot, Timestamp } from 'firebase-admin/firestore'
+import {
+  FieldValue,
+  GeoPoint,
+  type QueryDocumentSnapshot,
+  Timestamp,
+} from 'firebase-admin/firestore'
 import { fakeDb, resetFakeFirestore, startFakeRequest } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
@@ -130,6 +135,20 @@ describe('withoutAbsentFields', () => {
     expect(pruned.at).toBeInstanceOf(Timestamp)
     expect(pruned.nested.at).toBeInstanceOf(Timestamp)
     expect(pruned.list[0]?.at).toBeInstanceOf(Timestamp)
+  })
+
+  test('leaves the values Firestore gives a meaning to as they are', () => {
+    const values = {
+      date: new Date(0),
+      count: FieldValue.increment(1),
+      writtenAt: FieldValue.serverTimestamp(),
+      moment: Timestamp.fromMillis(5),
+      place: new GeoPoint(1, 2),
+      bytes: Buffer.from('ab'),
+    }
+    const kept = withoutAbsentFields({ inside: values }).inside
+    for (const key of Object.keys(values) as (keyof typeof values)[])
+      expect(kept[key]).toBe(values[key])
   })
 })
 
