@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -110,8 +111,10 @@ private fun SizeSlider(size: CoverGridSize, modifier: Modifier, onSelect: (Cover
     val colors = Shiori.colors
     val haptics = LocalHapticFeedback.current
     val last = CoverGridSize.entries.lastIndex
+    val state = remember { SliderState(size.step.toFloat(), steps = last - 1, trackRange = 0f..last.toFloat()) }
+    state.value = size.step.toFloat()
     Slider(
-        value = size.step.toFloat(),
+        state = state,
         onValueChange = { value ->
             // The slider answers all along a drag, not only at a new notch.
             val picked = CoverGridSize.at(value.roundToInt())
@@ -124,8 +127,6 @@ private fun SizeSlider(size: CoverGridSize, modifier: Modifier, onSelect: (Cover
             contentDescription = L("Taille des grilles")
             stateDescription = size.label
         },
-        valueRange = 0f..last.toFloat(),
-        steps = last - 1,
         thumb = { Box(Modifier.size(36.dp, 24.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape)) },
         track = {
             Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(colors.fill)) {
