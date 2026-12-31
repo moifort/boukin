@@ -1,7 +1,15 @@
 # Android end-to-end tests
 
-Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys against
-**production** with two test Google accounts. The run disables window, transition and animator animations while
+Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys and the monkey against a
+**local stack**, then one short journey against **production**:
+
+| | Server and data | What is played |
+|---|---|---|
+| Local | the Nitro server of the checkout and the Firebase emulators, on pi6 (`scripts/e2e.sh`), reached over USB (`adb reverse`) | every journey, the invitation links, the monkey, A's deletion |
+| Production | Cloud Run, Firebase Auth, Firestore | `smoke-prod/01-prod-smoke`: A signs up with Google, sees its home, is deleted. No friend, no invitation, three minutes at most |
+
+The local part reads and writes nothing in production; the production part proves that what is deployed
+answers, from a sign-up to a deletion. The run disables window, transition and animator animations while
 the phone is under test. The on-device guard restores the reader's settings.
 Routine: `e2e-nightly` of the stack lib; task
 `shiori-e2e-android` on pi6, started by the end of the Android catch-up (fallback 7:00).
@@ -39,8 +47,10 @@ Routine: `e2e-nightly` of the stack lib; task
 | `71-statistics-links` | the Statistics' links: the pile, and a book of one year |
 | `72-silence-all-notifications` | every alert silenced, then back on |
 | `76-sheet-keyboard` | the title field focused on opening, its search button tapped above the keyboard against an empty fixture |
-| monkey | 3,000 random events in the e2e app, seed = the date |
+| monkey | 3,000 random events in the e2e app, seed = the date; only with `E2E_MONKEY=1` (see below) |
 | `end/90-delete-account` | A deleted from the app |
+| `owner/80-real-library` | the main screens on a real library, as the reader E2E-C (see « A real library ») |
+| `smoke-prod/01-prod-smoke` | against production: A signs up through Google, sees its home, is deleted |
 
 ## The pieces
 
@@ -48,24 +58,31 @@ Routine: `e2e-nightly` of the stack lib; task
   E2E"): a debug build beside the owner's own Shiori on the same phone, with its own Firebase
   app and session. Build Android keeps it as the artifact `shiori-e2e-apk` on every push to
   `main` (secrets `ANDROID_E2E_GOOGLE_SERVICES_JSON`, `ANDROID_DEBUG_KEYSTORE`).
-- **The accounts**: `shiori.e2e.a@gmail.com` (A) signs up and is deleted every night;
-  `shiori.e2e.b@gmail.com` (B) is permanent and holds a copy of a real library
-  (`copy-account.ts`, run once by hand). Both are on the phone, so signing in is a tap in
-  Google's account picker. The server knows them by email (`TEST_USER_EMAILS`): Premium in the
-  app and left out of the admin metrics and of the nightly passes.
-- **Cost**: €0. The server refuses A and B every paid model call (`TEST_USER_EMAILS`,
-  `server/system/subscriber-gate.ts`): the app is told the AI is unavailable, and the page draws
-  what is already known. A flow therefore only asserts what is kept for every reader:
-  - the scan sends the same cover bytes every night, answered by the server's scan cache.
-    **Another cover, or another encoding of it, must first be scanned by an account that is not
-    a test one**, or the scan fails;
-  - the pages they open are shared entries already written: the authors and the narrator
-    (Beth Brower, Sarah J. Maas, Pierre Forest), the series A Court of Thorns and Roses in
-    English, and its volumes, out for years, whose descriptions are kept for good;
-  - "Guetter en français" on A Court of Mist and Fury reads the watch of its French
-    edition kept for every reader; the flow stops watching before it ends;
-  - the announced seventh volume of A Court of Thorns and Roses reads the description kept
-    for everyone, or shows without one once that is out of date; always that volume;
+- **Which server it talks to**: `run.sh` writes `local` into the app's `files/e2e-target` before the
+  local part (`E2eApplication`). The app then speaks to `127.0.0.1:3000` and to the Auth emulator, under
+  the project `demo-shiori`, which exists nowhere. Clearing the app takes the file away: the production
+  part starts by that. The manifest removes `FirebaseInitProvider`, which would otherwise start Firebase
+  on the real project before the application chooses.
+- **The local stack** (`scripts/e2e.sh`): the Auth and Firestore emulators, the Nitro dev server, then
+  `scripts/e2e-seed.ts`. It refuses to start without both emulator hosts, so it can never write to
+  production. Everything is thrown away at the end. On pi6 the server takes up to three minutes to answer.
+- **The seed** holds what a journey expects to find and cannot make itself: B and its library, the shared
+  catalogues, the announced volume, Bel-Ami's scan. A journey that names something new of it adds it
+  there and to `scripts/e2e-seed.unit.test.ts`, which holds the names on both sides together. A date that
+  must stay recent or to come is counted from today.
+  Its documents are typed against what the server stores, and `scripts/e2e-check.ts` asks the server every
+  argument-free query of the two apps as B before the first journey: a wrong document stops the run there.
+- **The accounts**: locally, A and B are accounts of the emulator, switched by a link of the e2e build
+  (`shiori://e2e-sign-in?account=…`, `E2eSignInActivity`, inert outside the local part). In production, A
+  alone (`shiori.e2e.a@gmail.com`), through Google's account picker, on the phone. The server knows it by
+  email (`TEST_USER_EMAILS`): Premium in the app and left out of the admin metrics and of the nightly
+  passes. The permanent production B (`copy-account.ts`) is no longer read by any run.
+- **Cost**: €0. The local server has no key of any model, and refuses A and B every paid call
+  besides (`TEST_USER_EMAILS`, `server/system/subscriber-gate.ts`), as production does: the app is told
+  the AI is unavailable, and the page draws what is already known. A flow therefore only asserts what the
+  seed or the journey itself wrote:
+  - the scan answers Bel-Ami whatever the photo (`NITRO_SCAN_STUB=bel-ami`);
+  - the authors, the narrator and the series they open are entries of the seed;
   - the series flow works on Zodiac Academy and A Court of Thorns and Roses, both catalogued:
     rating, heart, merge and deletion are A's own and write no shared catalogue. The merged
     series is never opened: a page holding volumes its catalogue does not list has them
@@ -77,6 +94,22 @@ Routine: `e2e-nightly` of the stack lib; task
   the monkey makes (a random gesture can take a system screenshot) is deleted right after it;
   otherwise the next night would scan it, and be refused. The monkey can open paid paths (a
   series page, "Guetter"): they are refused too.
+- **The owner's audio is never started.** The Pixel is a personal phone. The monkey's random keys include
+  « play », which Android hands to the last player used, and its gestures reach the home screen and its
+  widgets: an audiobook starts and its place is lost. Its random keys are off, the shade stays closed for
+  the whole run whatever Do Not Disturb says, and it plays only with `E2E_MONKEY=1`, until a run watched
+  with the owner shows that nothing starts.
+- **A real library** (`owner-library.json.gz`, in the task's data directory on pi6 only): the seed holds
+  what a journey names, this holds what nobody thought of. A copy of the owner's library, with their
+  agreement: about 200 books of every age and the shared catalogues, 4,400 documents. Loaded as E2E-C
+  after A's deletion, its catalogues taking the place of the seed's. The server is first asked every
+  query of the apps and every page (book, series, author) of that library, in about a minute
+  (`owner.log`), then the phone opens the main screens. The copy holds no email, no Audible or Kindle
+  connection, no photo, and nobody else's name, words or id (`scripts/e2e-owner.ts`, which refuses to
+  write a copy where one is left). A host without the file skips this part. To refresh it, read-only and
+  without a paid call: `CLOUDSDK_CONFIG=<observer> bun scripts/e2e-owner-snapshot.ts <first name> <file>`.
+  To play it without a phone: `E2E_COMMAND='bash -c "bun scripts/e2e-owner-load.ts <file> && bun
+  scripts/e2e-check.ts shiori.e2e.c@gmail.com --pages"' scripts/e2e.sh`.
 - **Data kept off the repository**: the Goodreads export (`goodreads-e2e.csv`, 150 lines,
   reviews and private notes emptied) lives in the task's data directory on pi6 only.
 
@@ -86,7 +119,9 @@ On pi6, in the native tools environment (`bun`, `adb`, Java 21 and Maestro in `/
 
 ```sh
 android/e2e/run.sh                          # the whole night: install, journeys, monkey, deletion
-android/e2e/run.sh --no-install android/e2e/flows/30-scan.yaml   # one flow, installed build
+android/e2e/run.sh --no-install android/e2e/flows/30-scan.yaml   # one flow, installed build, local stack
+android/e2e/run.sh --local-only             # the local part alone
+android/e2e/run.sh --prod-smoke             # the production part alone
 android/e2e/run.sh --maestro ...            # fallback to the standard Maestro CLI
 ```
 
@@ -127,12 +162,12 @@ flow, the app or the server replays `run.sh` whole on the fix, repairs what it s
 replays again, merges, then replays it on `main` with the APK of `main`. The work is done once that
 last suite is green: every journey, the monkey and A's deletion.
 
-`.github/workflows/test-e2e-android.yml` checks each pull request on `android/e2e` without a phone:
+`.github/workflows/test-e2e-scripts.yml` checks each pull request on `android/e2e` or `ios/e2e` without a phone:
 the scripts, the guard, the runner and the flows (`flows.unit.test.ts`: known commands, existing
 files, every journey in the order). It proves the flows can run, not that they pass.
 
 Output: `~/.claude/taches-donnees/shiori-e2e-android/runs/latest/` (report, JUnit, logs,
-failure screenshots, the night's video) and `screens/`, the library of every screen captured,
+the stack's and the server's logs `stack.log` and `server.log`, failure screenshots, the night's video) and `screens/`, the library of every screen captured,
 replaced each night.
 
 ### Temporary phone settings

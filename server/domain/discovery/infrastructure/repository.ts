@@ -24,6 +24,7 @@ import type { UserId } from '~/domain/shared/types'
 import { db } from '~/system/firebase'
 import {
   evictFromRequestCache,
+  isInRequestCache,
   memoizedPerRequest,
   rememberInRequestCache,
 } from '~/system/request-cache'
@@ -147,6 +148,118 @@ const narratorWatchesOf = watchesIn(narratorWatches, 'narrator-watches', (watch)
   watch.works.map((work) => work.date),
 )
 
+// Every narrator watch in one compact gzipped document (~57 docs, ~4 KiB
+// gzipped) so HomeReleases, NewsOpening and refresh-discover pay 1 document
+// read instead of 10–57 individual `narrator-watches/{key}` reads. Past
+// Firestore's document ceiling, falls back transparently to `narratorWatchesOf.find`.
+type NarratorWatchesIndex = { entries?: string; overflow?: boolean; updatedAt: Date }
+const narratorWatchesIndexDoc = () =>
+  db()
+    .collection('narrator-watches-index')
+    .withConverter(genericDataConverter<NarratorWatchesIndex>())
+    .doc('current')
+
+const MAX_STORED_NARRATOR_WATCHES_INDEX = 850_000
+const NARRATOR_WATCHES_INDEX_CACHE_KEY = 'narrator-watches:index'
+const narratorWatchCacheKey = (key: string) => `narrator-watches:${key}`
+const WATCH_DATE_MARK = '$date'
+
+const encodeNarratorWatchesIndex = (entries: ReadonlyMap<string, NarratorWatch>): string =>
+  gzipSync(
+    JSON.stringify(
+      Object.fromEntries(entries),
+      function (this: Record<string, unknown>, key, value) {
+        const raw = this[key]
+        return raw instanceof Date ? { [WATCH_DATE_MARK]: raw.getTime() } : value
+      },
+    ),
+  ).toString('base64')
+
+const decodeNarratorWatchesFresh = (raw: string | undefined): Map<string, NarratorWatch> => {
+  if (!raw) return new Map()
+  const parsed = JSON.parse(gunzipSync(Buffer.from(raw, 'base64')).toString('utf8'), (_k, value) =>
+    value && typeof value === 'object' && !Array.isArray(value) && WATCH_DATE_MARK in value
+      ? new Date((value as { [WATCH_DATE_MARK]: number })[WATCH_DATE_MARK])
+      : value,
+  ) as unknown
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return new Map()
+  return new Map(Object.entries(parsed as Record<string, NarratorWatch>))
+}
+
+let lastNarratorWatchesDecoded:
+  { raw: string; entries: ReadonlyMap<string, NarratorWatch> } | undefined
+
+const decodeNarratorWatchesIndex = (
+  raw: string | undefined,
+): ReadonlyMap<string, NarratorWatch> => {
+  if (!raw) return new Map()
+  if (lastNarratorWatchesDecoded?.raw !== raw)
+    lastNarratorWatchesDecoded = { raw, entries: decodeNarratorWatchesFresh(raw) }
+  return lastNarratorWatchesDecoded.entries
+}
+
+const findAllNarratorWatchesIndex = (): Promise<ReadonlyMap<string, NarratorWatch> | 'unindexed'> =>
+  memoizedPerRequest(
+    NARRATOR_WATCHES_INDEX_CACHE_KEY,
+    async () => {
+      const ref = narratorWatchesIndexDoc()
+      const kept = (await ref.get()).data()
+      if (kept) return kept.overflow ? 'unindexed' : decodeNarratorWatchesIndex(kept.entries)
+      const snapshot = await narratorWatches().get()
+      const backfilled = new Map<string, NarratorWatch>()
+      for (const doc of snapshot.docs) backfilled.set(doc.id, withoutReleaseDays(doc.data()))
+      const encoded = encodeNarratorWatchesIndex(backfilled)
+      const overflow = encoded.length > MAX_STORED_NARRATOR_WATCHES_INDEX
+      return transactionally(async (tx) => {
+        const current = (await tx.get(ref)).data()
+        if (current)
+          return current.overflow ? 'unindexed' : decodeNarratorWatchesIndex(current.entries)
+        tx.set(
+          ref,
+          overflow
+            ? { overflow: true, updatedAt: new Date() }
+            : { entries: encoded, updatedAt: new Date() },
+        )
+        return overflow ? 'unindexed' : backfilled
+      })
+    },
+    { shareInFlight: true },
+  )
+
+const registerNarratorWatchEntries = (updates: ReadonlyMap<string, NarratorWatch>): Promise<void> =>
+  transactionally(async (tx) => {
+    const ref = narratorWatchesIndexDoc()
+    const index = (await tx.get(ref)).data()
+    if (!index || index.overflow) return
+    const known = decodeNarratorWatchesFresh(index.entries)
+    for (const [key, watch] of updates) known.set(key, withoutReleaseDays(watch))
+    const encoded = encodeNarratorWatchesIndex(known)
+    tx.set(
+      ref,
+      encoded.length > MAX_STORED_NARRATOR_WATCHES_INDEX
+        ? { overflow: true, updatedAt: new Date() }
+        : { entries: encoded, updatedAt: new Date() },
+    )
+  })
+
+let lastNarratorWatchRegistration: Promise<void> = Promise.resolve()
+let gatheringNarratorWatches:
+  { entries: Map<string, NarratorWatch>; registered: Promise<void> } | undefined
+
+const registerNarratorWatchEntry = (watch: NarratorWatch): Promise<void> => {
+  if (!gatheringNarratorWatches) {
+    const entries = new Map<string, NarratorWatch>()
+    const registered = lastNarratorWatchRegistration.then(() => {
+      gatheringNarratorWatches = undefined
+      return registerNarratorWatchEntries(entries)
+    })
+    gatheringNarratorWatches = { entries, registered }
+    lastNarratorWatchRegistration = registered.catch(() => undefined)
+  }
+  gatheringNarratorWatches.entries.set(watch.key, watch)
+  return gatheringNarratorWatches.registered
+}
+
 export const {
   find: findWatches,
   save: saveWatch,
@@ -162,11 +275,36 @@ export const {
   findReleasedOn: findAuthorWatchesReleasedOn,
 } = authorWatchesOf
 
-export const {
-  find: findNarratorWatches,
-  save: saveNarratorWatch,
-  findReleasedOn: findNarratorWatchesReleasedOn,
-} = narratorWatchesOf
+export const findNarratorWatches = async (keys: readonly string[]): Promise<NarratorWatch[]> => {
+  const unique = [...new Set(keys)]
+  if (unique.length === 0) return []
+  const uncached = unique.filter((key) => !isInRequestCache(narratorWatchCacheKey(key)))
+  if (uncached.length === 0) return narratorWatchesOf.find(unique)
+  if (uncached.length === 1 && !isInRequestCache(NARRATOR_WATCHES_INDEX_CACHE_KEY))
+    return narratorWatchesOf.find(unique)
+  const index = await findAllNarratorWatchesIndex()
+  if (index === 'unindexed') return narratorWatchesOf.find(unique)
+  const result: NarratorWatch[] = []
+  for (const key of unique) {
+    if (isInRequestCache(narratorWatchCacheKey(key))) {
+      const [cached] = await narratorWatchesOf.find([key])
+      if (cached) result.push(cached)
+      continue
+    }
+    const found = index.get(key)
+    rememberInRequestCache(narratorWatchCacheKey(key), Promise.resolve(found))
+    if (found) result.push(found)
+  }
+  return result
+}
+
+export const saveNarratorWatch = async (watch: NarratorWatch): Promise<void> => {
+  await narratorWatchesOf.save(watch)
+  evictFromRequestCache(NARRATOR_WATCHES_INDEX_CACHE_KEY)
+  await registerNarratorWatchEntry(watch)
+}
+
+export const { findReleasedOn: findNarratorWatchesReleasedOn } = narratorWatchesOf
 
 // One document, written by the hourly pass for the next one. A migration that
 // ever deletes watches must delete it too: it trusts that watches are never

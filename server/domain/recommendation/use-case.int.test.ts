@@ -113,4 +113,44 @@ describe('the recommendations received', () => {
 
     expect(await RecommendationUseCase.received(reader, {}, when)).toEqual([])
   })
+
+  test('hits the cross-request versioned cache on subsequent requests and invalidates on new send', async () => {
+    await RecommendationUseCase.recommend(marc, BookId('Projet'), [reader], 'fr', when)
+    await RecommendationUseCase.recommend(marc, BookId('Silo'), [reader], 'fr', when)
+    // First request populates the recommendations cache alongside library/wishes/awaited.
+    startFakeRequest()
+    await RecommendationUseCase.received(reader, {}, when)
+
+    // Second request hits the versioned cache (only friendships query remains, 0 recommendations scan).
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }
+    const warm = await RecommendationUseCase.received(reader, {}, when)
+    expect(warm.map((item) => item.book.title)).toEqual(['Projet', 'Silo'] as never)
+    expect(fake.queryReads - before.queries).toBe(1)
+    expect(fake.queriedDocs - before.queried).toBe(1)
+    expect(fake.docReads - before.docs).toBe(2)
+
+    // Sending another recommendation stamps `userCollectionVersions.recommendations` and invalidates.
+    fake.seed('books', 'Dune', {
+      id: 'Dune',
+      userId: marc,
+      title: 'Dune',
+      authors: ['Frank Herbert'],
+      format: 'book',
+      media: ['print'],
+      subgenres: [],
+      narrators: [],
+      status: 'read',
+      hidden: false,
+      addedAt: when,
+    })
+    await RecommendationUseCase.recommend(marc, BookId('Dune'), [reader], 'fr', when)
+    startFakeRequest()
+    const refreshed = await RecommendationUseCase.received(reader, {}, when)
+    expect(refreshed.map((item) => String(item.book.title)).sort()).toEqual([
+      'Dune',
+      'Projet',
+      'Silo',
+    ])
+  })
 })

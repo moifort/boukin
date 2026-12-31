@@ -84,6 +84,22 @@ describe('how Sentry groups what is reported', () => {
     expect(fingerprintOf('scan', 'scan failed', { error: new Error('gone') })).toBeUndefined()
   })
 
+  // The platform throws a fetch's timeout with an empty stack: left to Sentry, the timeout of
+  // every outside source is one issue.
+  test('an error without a stack is grouped by its logger, message and kind', async () => {
+    const timeout = await new Promise<unknown>((resolve) => {
+      const signal = AbortSignal.timeout(1)
+      signal.addEventListener('abort', () => resolve(signal.reason))
+    })
+    const cover = fingerprintOf('amazon-cover', 'Amazon cover lookup failed', { error: timeout })
+
+    expect(timeout).toBeInstanceOf(DOMException)
+    expect(cover).toEqual(['amazon-cover', 'Amazon cover lookup failed', 'TimeoutError'])
+    expect(fingerprintOf('award', 'award winners query failed', { error: timeout })).not.toEqual(
+      cover,
+    )
+  })
+
   test('an error naming its fingerprint is grouped by it', () => {
     const error = Object.assign(new Error('spent'), { fingerprint: ['gemini-spend-cap'] })
 

@@ -1,0 +1,46 @@
+name: E2E scripts
+
+# What can be checked without a phone. The suites themselves run on the Pixel of pi6
+# (android/e2e/README.md) and on the Mac (ios/e2e/README.md): this keeps a change to their flows
+# from reaching main unchecked, since no other workflow watches them nor the seed.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/e2e/**'
+      - 'ios/e2e/**'
+      - 'scripts/e2e*'
+      - '.github/workflows/test-e2e-scripts.yml'
+
+concurrency:
+  group: test-e2e-scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: 📱 E2E scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - name: Shell scripts parse
+        run: for script in {android,ios}/e2e/*.sh scripts/e2e.sh; do bash -n "$script" || exit 1; done
+      - name: iOS flows parse
+        run: |
+          bun -e '
+            const files = [...new Bun.Glob("ios/e2e/flows/**/*.yaml").scanSync(".")]
+            if (files.length === 0) throw new Error("no iOS flow found")
+            for (const file of files) {
+              try { Bun.YAML.parse(await Bun.file(file).text()) }
+              catch (error) { throw new Error(`${file}: ${error}`) }
+            }
+            console.log(`${files.length} iOS flows parse`)'
+      - name: The phone gets its settings back
+        run: bash android/e2e/phone-guard.test.sh
+      - name: Runner and flows
+        run: bun test --isolate android/e2e scripts/e2e-seed.unit.test.ts

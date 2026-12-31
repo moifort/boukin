@@ -9,6 +9,9 @@ export default defineNitroConfig({
   experimental: { asyncContext: true },
   srcDir: 'server',
   ignore: ['**/*.test.ts'],
+  // Bun hard-links the packages of every checkout to one cache: an install in another one touches
+  // these files too, and rebuilt this server for a minute, its requests left hanging.
+  watchOptions: { ignored: [/[\\/]node_modules[\\/]/] },
   preset: 'bun',
   // Rollup minifies the whole backend into one file, so an unmapped stack trace
   // points at a column of index.mjs. The maps are uploaded to Sentry at deploy
@@ -45,6 +48,8 @@ export default defineNitroConfig({
     sentryRelease: process.env.SENTRY_RELEASE ?? '',
     devUserId: '',
     scanStub: '',
+    // Dev only: the simulator the models' calls go to (`bun run local`).
+    aiSimulatorUrl: '',
     appleEnvironment: '',
     premiumUserIds: '',
     premiumUserEmails: '',

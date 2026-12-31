@@ -12,9 +12,10 @@ const { NarratorName } = await import('~/domain/book/primitives')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 
 const reader = 'reader-1' as UserId
+let fake = resetFakeFirestore()
 
 beforeEach(() => {
-  resetFakeFirestore()
+  fake = resetFakeFirestore()
 })
 
 /** One recording per narrator, read. */
@@ -74,5 +75,47 @@ describe('a narrator’s page', () => {
     expect(drawn?.awaitingCatalogue).toBe(true)
     expect(drawn?.catalogue).toBeUndefined()
     expect(String(drawn?.narrator.portraitUrl)).toBe(face)
+  })
+})
+
+describe('compact narrator portraits index', () => {
+  test('serves 25 narrator portraits in 1 docRead once backfilled and updates on correction', async () => {
+    const { NarratorQuery } = await import('~/domain/narrator/query')
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    const keys = Array.from({ length: 25 }, (_, index) => {
+      const name = `Narrator ${index}`
+      const key = narratorKeyOf(name)
+      fake.seed('narrators', key, {
+        key,
+        name,
+        portraitUrl: `https://faces.example/${index}.jpg`,
+        catalogedAt: new Date('2026-12-01T00:00:00Z'),
+      })
+      return key
+    })
+
+    // First multi-key lookup backfills narrator-portraits/current.
+    const initial = await NarratorQuery.portraitsOf(keys)
+    expect(initial.size).toBe(25)
+
+    // Subsequent requests pay 1 docRead instead of 25.
+    await withRequestCacheScope(async () => {
+      const beforeDocs = fake.docReads
+      const beforeQueries = fake.queryReads
+      const portraits = await NarratorQuery.portraitsOf(keys)
+      expect(portraits.size).toBe(25)
+      expect(fake.docReads - beforeDocs).toBe(1)
+      expect(fake.queryReads - beforeQueries).toBe(0)
+    })
+
+    // A portrait correction propagates into narrator-portraits/current.
+    const updatedFace = 'https://faces.example/updated.jpg'
+    await NarratorCommand.correct(undefined, keys[0]!, NarratorName('Narrator 0'), {
+      portraitUrl: updatedFace as never,
+    })
+    await withRequestCacheScope(async () => {
+      const portraits = await NarratorQuery.portraitsOf(keys)
+      expect(String(portraits.get(keys[0]!))).toBe(updatedFace)
+    })
   })
 })

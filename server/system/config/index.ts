@@ -1,5 +1,6 @@
 import {
   AdminCallers,
+  AiSimulatorUrl,
   AnthropicApiKey,
   ApnsKeyId,
   ApnsPrivateKey,
@@ -31,6 +32,10 @@ export const config = () => {
       : undefined,
     devUserId: runtimeConfig.devUserId || undefined,
     scanStub: Boolean(runtimeConfig.scanStub),
+    scanStubMode: runtimeConfig.scanStub ? String(runtimeConfig.scanStub) : undefined,
+    aiSimulatorUrl: runtimeConfig.aiSimulatorUrl
+      ? AiSimulatorUrl(runtimeConfig.aiSimulatorUrl)
+      : undefined,
     appleEnvironment: runtimeConfig.appleEnvironment
       ? AppleEnvironment(runtimeConfig.appleEnvironment)
       : undefined,

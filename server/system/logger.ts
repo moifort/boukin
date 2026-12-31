@@ -32,10 +32,16 @@ export const registerErrorReporter = (
   activeFlusher = flush
 }
 
+/** Whether an error says where it was thrown. A fetch whose `AbortSignal.timeout`
+ *  ran out does not: the platform throws it with an empty stack. */
+const hasStack = (error: Error): boolean => /^\s*at /m.test(error.stack ?? '')
+
 /** Forwards one warning or error to Sentry with its tag, extras and fingerprint.
  *  A line without an error is grouped by its logger and message: the only stack
  *  it has is the logger's own, which would file unrelated problems together and
- *  one problem apart from itself. Shared between the production Sentry runtime (which loads
+ *  one problem apart from itself. An error without a stack is grouped the same way,
+ *  its kind added: Sentry would otherwise file the timeout of every outside source
+ *  as one issue. Shared between the production Sentry runtime (which loads
  *  `@sentry/bun` lazily) and tests that spy on `@sentry/bun` directly. */
 export const reportToSentry = (
   Sentry: typeof import('@sentry/bun'),
@@ -51,6 +57,7 @@ export const reportToSentry = (
     const fingerprint = (error as { fingerprint?: unknown } | undefined)?.fingerprint
     if (Array.isArray(fingerprint)) scope.setFingerprint(fingerprint)
     else if (!(error instanceof Error)) scope.setFingerprint([tag, message])
+    else if (!hasStack(error)) scope.setFingerprint([tag, message, error.name])
     if (error instanceof Error) Sentry.captureException(error)
     else {
       if (error !== undefined) scope.setExtra('error', String(error))

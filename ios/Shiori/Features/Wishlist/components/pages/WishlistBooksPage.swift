@@ -18,8 +18,8 @@ enum WishlistBooksAction {
     case refresh
 }
 
-/// The wishlist's "Livres", as the library's: the covers alone, five by row,
-/// edge to edge, under the month each came onto the list. Every cover says at
+/// The wishlist's "Livres", as the library's: the covers alone, as many
+/// to a row (`CoverGridSize`), edge to edge, under the month each came onto the list. Every cover says at
 /// its foot what its way in says, an edition announced its day; one not to be
 /// had yet is greyed. The pills narrow it to what can be had now and to a
 /// genre, behind the chip of "À paraître" or "Pas encore sortis" when opened
@@ -56,7 +56,7 @@ struct WishlistBooksPage: View {
     var errorMessage: String?
     let onAction: (WishlistBooksAction) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 5)
+    @Environment(\.coverGridSize) private var gridSize
 
     var body: some View {
         ScrollView {
@@ -85,7 +85,7 @@ struct WishlistBooksPage: View {
                         .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
-                    LazyVGrid(columns: columns, spacing: 2) {
+                    LazyVGrid(columns: gridSize.gridItems, spacing: 2) {
                         ForEach(month.entries) { entry in
                             let foot = month.rail.map { entry.foot(in: $0) } ?? entry.mosaicFoot
                             Button { onAction(.open(entry)) } label: { cell(entry, foot: foot) }
@@ -169,7 +169,7 @@ struct WishlistBooksPage: View {
         }
         .aspectRatio(2 / 3, contentMode: .fit)
         .overlay(alignment: .bottom) {
-            CoverFoot(text: foot.text)
+            CoverFoot(book: entry.cover, isGreyed: entry.isUnavailable, text: foot.text)
         }
         .clipped()
         .contentShape(.rect)

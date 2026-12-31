@@ -31,20 +31,56 @@ enum LibraryMosaicFoot: Equatable {
 /// Shared by « Livres » and the enlarged year of the statistics.
 struct MosaicRating: View {
     let book: Book
+    /// Over a cover drawn in black and white.
+    var isGreyed = false
 
     var body: some View {
         if let foot = LibraryMosaicFoot(book) {
-            CoverFoot { MosaicFootMark(foot: foot) }
-                // Five stars must hold across a fifth of the screen.
+            CoverFoot(book: book, isGreyed: isGreyed) { MosaicFootMark(foot: foot) }
+                // Five stars must hold across the cover, whatever its size.
                 .dynamicTypeSize(...DynamicTypeSize.large)
         }
+    }
+}
+
+/// The five stars as one image, drawn once per rating and size: laid out star by
+/// star under every cover, they were half of what scrolling a mosaic cost.
+@MainActor private enum MosaicStars {
+    private struct Key: Hashable {
+        let rating: Double
+        let size: CGFloat
+        let scale: CGFloat
+        let weight: LegibilityWeight?
+    }
+
+    private static var drawn: [Key: UIImage] = [:]
+
+    static func image(rating: Double, size: CGFloat, scale: CGFloat, weight: LegibilityWeight?) -> UIImage? {
+        // Drawn to the half star, as `StarSymbol` reads a rating: a handful of images.
+        let rating = (rating * 2).rounded(.down) / 2
+        let key = Key(rating: rating, size: size, scale: scale, weight: weight)
+        if let image = drawn[key] { return image }
+        let renderer = ImageRenderer(
+            content: RatingStars(rating: rating, font: .system(size: size), monochrome: true)
+                .foregroundStyle(.white)
+                .environment(\.legibilityWeight, weight)
+        )
+        renderer.scale = scale
+        let image = renderer.uiImage
+        drawn[key] = image
+        return image
     }
 }
 
 private struct MosaicFootMark: View {
     let foot: LibraryMosaicFoot
 
-    @ScaledMetric(relativeTo: .caption2) private var size: CGFloat = 10
+    @ScaledMetric(relativeTo: .caption2) private var textSize: CGFloat = 10
+    @Environment(\.coverGridSize) private var gridSize
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    /// Grown with the covers, so the stars keep their share of the width.
+    private var size: CGFloat { textSize * gridSize.footScale }
 
     var body: some View {
         switch foot {
@@ -57,7 +93,12 @@ private struct MosaicFootMark: View {
                 .font(.system(size: size))
                 .accessibilityLabel(Text("Coup de cœur"))
         case let .stars(rating):
-            RatingStars(rating: rating, font: .system(size: size * 0.8), monochrome: true)
+            if let image = MosaicStars.image(rating: rating, size: size * 0.8, scale: displayScale, weight: legibilityWeight) {
+                Image(uiImage: image)
+                    .accessibilityLabel(Text("Note : \(rating.starsText) sur \(5)"))
+            } else {
+                RatingStars(rating: rating, font: .system(size: size * 0.8), monochrome: true)
+            }
         }
     }
 }

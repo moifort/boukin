@@ -12,9 +12,9 @@ builder.queryFields((t) => ({
       'latest first: sent within thirty days, neither added, wished for, awaited nor turned down. ' +
       'Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.',
     resolve: async (_root, _args, context) => {
-      const [items, language] = await Promise.all([
-        RecommendationUseCase.received(context.userId, { putForward: true }),
+      const [language, items] = await Promise.all([
         languageOfReader(context),
+        RecommendationUseCase.received(context.userId, { putForward: true }),
       ])
       const wishable = await AwaitedEditionUseCase.wishableFormatsForBooks(
         context.userId,

@@ -18,7 +18,7 @@ import com.polyforms.shiori.shared.Strings
 import io.sentry.android.core.SentryAndroid
 import okhttp3.OkHttpClient
 
-class ShioriApplication : Application(), SingletonImageLoader.Factory {
+open class ShioriApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         AppContext.set(this)

@@ -19,57 +19,91 @@ import Foundation
 enum UITestEnvironment {
     /// Any password satisfies the emulator; it verifies nothing.
     private static let password = "e2e-password"
+    private static let emulatorDefaultsKey = "uiTestAuthEmulator"
+
+    /// The configured local Auth emulator (`host:port`), from `-uiTestAuthEmulator` launch
+    /// argument or persisted `UserDefaults` during a local Maestro run.
+    private static var configuredEmulator: (String, Int)? {
+        let raw = value(for: "-uiTestAuthEmulator")
+            ?? UserDefaults.standard.string(forKey: Self.emulatorDefaultsKey)
+        return raw.flatMap(split)
+    }
+
+    /// True when this run targets the local Auth emulator.
+    static var isUsingAuthEmulator: Bool { configuredEmulator != nil }
 
     /// Called from `ShioriApp.init()` right after `FirebaseApp.configure()`,
     /// before anything touches `Auth.auth()`.
     static func bootstrapIfNeeded() {
+        if let (host, port) = configuredEmulator {
+            Auth.auth().useEmulator(withHost: host, port: port)
+        }
+
         #if E2E
+        dropSessionOfAnotherBackend()
         if signInTestReaderIfAsked() { return }
         #endif
-        guard
-            let emulator = value(for: "-uiTestAuthEmulator"),
-            let email = value(for: "-uiTestAccount"),
-            let (host, port) = split(emulator)
-        else { return }
 
-        Auth.auth().useEmulator(withHost: host, port: port)
+        guard isUsingAuthEmulator, let email = value(for: "-uiTestAccount") else { return }
+
         // A previous run leaves its session in the simulator's keychain. Signing
         // out first means the app never shows the old account's library while the
         // new sign-in is still in flight.
         try? Auth.auth().signOut()
 
         Task {
+            await signInOrCreateOnEmulator(email)
+        }
+    }
+
+    private static func signInOrCreateOnEmulator(_ account: String) async {
+        let email = account.lowercased()
+        if Auth.auth().currentUser?.email?.lowercased() == email { return }
+        try? Auth.auth().signOut()
+        do {
+            // The emulator starts empty on every run, so the account is
+            // created here. Falling back to a sign-in covers the app being
+            // re-launched inside one test, where the account already exists.
             do {
-                // The emulator starts empty on every run, so the account is
-                // created here. Falling back to a sign-in covers the app being
-                // re-launched inside one test, where the account already exists.
-                do {
-                    _ = try await Auth.auth().createUser(withEmail: email, password: password)
-                } catch {
-                    _ = try await Auth.auth().signIn(withEmail: email, password: password)
-                }
+                _ = try await Auth.auth().signIn(withEmail: email, password: password)
             } catch {
-                // No XCTFail available here: the test fails on its own when the
-                // login screen never goes away, and this line says why.
-                print("[UITestEnvironment] sign-in failed for \(email): \(error)")
+                _ = try await Auth.auth().createUser(withEmail: email, password: password)
             }
+        } catch {
+            // No XCTFail available here: the test fails on its own when the
+            // login screen never goes away, and this line says why.
+            print("[UITestEnvironment] sign-in failed for \(email): \(error)")
         }
     }
 
     #if E2E
-    /// The iOS end-to-end run against production (`ios/e2e/run.sh`): signs a test
-    /// reader in with Firebase email and password, Apple's sheet being out of a
-    /// test's reach. Compiled only into the e2e build (`-e2e` Debug build with the
-    /// `E2E` condition), never into a build a reader gets; the server lets a password
-    /// sign-in in for the `TEST_USER_EMAILS` alone.
+    private static let sessionBackendDefaultsKey = "e2eSessionBackend"
+
+    /// The keychain keeps a session whatever server it was opened on. The local journeys and the
+    /// production smoke test share one email, so an emulator session left behind would pass for a
+    /// production one: the sign-in would do nothing, and the server would refuse its token. A
+    /// session is therefore dropped as soon as the app starts on another backend.
+    private static func dropSessionOfAnotherBackend() {
+        let backend = configuredEmulator.map { "\($0.0):\($0.1)" } ?? "production"
+        let defaults = UserDefaults.standard
+        guard defaults.string(forKey: sessionBackendDefaultsKey) != backend else { return }
+        do {
+            try Auth.auth().signOut()
+            defaults.set(backend, forKey: sessionBackendDefaultsKey)
+        } catch {
+            print("[E2E] the session of another backend could not be dropped: \(error)")
+        }
+    }
+
+    /// The iOS end-to-end run (`ios/e2e/run.sh`): signs a test reader in with
+    /// Firebase email and password, Apple's sheet being out of a test's reach.
+    /// In local mode (`isUsingAuthEmulator == true`), authenticates against the
+    /// local Auth emulator with `password` (no production secrets needed). In the
+    /// short production smoke run (`isUsingAuthEmulator == false`), reads the
+    /// compiled password from `E2ESecrets.swift` and the server accepts it only for
+    /// `TEST_USER_EMAILS`.
     ///
     ///   -e2eAccount shiori.e2e.b@gmail.com
-    ///
-    /// The passwords are compiled in from `E2ESecrets.swift`, gitignored and written
-    /// by the run from `~/Code/.shiori-e2e.env`: never a launch argument, which
-    /// Maestro would print in its logs. A reader already signed in as that account is
-    /// kept; another is signed out first. Account A is thrown away every night, so it
-    /// is created when it does not exist.
     private static func signInTestReaderIfAsked() -> Bool {
         guard let email = value(for: "-e2eAccount") else { return false }
         signInTestReader(email)
@@ -90,6 +124,10 @@ enum UITestEnvironment {
     }
 
     private static func signInTestReader(_ account: String) {
+        if isUsingAuthEmulator {
+            Task { await signInOrCreateOnEmulator(account) }
+            return
+        }
         let email = account.lowercased()
         if Auth.auth().currentUser?.email?.lowercased() == email { return }
         guard let password = E2ESecrets.passwords[email], !password.isEmpty else {

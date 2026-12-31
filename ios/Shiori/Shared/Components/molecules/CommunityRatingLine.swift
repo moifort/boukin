@@ -73,31 +73,49 @@ struct CommunityRatingLine: View {
 struct LookedUpCommunityRatingLine: View {
     let book: Book
     var topPadding: CGFloat = 4
+    /// Whether the card is near enough to the viewport to ask the server.
+    /// Off-screen pages in an eager horizontal pager stay idle until the
+    /// reader approaches them, avoiding a burst of concurrent lookups.
+    var active: Bool = true
 
     @Environment(\.communityRatingSource) private var communityRatingSource
-    @State private var lookedUp: CommunityRating?
+    /// The rating found, with the book it is of. Never an answer without one: the
+    /// source gives the same nothing for a book nobody rated, which it remembers,
+    /// and for a lookup that failed, which is asked again when the card comes back.
+    @State private var lookedUp: Answer?
+
+    private struct Answer {
+        let ask: CommunityRatingAsk
+        let rating: CommunityRating
+    }
+
+    private struct TaskKey: Hashable {
+        let ask: CommunityRatingAsk
+        let active: Bool
+    }
 
     var body: some View {
+        let ask = CommunityRatingAsk(book: book)
         VStack(alignment: .leading, spacing: 0) {
-            if let rating = book.shownCommunityRating ?? lookedUp {
+            if let rating = book.shownCommunityRating ?? (lookedUp?.ask == ask ? lookedUp?.rating : nil) {
                 CommunityRatingLine(rating: rating)
                     .padding(.top, topPadding)
                     .transition(.opacity)
             }
         }
-        .task(id: CommunityRatingAsk(book: book)) {
-            guard book.shownCommunityRating == nil, let communityRatingSource else { return }
-            lookedUp = nil
+        .task(id: TaskKey(ask: ask, active: active)) {
+            if lookedUp?.ask != ask { lookedUp = nil }
+            guard active, book.shownCommunityRating == nil, lookedUp == nil, let communityRatingSource else { return }
             let rating = await communityRatingSource(book)
-            guard !Task.isCancelled else { return }
-            withAnimation(.smooth) { lookedUp = rating }
+            guard !Task.isCancelled, let rating else { return }
+            withAnimation(.smooth) { lookedUp = Answer(ask: ask, rating: rating) }
         }
     }
 }
 
 /// What names a book for its rating: another title, author or language is
 /// another question.
-struct CommunityRatingAsk: Hashable {
+struct CommunityRatingAsk: Hashable, Sendable {
     let id: String
     let title: String
     let author: String?
@@ -110,6 +128,62 @@ struct CommunityRatingAsk: Hashable {
         author = book.authors.first
         language = book.language
         format = book.format
+    }
+}
+
+/// What names a book for a shared public rating lookup, independent of a local
+/// view or suggestion identifier so the home hero and the book page share one
+/// cached answer.
+struct NamedCommunityRatingKey: Hashable, Sendable {
+    let title: String
+    let author: String?
+    let language: BookLanguage
+    let format: BookFormat
+
+    init(book: Book) {
+        title = book.title.trimmingCharacters(in: .whitespaces)
+        author = book.authors.first
+        language = book.language ?? .fr
+        format = book.format
+    }
+}
+
+/// Session-scoped in-memory cache and in-flight deduplicator for looked-up
+/// community ratings. Caches both ratings found and confirmed absences, never
+/// a transient network failure.
+actor CommunityRatingCache<Key: Hashable & Sendable> {
+    private enum Entry: Sendable {
+        case found(CommunityRating)
+        case absent
+
+        var rating: CommunityRating? {
+            switch self {
+            case let .found(rating): rating
+            case .absent: nil
+            }
+        }
+    }
+
+    private var cached: [Key: Entry] = [:]
+    private var inFlight: [Key: Task<CommunityRating?, Error>] = [:]
+
+    func rating(
+        for key: Key,
+        load: @escaping @Sendable () async throws -> CommunityRating?
+    ) async throws -> CommunityRating? {
+        if let entry = cached[key] { return entry.rating }
+        if let running = inFlight[key] { return try await running.value }
+        let task = Task { try await load() }
+        inFlight[key] = task
+        do {
+            let result = try await task.value
+            cached[key] = result.map(Entry.found) ?? Entry.absent
+            inFlight[key] = nil
+            return result
+        } catch {
+            inFlight[key] = nil
+            throw error
+        }
     }
 }
 

@@ -3,6 +3,7 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
+const { clearPublicRatingCache } = await import('~/domain/public-rating/infrastructure/repository')
 const { PublicRatingUseCase } = await import('~/domain/public-rating/use-case')
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n))
@@ -192,13 +193,18 @@ describe('what readers make of a book', () => {
     expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toBeUndefined()
   })
 
-  test('reads one document while kept', async () => {
+  test('reads zero documents while warm and one after a cold start', async () => {
     stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
     await PublicRatingUseCase.ratingOf(hailMary, day(1))
-    const before = fake.docReads
+    const beforeWarm = fake.docReads
 
     await PublicRatingUseCase.ratingOf(hailMary, day(2))
-    expect(fake.docReads - before).toBe(1)
+    expect(fake.docReads - beforeWarm).toBe(0)
+
+    clearPublicRatingCache()
+    const beforeCold = fake.docReads
+    await PublicRatingUseCase.ratingOf(hailMary, day(2))
+    expect(fake.docReads - beforeCold).toBe(1)
   })
 
   describe('of a recording', () => {
@@ -281,6 +287,41 @@ describe('what readers make of a book', () => {
         count: 290_159,
         source: 'amazon',
       })
+    })
+  })
+
+  describe('in-memory cache and concurrency deduplication', () => {
+    test('serves warm repeat lookups without re-reading Firestore', async () => {
+      fake.seed('public-ratings', 'project-hail-mary--andy-weir--en', {
+        key: 'project-hail-mary--andy-weir--en',
+        lookedUpAt: day(1),
+        rating: { stars: 4.5, count: 1_200_000, source: 'goodreads' },
+      })
+
+      for (let i = 0; i < 5; i++) {
+        expect(await PublicRatingUseCase.ratingOf(hailMary, day(1))).toEqual({
+          stars: 4.5,
+          count: 1_200_000,
+          source: 'goodreads',
+        })
+      }
+      expect(fake.docReads).toBe(1)
+    })
+
+    test('shares one Firestore read and one store search across concurrent requests', async () => {
+      const fetched = stores({
+        'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]),
+      })
+
+      const results = await Promise.all(
+        Array.from({ length: 8 }, () => PublicRatingUseCase.ratingOf(hailMary, day(1))),
+      )
+
+      for (const rating of results) {
+        expect(rating).toEqual({ stars: 4.5, count: 1_200_000, source: 'goodreads' })
+      }
+      expect(fake.docReads).toBe(1)
+      expect(fetched).toHaveBeenCalledTimes(2)
     })
   })
 })

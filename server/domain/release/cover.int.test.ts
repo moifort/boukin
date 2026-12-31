@@ -403,4 +403,76 @@ describe('chosen covers index read budget', () => {
     expect(afterWrites.get(freshKey)?.translation?.edition?.title).toBe(BookTitle('Livre frais'))
     expect(afterWrites.get(freshKey)?.descriptions?.fr?.describedFrom).toBe('fresh-book~en')
   })
+
+  test('release-summaries is decoded once for the requests that read it unchanged', async () => {
+    const fake = resetFakeFirestore()
+    const keys = ['One', 'Two'].map((title) => releaseKeyOf(title, 'Author', 'book', 'fr'))
+    for (const [index, k] of keys.entries())
+      fake.seed('releases', k, {
+        key: k,
+        title: `Book ${index}`,
+        author: 'Author',
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        found: { title: `Livre ${index}`, date: '2026-12-15' },
+      })
+    const readAnew = async () => {
+      startFakeRequest()
+      return (await ReleaseQuery.watchSummaries(keys)).get(keys[0])?.found
+    }
+    await readAnew()
+
+    const first = await readAnew()
+    expect(first).toMatchObject({ date: '2026-12-15' })
+    expect(await readAnew()).toBe(first)
+
+    // A look that moves the date shows at once, and leaves what was handed out alone.
+    await ReleaseCommand.saveWatch({
+      key: keys[0],
+      title: BookTitle('Book 0'),
+      author: AuthorName('Author'),
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-12-20'),
+      found: { title: 'Livre 0', date: '2027-01-08' } as never,
+    })
+    expect(await readAnew()).toMatchObject({ date: '2027-01-08' })
+    expect(first).toMatchObject({ date: '2026-12-15' })
+  })
+
+  test('coversKept reads release-summaries once instead of scanning every release document', async () => {
+    const fake = resetFakeFirestore()
+    for (let i = 0; i < 25; i += 1) {
+      const k = releaseKeyOf(`Cover Book ${i}`, `Author ${i}`, 'book', 'fr')
+      fake.seed('releases', k, {
+        key: k,
+        title: `Cover Book ${i}`,
+        author: `Author ${i}`,
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        found: {
+          title: `Livre ${i}`,
+          date: '2026-12-15',
+          coverUrl: `https://covers.example/${i}.jpg`,
+        },
+      })
+    }
+
+    // First call lazily backfills `release-summaries/current`.
+    startFakeRequest()
+    expect(await ReleaseQuery.coversKept()).toHaveLength(25)
+
+    // Steady state: 1 docRead, 0 queryReads.
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const covers = await ReleaseQuery.coversKept()
+    expect(covers).toHaveLength(25)
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
 })

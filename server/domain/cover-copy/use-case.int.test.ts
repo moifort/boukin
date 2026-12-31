@@ -257,6 +257,39 @@ describe('the nightly pass over the covers', () => {
 
     expect(run).toMatchObject({ copied: 0, deferred: 1, notServed: 0 })
   })
+
+  test('reads cover-copy-index and release-summaries in 1 docRead each instead of scanning every document', async () => {
+    const urls = Array.from({ length: 30 }, (_, index) => `https://cdn.example/cover-${index}.jpg`)
+    for (const [index, url] of urls.entries()) {
+      sources[url] = jpeg
+      fake.seed('releases', `book-${index}--author--book--fr`, {
+        key: `book-${index}--author--book--fr`,
+        title: `Book ${index}`,
+        author: 'Author',
+        originalLanguage: 'fr',
+        format: 'book',
+        language: 'fr',
+        checkedAt: night(1),
+        found: { title: `Book ${index}`, date: '2026-12-01', coverUrl: url },
+      })
+    }
+
+    // First night lazily backfills `cover-copy-index/current` and `release-summaries/current`.
+    expect(await CoverCopyUseCase.keepCopies(night(1))).toMatchObject({ copied: 30, copies: 30 })
+
+    // Second night reads 1 doc from `cover-copy-index/current` (not 30 cover-copies),
+    // 1 doc from `release-summaries/current` (not 30 releases), 1 doc from `series-index/current`,
+    // and 1 doc from `lost-covers/current`: 0 queriedDocs across cover-copies, releases and series.
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    await withRequestCacheScope(async () => {
+      const beforeDocs = fake.docReads
+      const beforeQueried = fake.queriedDocs
+      const run = await CoverCopyUseCase.keepCopies(night(2))
+      expect(run).toMatchObject({ copied: 0, checked: 30, copies: 30, failing: 0 })
+      expect(fake.queriedDocs - beforeQueried).toBe(0)
+      expect(fake.docReads - beforeDocs).toBe(4)
+    })
+  })
 })
 
 describe('an answer leaving the server', () => {

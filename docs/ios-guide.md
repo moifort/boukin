@@ -704,6 +704,21 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   **Every new or changed screen is captured in both schemes** (`-showcase-appearance light`
   and `dark`) before it is shown for validation, and gets a showcase screen if it has none.
 
+- **The reader's appearance is set on the window**, once, by `AuthRoot` (`AppAppearance`,
+  « Apparence » in the settings, `.windowAppearance`): the phone's own by default, else light or
+  dark, sheets included. Never `preferredColorScheme` in a shipped view: an open sheet keeps its
+  old scheme when it goes back to the phone's. The widgets follow the phone.
+  `-- -app-appearance dark` opens the app on a choice.
+- **A grid of covers takes its columns from the reader's choice**: `gridItems` of
+  `@Environment(\.coverGridSize)` (`CoverGridSize`, « Taille des grilles » in the settings, set once
+  by `AuthRoot`), never a count of its own; its covers' feet grow with it. The rails, the series'
+  cards and the genres' tiles keep their size. `-- -cover-grid-size large` captures a screen at
+  another size.
+- **A mosaic's cover carries no live effect and no loader of its own**: its foot is `CoverFoot`,
+  whose blur is computed once (`CoverEffect.foot`) and read straight from memory, its stars one
+  image per rating. A grid that changes size zooms between grids already drawn, as the preview of
+  « Taille des grilles » does; it never resizes its covers on each frame.
+
 ## Localisation
 
 Strings are written in French in Swift and are the catalogue keys (`sourceLanguage: fr`); the

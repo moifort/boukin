@@ -216,11 +216,13 @@ describe("the Actu tab's opening", () => {
     const opening = await request('NewsOpening', { limit: 20 })
     const releases = await request('HomeReleases')
 
-    // Twelve catalogues, twelve saga watches, sixteen author watches and the
-    // reader's record: the calendar resolves both formats side by side; and
-    // the two Découvrir projections and the last change, nothing projected yet.
-    // Each request reads the reader's profile once, for their language.
-    expect(byReference(upcoming)).toBe(45)
+    // One compact `series-index/current` read (lazily backfilled on first call,
+    // replacing 12 individual catalogues), twelve saga watches, sixteen author
+    // watches and the reader's record: the calendar resolves both formats side
+    // by side; and the two Découvrir projections and the last change, nothing
+    // projected yet. Each request reads the reader's profile once, for their
+    // language.
+    expect(byReference(upcoming)).toBe(35)
     // The composed openings read both tabs back from their projections —
     // including the year's saga volumes projected inside them — so the Actu
     // tab adds only the reader's discovery record and the month's discoveries
