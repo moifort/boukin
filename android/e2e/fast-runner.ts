@@ -551,6 +551,9 @@ export class AndroidFastDriver {
   defaultIme = "";
   maestroImeEnabled = false;
   private lastLook = "";
+  /** How often the phone was asked what it shows, and how often it named no window: a blind run waits every rest out. */
+  looks = 0;
+  blindLooks = 0;
 
   /** Where the run's time goes, by kind of wait, printed at its end. */
   readonly spent: Record<string, { times: number; ms: number }> = {};
@@ -700,6 +703,11 @@ export class AndroidFastDriver {
   async connect(reuseExisting = true): Promise<void> {
     this.adb(["forward", `tcp:${this.port}`, `tcp:${this.port}`]);
     this.defaultIme = this.adbShell("settings get secure default_input_method");
+    // Displays are counted, never named: a window's title may be another app's.
+    const focuses = this.adbShell("dumpsys window 2>/dev/null | grep -o 'mCurrentFocus=[A-Za-z]*'").split("\n").filter(Boolean);
+    if (focuses.length > 1) {
+      console.log(`The phone has ${focuses.length} displays, a mirror is open: ${focuses.map((line) => line.trim().split("=")[1]).join(", ")}`);
+    }
 
     if (reuseExisting) {
       try {
@@ -782,12 +790,16 @@ export class AndroidFastDriver {
   /**
    * The frames the app has drawn and the window that has the focus (~0.1 s). While neither moves the
    * screen is the same, so a tree read before still holds. Empty while no window has the focus.
+   * Each display has its own line: a mirror of the phone (scrcpy) adds one, `mCurrentFocus=null`,
+   * which can come first. Only a line that names a window counts.
    */
   async state(): Promise<string> {
     const out = await this.adbShellAsync(
-      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 mCurrentFocus; wait`,
+      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus=Window'; wait`,
     );
     const focus = /mCurrentFocus=Window\{([^}]*)\}/.exec(out)?.[1];
+    this.looks++;
+    if (!focus) this.blindLooks++;
     return focus ? `${/frames rendered: (\d+)/.exec(out)?.[1] ?? "-"} ${focus}` : "";
   }
 
@@ -1817,6 +1829,7 @@ async function main() {
     driver.close();
     const spent = Object.entries(driver.spent).sort(([, a], [, b]) => b.ms - a.ms);
     console.log(`Time: ${spent.map(([kind, { times, ms }]) => `${kind} ${Math.round(ms / 1000)}s (${times})`).join(", ")}`);
+    if (driver.blindLooks > 0) console.log(`The phone named no focused window ${driver.blindLooks} times out of ${driver.looks}`);
   }
 
   if (junitOut) {

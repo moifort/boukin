@@ -205,6 +205,36 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
     expect(isSamePage(series, series.slice(1))).toBe(true)
   })
 
+  describe('a phone mirrored by another tool', () => {
+    /** Answers `dumpsys window` as the phone does, through the very `grep` of the command. */
+    const driverSeeing = (focuses: string[]) => {
+      const driver = new AndroidFastDriver('serial')
+      driver.appId = 'com.polyforms.shiori.app.e2e'
+      driver.adbShellAsync = async (cmd) => {
+        const wanted = /grep -m1 '?(mCurrentFocus[^';]*)'?/.exec(cmd)?.[1] ?? ''
+        const line = focuses.find((focus) => focus.includes(wanted))
+        return ['Total frames rendered: 42', line].filter(Boolean).join('\n')
+      }
+      return driver
+    }
+    const app = 'mCurrentFocus=Window{1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity}'
+
+    test('is at rest although the mirror, listed first, has no focus', async () => {
+      const driver = driverSeeing(['mCurrentFocus=null', app])
+      expect(await driver.quiet(50)).toEqual({
+        rest: true,
+        state: '42 1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity',
+      })
+      expect(driver.blindLooks).toBe(0)
+    })
+
+    test('says so when no display has a focused window', async () => {
+      const driver = driverSeeing(['mCurrentFocus=null'])
+      expect((await driver.quiet(0)).rest).toBe(false)
+      expect(driver.blindLooks).toBe(driver.looks)
+    })
+  })
+
   describe("the owner's own Boukin on the same phone", () => {
     const phone = (staysInFront = false) => {
       const driver = new AndroidFastDriver('test')
