@@ -38,8 +38,14 @@ jobs:
       - run: bun run stack:check
       # Not direct-fetch: the domains still call their public APIs themselves, each call with
       # its deadline.
-      - run: bun scripts/check-rules.ts flat-collections warm-instance derived-data outbound-deadline
+      - run: bun scripts/check-rules.ts flat-collections warm-instance derived-data outbound-deadline swallowed-failure
       - run: bunx nitro prepare
+      # The schema check and the apps read this file, never the code: a field removed without
+      # exporting would pass every check, then leave production.
+      - name: shared/schema.graphql is the export of the code
+        run: |
+          bun run generate:graphql
+          git diff --exit-code shared/schema.graphql
       - run: bun check --no-script
       - run: bun lint --no-script
       - run: bun fmt --check -u --no-script
