@@ -24,6 +24,7 @@ ios/e2e/run.sh                      # the local journeys, the reader's deletion,
 ios/e2e/run.sh --local-only         # the local part alone
 ios/e2e/run.sh --prod-smoke         # the production part alone
 ios/e2e/run.sh --showcase           # the showcase flows: no account, no server
+ios/e2e/run.sh --tablet             # the iPad's journey alone: no account, no server
 ios/e2e/run.sh --no-build ios/e2e/flows/20-book-journey.yaml   # one flow, last build
 ```
 
@@ -34,6 +35,15 @@ full run: a full run signs the iOS reader up and deletes it, and holds the simul
 whole length. Full runs are the night's job. A flow that needs the reader signed in (`20`,
 `60`) finds none after a full run's deletion: replay `00-reset` and `10-sign-up-and-friends`
 before it.
+
+## The iPad
+
+The night ends on the iPad, once the iPhone's simulator is off: one simulator at a time on this Mac.
+`tablet/10-ipad` plays what differs there and nothing else: the page upright then wide, the sidebar and
+one of its lists, the plus in the corner and its sheet. It runs on the showcase library, with no account
+and no server, on the Mac's one iPad mini, the size with the least room. A Mac that holds no iPad mini, or
+several, fails that part and says so; none is ever created. The report has a line of its own, « iPad: ».
+An iPad already up is used and left up.
 
 ## The sign-in
 
@@ -151,6 +161,7 @@ an SSH failure as "Mac unreachable (asleep, off, or off the network)".
 | `50-friend-library` | the iOS reader opens B's shelves: Amis, B's books, B's series | yes |
 | `60-tour` | every main screen, on the iOS reader's data | yes |
 | `end/90-delete-account` | the iOS reader deleted, after every night | yes |
+| `tablet/10-ipad` | on the iPad: rotation, sidebar, a list, the plus and its sheet | yes |
 | `smoke-prod/01-prod-smoke` | against production: the iOS reader signed up, its home, its deletion | yes |
 
 The simulator build must be signed to reach the keychain, and an invitation copied as a URL must be

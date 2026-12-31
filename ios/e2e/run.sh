@@ -5,9 +5,13 @@
 # - One short production smoke flow (< 3 min, no friend request) runs against production Cloud
 #   Run + Firebase Auth + Firestore, from throwaway reader creation to deletion.
 #
-# Usage: ios/e2e/run.sh [--no-build] [--showcase] [--local-only] [--prod-smoke] [flow.yaml ...]
+# - The iPad's own journey, on the Mac's iPad simulator once the iPhone's is off: what differs there
+#   (rotation, sidebar, the plus in the corner), on the showcase library. No account, no server.
+#
+# Usage: ios/e2e/run.sh [--no-build] [--showcase] [--local-only] [--prod-smoke] [--tablet] [flow.yaml ...]
 #   --no-build   reuse the last e2e build of this checkout
 #   --showcase   the flows that run on the Debug showcase library (no account, no server)
+#   --tablet     the iPad's journey alone
 # Exit: 0 all green, 1 a flow failed, 2 the run could not start (session, lock, build, tools).
 # Output: $E2E_DATA/runs/<stamp>/ (report.md, junit.xml, maestro.log, build.log, the failures'
 # screenshots) and $E2E_DATA/screens/, every screen the flows captured.
@@ -28,20 +32,21 @@ export JAVA_HOME=${JAVA_HOME:-$(/opt/homebrew/bin/brew --prefix openjdk@21 2>/de
 export PATH=/opt/homebrew/bin:$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-build=1 showcase=0 run_local=1 run_prod_smoke=1
+build=1 showcase=0 run_local=1 run_prod_smoke=1 run_tablet=1
 while [ $# -gt 0 ]; do
   case $1 in
     --no-build) build=0 ;;
-    --showcase) showcase=1; run_prod_smoke=0 ;;
-    --local-only) run_prod_smoke=0 ;;
-    --prod-smoke) run_local=0 ;;
+    --showcase) showcase=1; run_prod_smoke=0; run_tablet=0 ;;
+    --local-only) run_prod_smoke=0; run_tablet=0 ;;
+    --prod-smoke) run_local=0; run_tablet=0 ;;
+    --tablet) run_local=0; run_prod_smoke=0 ;;
     *) break ;;
   esac
   shift
 done
 flows=("$@")
 explicit_flows=$([ ${#flows[@]} -gt 0 ] && echo 1 || echo 0)
-[ "$explicit_flows" = 1 ] && run_prod_smoke=0
+[ "$explicit_flows" = 1 ] && run_prod_smoke=0 && run_tablet=0
 if [ ${#flows[@]} -eq 0 ] && [ "$run_local" = 1 ]; then
   [ $showcase = 1 ] && flows=("$REPO/ios/e2e/flows/showcase") || flows=("$REPO/ios/e2e/flows")
 fi
@@ -99,6 +104,17 @@ print(matches[0]["udid"], matches[0]["state"])'
 target=$(hub_iphone_17) || abort "hub iPhone 17 missing or ambiguous"
 read -r udid state <<<"$target"
 case $state in Booted|Shutdown) ;; *) abort "hub iPhone 17 busy ($state)" ;; esac
+
+# The iPad of the tablet's journey: the smallest one, where the layout has the least room.
+hub_ipad() {
+  xcrun simctl list devices available -j | python3 -c '
+import json, sys
+matches = [d for devices in json.load(sys.stdin)["devices"].values() for d in devices
+           if d.get("isAvailable") and "SimDeviceType.iPad-mini" in d.get("deviceTypeIdentifier", "")]
+if len(matches) != 1:
+    sys.exit(1)
+print(matches[0]["udid"])'
+}
 
 # 2. The e2e build: Debug plus the E2E condition, which compiles the email sign-in in. The
 # passwords are written into the gitignored E2ESecrets.swift from ~/Code/.shiori-e2e.env, so
@@ -159,27 +175,33 @@ fi
 APP=$DD/Build/Products/Debug-iphonesimulator/Shiori.app
 [ -d "$APP" ] || abort "no e2e build at $APP (run without --no-build)"
 
+# Whether the iPhone is needed at all: not for the tablet's journey alone.
+phone=1
+[ $showcase = 0 ] && [ $run_local = 0 ] && [ $run_prod_smoke = 0 ] && phone=0
+
 # 3. Recheck after the build. Never adopt a simulator another session started meanwhile.
-[ "$(hub_iphone_17)" = "$target" ] || abort "hub iPhone 17 changed during build"
-if [ "$state" = Shutdown ]; then
-  open -g -a "$DEVICE_HUB" || abort "DeviceHub does not open: no GUI session?"
-  sleep 3
-  xcrun simctl boot "$udid" 2>>"$RUN/run.log" || abort "simulator $udid does not boot"
+if [ $phone = 1 ]; then
+  [ "$(hub_iphone_17)" = "$target" ] || abort "hub iPhone 17 changed during build"
+  if [ "$state" = Shutdown ]; then
+    open -g -a "$DEVICE_HUB" || abort "DeviceHub does not open: no GUI session?"
+    sleep 3
+    xcrun simctl boot "$udid" 2>>"$RUN/run.log" || abort "simulator $udid does not boot"
+  fi
+  xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || abort "simulator $udid never finished booting"
+  log "simulator $udid ready"
+  xcrun simctl install "$udid" "$APP" || abort "install failed"
+  # The release-alert permission dialog would cover the first screen.
+  xcrun simctl privacy "$udid" grant notifications "$APP_ID" 2>/dev/null || true
+  # The scan flow picks the newest photo: the same Bel-Ami cover as Android's, added again every
+  # run so it is always the newest (a screenshot or another photo first would be read, and paid).
+  # The app re-encodes it (1000 px, JPEG 0.7) the same way every night, so the server answers from
+  # its scan cache after the first iOS night: one Gemini scan, once.
+  xcrun simctl privacy "$udid" grant photos "$APP_ID" 2>/dev/null || true
+  xcrun simctl addmedia "$udid" "$REPO/android/e2e/assets/cover.jpg" 2>>"$RUN/run.log" \
+    || log "the cover could not be added to the photo library: the scan flow will fail"
+  # Light, French, as Android's run.
+  xcrun simctl ui "$udid" appearance light 2>/dev/null || true
 fi
-xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || abort "simulator $udid never finished booting"
-log "simulator $udid ready"
-xcrun simctl install "$udid" "$APP" || abort "install failed"
-# The release-alert permission dialog would cover the first screen.
-xcrun simctl privacy "$udid" grant notifications "$APP_ID" 2>/dev/null || true
-# The scan flow picks the newest photo: the same Bel-Ami cover as Android's, added again every
-# run so it is always the newest (a screenshot or another photo first would be read, and paid).
-# The app re-encodes it (1000 px, JPEG 0.7) the same way every night, so the server answers from
-# its scan cache after the first iOS night: one Gemini scan, once.
-xcrun simctl privacy "$udid" grant photos "$APP_ID" 2>/dev/null || true
-xcrun simctl addmedia "$udid" "$REPO/android/e2e/assets/cover.jpg" 2>>"$RUN/run.log" \
-  || log "the cover could not be added to the photo library: the scan flow will fail"
-# Light, French, as Android's run.
-xcrun simctl ui "$udid" appearance light 2>/dev/null || true
 crashes_before=$(ls ~/Library/Logs/DiagnosticReports/SpringBoard-*.ips 2>/dev/null | wc -l)
 
 # 4. The journeys
@@ -241,6 +263,41 @@ else
     [ "$prod_smoke_status" -ne 0 ] && status=1
   fi
 fi
+
+# Phase C: the iPad. One simulator at a time on this Mac: the iPhone goes off first, and the iPad
+# goes off after. The showcase library: what differs on an iPad is the layout, the journeys above
+# already prove the account, the server and the data.
+tablet_journey() {
+  local ipad others up=0
+  ipad=$(hub_ipad) || { log "iPad: no iPad mini simulator, or several"; return 1; }
+  [ $phone = 1 ] && { xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; }
+  others=$(xcrun simctl list devices booted | grep '(Booted)' | grep -vc "$ipad")
+  [ "$others" -eq 0 ] || { log "iPad: another simulator is up, one at a time is the rule"; return 1; }
+  # Already up, it is someone's: used, and left as it was found.
+  xcrun simctl list devices booted | grep -q "$ipad" && up=1
+  open -g -a "$DEVICE_HUB" || { log "iPad: DeviceHub does not open"; return 1; }
+  if [ $up = 0 ]; then
+    sleep 3
+    xcrun simctl boot "$ipad" 2>>"$RUN/run.log" || { log "iPad: $ipad does not boot"; return 1; }
+  fi
+  xcrun simctl bootstatus "$ipad" -b >/dev/null 2>&1
+  xcrun simctl install "$ipad" "$APP" || { log "iPad: install failed"; [ $up = 0 ] && xcrun simctl shutdown "$ipad"; return 1; }
+  xcrun simctl privacy "$ipad" grant notifications "$APP_ID" 2>/dev/null || true
+  xcrun simctl privacy "$ipad" grant photos "$APP_ID" 2>/dev/null || true
+  xcrun simctl ui "$ipad" appearance light 2>/dev/null || true
+  log "Maestro (iPad)"
+  maestro --device "$ipad" test "$REPO/ios/e2e/flows/tablet" -e APP_ID=$APP_ID \
+    --format junit --output "$RUN/junit-tablet.xml" --test-output-dir "$RUN/artifacts" \
+    >>"$RUN/maestro.log" 2>&1
+  local tablet=$?
+  [ $up = 0 ] && xcrun simctl shutdown "$ipad" >/dev/null 2>&1
+  log "Maestro (iPad) exit $tablet"
+  return $tablet
+}
+tablet_verdict='not asked'
+if [ "$run_tablet" = 1 ]; then
+  if tablet_journey; then tablet_verdict=green; else tablet_verdict='FAILED (see run.log)'; status=1; fi
+fi
 crashes_after=$(ls ~/Library/Logs/DiagnosticReports/SpringBoard-*.ips 2>/dev/null | wc -l)
 [ "$crashes_after" -gt "$crashes_before" ] && log "warning: SpringBoard crashed during the run"
 xcrun simctl terminate "$udid" "$APP_ID" 2>/dev/null
@@ -251,9 +308,9 @@ find "$RUN/artifacts" -path '*screens/*.png' -exec cp {} "$E2E_DATA/screens/" \;
 # 5. The report
 {
   printf '# E2E iOS — %s\n\n' "$stamp"
-  printf -- '- Build: `%s`%s\n- Simulator: %s\n- Verdict: **%s**\n\n' \
+  printf -- '- Build: `%s`%s\n- Simulator: %s\n- iPad: %s\n- Verdict: **%s**\n\n' \
     "$(git -C "$REPO" rev-parse --short HEAD)" "$([ -n "$(git -C "$REPO" status --porcelain -- ios server)" ] && echo ' (uncommitted changes)')" \
-    "$udid" "$([ $status -eq 0 ] && echo 'all green' || echo 'FAILED')"
+    "$udid" "$tablet_verdict" "$([ $status -eq 0 ] && echo 'all green' || echo 'FAILED')"
   printf '| Flow | Result | Time |\n|---|---|---|\n'
   junits=$(ls "$RUN"/junit*.xml 2>/dev/null)
   [ -n "$junits" ] && python3 - $junits <<'PY'

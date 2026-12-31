@@ -1,0 +1,84 @@
+# What an iPad draws that a phone does not, on the showcase library (no account, no server): the
+# page held upright then wide, the sidebar and one of its lists, the large plus and its sheet.
+# The words and the data are the phone's, proven by the journeys above.
+appId: ${APP_ID}
+name: "iPad : rotation, barre latérale, ajout"
+---
+- setOrientation: PORTRAIT
+- launchApp:
+    stopApp: true
+    arguments:
+      "-showcase": "1"
+- extendedWaitUntil:
+    visible:
+      id: "home-reading"
+    timeout: 30000
+- waitForAnimationToEnd
+- assertVisible:
+    id: "floating-add"
+- takeScreenshot: screens/ipad-accueil-portrait
+
+# Wide, the home keeps its sections and the plus its corner.
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: "home-discovery"
+- assertVisible:
+    id: "home-figures"
+- assertVisible:
+    id: "floating-add"
+
+# The sidebar: opened when it is folded, one of its lists, then folded again.
+- runFlow:
+    when:
+      notVisible: "Rayons"
+    commands:
+      - tapOn:
+          id: "ToggleSidebar"
+- extendedWaitUntil:
+    visible: "Rayons"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: screens/ipad-accueil-paysage
+- tapOn: "Séries"
+- extendedWaitUntil:
+    notVisible:
+      id: "home-discovery"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "series-card"
+    timeout: 15000
+- assertVisible: "Rayons"
+- waitForAnimationToEnd
+- takeScreenshot: screens/ipad-series-paysage
+- tapOn:
+    id: "ToggleSidebar"
+- extendedWaitUntil:
+    notVisible: "Rayons"
+    timeout: 10000
+
+# The sheet of the plus, opened and closed.
+- tapOn:
+    id: "floating-add"
+- extendedWaitUntil:
+    visible:
+      id: "add-book-title"
+    timeout: 10000
+- assertVisible:
+    id: "add-book-camera"
+- waitForAnimationToEnd
+- takeScreenshot: screens/ipad-ajout-paysage
+- tapOn:
+    id: "add-book-close"
+- extendedWaitUntil:
+    notVisible:
+      id: "add-book-title"
+    timeout: 10000
+
+# Back upright, the list is still there.
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd
+- assertVisible:
+    id: "series-card"
+- takeScreenshot: screens/ipad-series-portrait
