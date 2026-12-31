@@ -6,7 +6,7 @@ import {
   wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
-import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
+import type { AwaitedEdition } from '~/domain/awaited-edition/types'
 import {
   AWARDS_BY_GENRE,
   genresOf,
@@ -297,8 +297,8 @@ const latestWorksOf = async (awards: readonly Award[]): Promise<AwardedWork[]> =
 }
 
 /** The shared watches of these works in both formats, and the editions the
- *  reader awaits, by watch key: one getAll and one query, whatever the format
- *  shown, so a page offers to await the recording of a translation listed. */
+ *  reader awaits, by watch key, a work awaited under another title included: one
+ *  getAll and one query, whatever the format shown, so a page offers to await the recording of a translation listed. */
 const editionsOf = async (
   works: readonly AwardedWork[],
   userId: UserId,
@@ -315,7 +315,7 @@ const editionsOf = async (
   return {
     watches,
     audibleOnly,
-    awaitedByKey: new Map(awaited.map((edition) => [edition.watchKey, edition.id])),
+    awaitedByKey: await AwaitedEditionQuery.byWatchKey(awaited, works),
   }
 }
 
@@ -323,7 +323,7 @@ type Editions = {
   watches: Map<string, WatchSummary>
   /** Whether the reader wants a recording said out only once Audible sells it. */
   audibleOnly: boolean
-  awaitedByKey: Map<string, AwaitedEditionId>
+  awaitedByKey: Map<string, AwaitedEdition>
 }
 
 const viewOf = (
@@ -339,7 +339,7 @@ const viewOf = (
     return watch && editions.audibleOnly ? watchSummaryOnAudible(watch, candidate, today) : watch
   }
   const watch = watchAt(watchKey, format)
-  const awaitedId = editions.awaitedByKey.get(watchKey)
+  const awaitedId = editions.awaitedByKey.get(watchKey)?.id
   const book = { language: work.language, format: 'book' } as const
   const audioWatch = editions.watches.get(watchKeyOf(work, 'audiobook', language))
   // A card shows the book as it won; wanting it is wanting it in the app's

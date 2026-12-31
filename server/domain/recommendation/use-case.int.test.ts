@@ -119,6 +119,51 @@ describe('the recommendations received', () => {
     expect(received.map((item) => item.book.title)).toEqual(['Silo'] as never)
   })
 
+  test('are no longer put forward once awaited under another title, unlike another volume', async () => {
+    const release = (title: string) => {
+      const key = `${title.toLowerCase()}--andy-weir--audiobook--fr`
+      fake.seed('releases', key, {
+        key,
+        title,
+        author: 'Andy Weir',
+        format: 'audiobook',
+        language: 'fr',
+        checkedAt: when,
+        found: { title: 'Un titre de magasin', asin: 'B0ABCDEFGH' },
+      })
+      return key
+    }
+    const recommended = (title: string, volume: number) => {
+      release(title)
+      fake.seed('books', title, {
+        ...(fake.data('books', title) as object),
+        series: { name: 'Saga', volume },
+      })
+      return RecommendationUseCase.recommend(marc, BookId(title), [reader], 'fr', when)
+    }
+    await recommended('Projet', 1)
+    await recommended('Silo', 2)
+    fake.seed('awaited-editions', 'reader--original', {
+      id: 'reader--original',
+      userId: reader,
+      watchKey: release('Original'),
+      source: {
+        title: 'Original',
+        authors: ['Andy Weir'],
+        ownerId: reader,
+        language: 'en',
+        series: { name: 'Saga', volume: 1 },
+      },
+      format: 'audiobook',
+      language: 'fr',
+      awaitedAt: when,
+    })
+
+    const received = await RecommendationUseCase.received(reader, { putForward: true }, when)
+
+    expect(received.map((item) => item.book.title)).toEqual(['Silo'] as never)
+  })
+
   test('leave once the sender is no longer a friend', async () => {
     await RecommendationUseCase.recommend(marc, BookId('Projet'), [reader], 'fr', when)
     fake.seed('friendships', 'marc--reader', { id: 'marc--reader', userIds: [], since: when })
