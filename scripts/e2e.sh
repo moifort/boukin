@@ -80,7 +80,7 @@ if [ "${1:-}" = "--inner" ]; then
   cleanup() {
     kill -TERM -"$SERVER_PID" 2>/dev/null || kill "$SERVER_PID" 2>/dev/null || true
     kill -TERM -"$AI_PID" 2>/dev/null || kill "$AI_PID" 2>/dev/null || true
-    wait "$SERVER_PID" 2>/dev/null || true
+    wait "$SERVER_PID" "$AI_PID" 2>/dev/null || true
   }
   trap cleanup EXIT
 
@@ -96,6 +96,12 @@ if [ "${1:-}" = "--inner" ]; then
   if ! curl -fsS "http://127.0.0.1:$NITRO_PORT/app-config" >/dev/null 2>&1; then
     echo "error: the Nitro dev server never answered on :$NITRO_PORT" >&2
     cat "$SERVER_LOG" >&2
+    exit 1
+  fi
+
+  if ! port_taken "$AI_PORT" || ! kill -0 "$AI_PID" 2>/dev/null; then
+    echo "error: the simulated models do not listen on :$AI_PORT" >&2
+    tail -20 "$SERVER_LOG" >&2
     exit 1
   fi
 

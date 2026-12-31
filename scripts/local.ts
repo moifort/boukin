@@ -35,7 +35,7 @@ import {
   loadDocuments,
   PROJECT_ID,
 } from './local/emulators'
-import { accountsTable, portsOf, SITE, spaceOf, SPACES } from './local/space'
+import { accountsTable, portsOf, readyFile, SITE, spaceOf, SPACES } from './local/space'
 
 const { values, positionals } = parseArgs({
   args: process.argv.slice(2),
@@ -126,6 +126,7 @@ const { space, ports, ai } = await takeSpace()
 const folder = join(SPACES, String(space))
 rmSync(folder, { recursive: true, force: true })
 mkdirSync(folder, { recursive: true })
+writeFileSync(join(folder, 'pid'), String(process.pid))
 writeFileSync(join(folder, 'checkout'), ROOT)
 // The task's data directory, as the host and as its containers see it.
 const LIBRARIES = [
@@ -284,6 +285,7 @@ const up = async () => {
   await Promise.all([startEmulators(), startServer()])
   await answering('server', graphql(ports.server))
   if (isStopping) return
+  writeFileSync(readyFile(space), library ? 'c' : 'b')
   console.log(
     accountsTable({
       host,
@@ -309,6 +311,7 @@ up().catch((error: unknown) => {
 
 const status = await end.promise
 rmSync(join(folder, 'checkout'), { force: true })
+rmSync(readyFile(space), { force: true })
 const signalAll = (signal: 'SIGTERM' | 'SIGKILL') => {
   for (const { pid } of processes)
     try {

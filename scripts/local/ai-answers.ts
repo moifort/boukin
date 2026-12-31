@@ -73,6 +73,8 @@ const valueOf = (
     })
   if (schema.type === 'boolean') return true
   if (name === 'kind' || name === 'volumeKind') return 'main'
+  // A cover is a plain photo, not a screenshot of a network.
+  if (name === 'postedOn') return null
   if (schema.enum)
     return (
       ['fr', 'literary-fiction'].find((usual) => schema.enum?.includes(usual)) ?? schema.enum[0]

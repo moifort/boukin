@@ -407,8 +407,7 @@ const drawnKindleBooksOf = async (
  *  call and the calls side by side.
  *
  *  A call that fails costs its titles their reading, not the import: they fall
- *  back on the patterns, and are read again next time since nothing was kept.
- *  The stubbed dev server never calls the model. */
+ *  back on the patterns, and are read again next time since nothing was kept. */
 const readingsOf = async (
   titles: readonly KindleTitle[],
   now = new Date(),

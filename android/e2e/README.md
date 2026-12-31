@@ -91,8 +91,8 @@ Routine: `e2e-nightly` of the stack lib; task
     only reads the file.
 - **The gallery stays as the run left it**: the scan flow picks the newest photo, so any picture
   the monkey makes (a random gesture can take a system screenshot) is deleted right after it;
-  otherwise the next night would scan it, and be refused. The monkey can open paid paths (a
-  series page, "Guetter"): they are refused too.
+  otherwise the next night would scan it. The monkey can open paid paths (a series page,
+  "Guetter"): locally the simulated models answer them, and production refuses them.
 - **The owner's audio is never started.** The Pixel is a personal phone. The monkey's random keys include
   « play », which Android hands to the last player used, and its gestures reach the home screen and its
   widgets: an audiobook starts and its place is lost. Its random keys are off, the shade stays closed for

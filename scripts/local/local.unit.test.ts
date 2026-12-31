@@ -73,6 +73,10 @@ describe('the simulated models', () => {
     ).toEqual([])
   })
 
+  test('take a cover for a photo, never for a screenshot of a network', () => {
+    expect(answerTo('Photo.', VISION_SCHEMA as Schema, today)).toMatchObject({ postedOn: null })
+  })
+
   test('answer about the book the prompt names', () => {
     const prompt = 'Recherche.\n\nLivre : « Une sombre histoire » de Ada Vance, Léo Roc\n'
     expect(askedIn(prompt)).toMatchObject({ title: 'Une sombre histoire', author: 'Ada Vance' })

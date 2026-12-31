@@ -46,11 +46,26 @@ Log       ${serverLog}
 /** Where each running space keeps its build, its log and the checkout it serves. */
 export const SPACES = join(homedir(), '.cache', 'boukin-local')
 
-/** The space a checkout is served by, if one runs: the caller's own, in a command it was given. */
+const isAlive = (pid: number) => {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}
+
+/** The space a checkout is served by, if one runs: the caller's own, in a command it was given. A stack
+ *  killed outright leaves its folder behind: only one whose process still lives counts. */
 export const spaceOf = (checkout: string): number | undefined =>
   process.env.LOCAL_SPACE
     ? Number(process.env.LOCAL_SPACE)
     : (existsSync(SPACES) ? readdirSync(SPACES) : []).map(Number).find((space) => {
         const file = join(SPACES, String(space), 'checkout')
-        return existsSync(file) && readFileSync(file, 'utf8') === checkout
+        if (!existsSync(file) || readFileSync(file, 'utf8') !== checkout) return false
+        const pid = join(SPACES, String(space), 'pid')
+        return !existsSync(pid) || isAlive(Number(readFileSync(pid, 'utf8')))
       })
+
+/** Written once the data is in: the server answers seconds before the accounts exist. Holds the account
+ *  a browser is signed in as, `c` where the real library is, `b` elsewhere. */
+export const readyFile = (space: number) => join(SPACES, String(space), 'ready')
