@@ -984,11 +984,16 @@ private struct ArrivalFloat: ViewModifier {
                 NavigationStack { AwaitedEditionScreen(edition: edition) }
             }
             .overlay(alignment: .bottomTrailing) {
-                FloatingCovers(items: items, zoom: zoom, onTap: tap, onDismiss: dismiss)
-                    .padding(.trailing, 21)
-                    .padding(.bottom, bottomPadding)
-                    .animation(.smooth, value: bottomPadding)
-                    .ignoresSafeArea(.keyboard)
+                FloatingCovers(
+                    items: items,
+                    // Upright, a fourth would cover the width of a mini.
+                    lined: pillPlacement.isWindowWide ? 4 : 3,
+                    zoom: zoom, onTap: tap, onDismiss: dismiss
+                )
+                .padding(.trailing, 21)
+                .padding(.bottom, bottomPadding)
+                .animation(.smooth, value: bottomPadding)
+                .ignoresSafeArea(.keyboard)
             }
             .alert(
                 "Ajout impossible",
@@ -1049,7 +1054,10 @@ private extension ScanSession {
             (String(localized: "À vérifier"), .none)
         }
         return cover.map {
-            FloatingCovers.Item(id: id.uuidString, cover: $0, caption: caption, mark: mark, isDismissable: !isSaving)
+            FloatingCovers.Item(
+                id: id.uuidString, cover: $0, caption: caption, mark: mark, isDismissable: !isSaving,
+                closingQuestion: String(localized: "Supprimer ce scan ?")
+            )
         }
     }
 }

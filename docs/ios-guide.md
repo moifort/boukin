@@ -268,7 +268,9 @@ phone's layout once the width is compact.
   cover opens its book at once.
 - **A list split into books and series opens on two cards** (`ShelfEntryCards`: the pile, the wishlist),
   in place of the phone's rows.
-- **The covers put away stand in a row** from the trailing corner (`FloatingCovers`), never stacked.
+- **The covers put away stand in a row** from the trailing corner (`FloatingCovers`), never stacked:
+  three at most upright, four held wide, each with a cross in its corner.
+  The cross asks first when closing loses something (`closingQuestion`: a scan to check).
 - **A tab's own page draws no name**: its tab, in the bar above, already says it. A pushed page's
   name is a large title under the bar (`scrollAwayBar`): the tabs leave it no room in the bar, where
   iOS would send it to an overflow menu.

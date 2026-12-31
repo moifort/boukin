@@ -19253,6 +19253,22 @@
         }
       }
     },
+    "Supprimer ce scan ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this scan?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer ce scan ?"
+          }
+        }
+      }
+    },
     "Supprimer définitivement le compte ?" : {
       "localizations" : {
         "en" : {

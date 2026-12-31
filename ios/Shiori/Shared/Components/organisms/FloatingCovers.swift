@@ -3,7 +3,8 @@ import SwiftUI
 /// Covers floating in the bottom trailing corner of the whole app as a picture
 /// in picture does: a review put away, a book being looked up, one just added.
 /// Several stack, the first in front; on an iPad they stand in a row from the
-/// corner, larger, each within reach. Swiped towards the edge, one leaves.
+/// corner, larger, each within reach and with its own cross. Swiped towards
+/// the edge, one leaves.
 struct FloatingCovers: View {
     struct Item: Identifiable, Equatable {
         /// What the cover says over the book.
@@ -26,18 +27,21 @@ struct FloatingCovers: View {
         var showsCaption = true
         /// Whether a swipe takes it away.
         var isDismissable = true
+        /// Asked by the cross before the cover goes, when what it holds is lost.
+        var closingQuestion: String?
     }
 
     let items: [Item]
+    /// How many covers a row holds at most: the next one takes the place left.
+    var lined = 3
     /// Where a full screen grown out of a cover, and shrunk back into it,
     /// finds that cover by its id.
     var zoom: Namespace.ID?
     let onTap: (Item.ID) -> Void
     let onDismiss: (Item.ID) -> Void
 
-    /// How many covers show behind one another at most, or in a row.
+    /// How many covers show behind one another at most.
     private static let stacked = 3
-    private static let lined = 4
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
@@ -46,15 +50,16 @@ struct FloatingCovers: View {
 
     private var row: some View {
         HStack(alignment: .bottom, spacing: 14) {
-            ForEach(items.prefix(Self.lined).reversed()) { item in
+            ForEach(items.prefix(lined).reversed()) { item in
                 FloatingCover(
-                    item: item, width: 132, zoom: zoom,
+                    item: item, width: 132, showsClose: true, zoom: zoom,
                     onTap: { onTap(item.id) }, onDismiss: { onDismiss(item.id) }
                 )
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
         .animation(.smooth, value: items)
+        .animation(.smooth, value: lined)
     }
 
     private var stack: some View {
@@ -78,6 +83,7 @@ struct FloatingCovers: View {
 private struct FloatingCover: View {
     let item: FloatingCovers.Item
     var width: CGFloat = 88
+    var showsClose = false
     let zoom: Namespace.ID?
     let onTap: () -> Void
     let onDismiss: () -> Void
@@ -87,6 +93,7 @@ private struct FloatingCover: View {
     /// ends then: the cover goes back to its corner.
     @GestureState private var isDragging = false
     @State private var isLeaving = false
+    @State private var asksToClose = false
 
     var body: some View {
         Button(action: onTap) {
@@ -106,6 +113,10 @@ private struct FloatingCover: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        // Beside the button, not in it, and within what a page shrinks into.
+        .overlay(alignment: .topLeading) {
+            if showsClose, item.isDismissable { close.transition(Self.swap) }
+        }
         .modifier(ZoomSource(id: item.id, namespace: zoom))
         .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
         .offset(x: drag)
@@ -127,9 +138,37 @@ private struct FloatingCover: View {
         .accessibilityAddTraits(item.mark == .working ? .updatesFrequently : .isButton)
         .accessibilityAction { onTap() }
         .accessibilityActions {
-            if item.isDismissable { Button("Retirer", action: onDismiss) }
+            if item.isDismissable { Button("Retirer", action: tapClose) }
         }
         .accessibilityIdentifier("floating-cover")
+    }
+
+    /// In the corner where the system closes a picture in picture. VoiceOver has
+    /// it as an action of the cover.
+    private var close: some View {
+        Button(action: tapClose) {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 26, height: 26)
+                .glassEffect(.regular, in: .circle)
+                .padding(6)
+                .frame(width: 44, height: 44, alignment: .topLeading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        // Dark in both schemes: drawn over a cover.
+        .environment(\.colorScheme, .dark)
+        .confirmationDialog(
+            Text(verbatim: item.closingQuestion ?? ""), isPresented: $asksToClose, titleVisibility: .visible
+        ) {
+            Button("Supprimer", role: .destructive, action: onDismiss)
+        }
+    }
+
+    /// A swipe is meant, and goes at once; a cross is touched by mistake.
+    private func tapClose() {
+        if showsClose, item.closingQuestion != nil { asksToClose = true } else { onDismiss() }
     }
 
     private var symbol: some View {
