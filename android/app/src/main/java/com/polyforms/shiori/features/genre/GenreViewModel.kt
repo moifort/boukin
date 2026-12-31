@@ -36,8 +36,8 @@ class GenreViewModel(
         private set
 
     /**
-     * The content without the books turned down or taken: gone once their button has drained or
-     * filled, back if the server refused.
+     * The content without the books turned down or taken: gone once their button has filled,
+     * back if the server refused.
      */
     val shown: GenreContent
         get() {
@@ -79,7 +79,7 @@ class GenreViewModel(
     /**
      * A book just added, wished for or turned down here keeps its place, its button saying so and
      * taking it back, though the server no longer offers it: the card leaves once its button has
-     * filled or drained, not before, under the finger.
+     * filled, not before, under the finger.
      */
     private fun keepingActedOn(fresh: List<Suggestion>): List<Suggestion> {
         val before = content.offers?.popular.orEmpty()

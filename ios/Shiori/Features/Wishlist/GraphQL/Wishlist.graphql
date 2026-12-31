@@ -13,8 +13,20 @@ query Wishlist {
 
 # Wish for a book seen in Découvrir, among an award's winners or an author's
 # works, or scanned and not added.
-mutation WishBook($book: WishedBookInput!, $origin: WishOrigin!, $originLabel: String) {
-  wishBook(book: $book, origin: $origin, originLabel: $originLabel) {
+mutation WishBook(
+  $book: WishedBookInput!
+  $origin: WishOrigin!
+  $originLabel: String
+  $sharedOn: SocialPlatform
+  $recommendation: RecommendationInput
+) {
+  wishBook(
+    book: $book
+    origin: $origin
+    originLabel: $originLabel
+    sharedOn: $sharedOn
+    recommendation: $recommendation
+  ) {
     ...WishFields
   }
 }
@@ -30,6 +42,15 @@ mutation RemoveWish($id: WishId!) {
   removeWish(id: $id)
 }
 
+# Who recommended a book wished for, and what they said of it: null forgets it,
+# as does a recommendation that names nobody and says nothing. The book takes
+# it once the library holds the story.
+mutation SetWishRecommendation($id: WishId!, $recommendation: RecommendationInput) {
+  setWishRecommendation(id: $id, recommendation: $recommendation) {
+    ...WishFields
+  }
+}
+
 fragment WishFields on Wish {
   id
   title
@@ -43,6 +64,11 @@ fragment WishFields on Wish {
   genre
   origin
   originLabel
+  recommendation {
+    recommenderName
+    comment
+  }
   friendId
+  sharedOn
   wishedAt
 }

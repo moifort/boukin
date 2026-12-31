@@ -14,13 +14,14 @@ final class WishViewModel {
         describer = ReleaseDescriber(release: wish.release) { try await discover.describe(item) }
     }
 
-    let wish: Wish
+    /// Replaced once the reader says who recommended it.
+    private(set) var wish: Wish
     private let client: WishlistClient
     private let describer: ReleaseDescriber
 
     /// The wish as the list drew it, then as the server described it.
     var shown: Book { describer.release.book(id: "wish-\(wish.id)") }
-    var storeURL: URL? { describer.release.storeURL }
+    var store: UnownedBookStore? { describer.release.store }
     var isDescribing: Bool { describer.isDescribing }
     /// The release the page shows: its cover is picked for every reader.
     var releaseKey: String { describer.release.key }
@@ -41,14 +42,35 @@ final class WishViewModel {
 
     func loadSaga() async { await saga.load(shown: shown) }
 
-    /// Onto the shelf: the wish then goes on its own. Says whether it went.
-    func add(status: ReadingStatus) async -> Bool {
-        await act { try await self.client.addBook(self.wish.draft(status: status)) }
+    /// Onto the shelf, kept from friends when `hidden`: the wish then goes
+    /// on its own. Says whether it went.
+    func add(status: ReadingStatus, hidden: Bool) async -> Bool {
+        await act {
+            var draft = self.wish.draft(status: status)
+            draft.hidden = hidden
+            try await self.client.addBook(draft)
+        }
     }
 
     /// Off the list. Says whether it went.
     func remove() async -> Bool {
         await act { try await self.client.remove(self.wish.id) }
+    }
+
+    /// Records who recommended it; nil forgets them. Answers nil once saved,
+    /// or what the sheet, which stays open, says of the failure. The rest of
+    /// the page stays as drawn.
+    func setRecommendation(_ recommendation: BookRecommendation?) async -> String? {
+        do {
+            let updated = try await client.setRecommendation(wish.id, recommendation)
+            withAnimation(.smooth) {
+                wish.recommendation = updated.recommendation
+                wish.originLabel = updated.originLabel
+            }
+            return nil
+        } catch {
+            return reportError(error)
+        }
     }
 
     private func act(_ work: @escaping () async throws -> Void) async -> Bool {
@@ -82,12 +104,9 @@ extension Wish {
         )
     }
 
-    /// Where it came from, under its author: the friend who recommended it,
-    /// else the origin its cover is labelled with.
-    var originLine: String {
-        if let recommendedBy {
-            return String(localized: "Liste d'envies · conseillé par \(recommendedBy)")
-        }
-        return String(localized: "Liste d'envies · \(originCaption)")
+    /// Where it came from, under its author, as its cover is labelled. Nil
+    /// when someone recommended it: their bubble under "Commentaires" says so.
+    var originLine: String? {
+        recommendedBy == nil ? originCaption : nil
     }
 }

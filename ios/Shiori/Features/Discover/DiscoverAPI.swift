@@ -41,29 +41,31 @@ struct DiscoveredVolume: Identifiable, Hashable, Codable, Sendable {
 }
 
 extension DiscoveredVolume {
-    /// A volume known only by what a fixture says of it.
+    /// A volume known only by what a list or a fixture says of it. `isOut` is
+    /// the list's word for one out with no date known: a date tells by itself.
     init(
         number: Int,
         title: String,
         date: String?,
         isbn13: String?,
         coverURL: URL?,
-        audibleURL: URL? = nil
+        audibleURL: URL? = nil,
+        announcer: String? = nil,
+        isOut: Bool = false
     ) {
-        self.init(
-            number: number,
-            release: Release(
-                key: "volume-\(number)-\(title)",
-                title: title,
-                authors: [],
-                releaseFormat: audibleURL == nil ? .book : .audiobook,
-                state: .announced,
-                date: date,
-                isbn13: isbn13,
-                coverURL: coverURL,
-                storeURL: audibleURL
-            )
+        var release = Release(
+            key: "volume-\(number)-\(title)",
+            title: title,
+            authors: [],
+            releaseFormat: audibleURL == nil ? .book : .audiobook,
+            state: isOut ? .available : .announced,
+            date: date,
+            isbn13: isbn13,
+            coverURL: coverURL,
+            storeURL: audibleURL
         )
+        release.announcer = announcer
+        self.init(number: number, release: release)
     }
 }
 

@@ -13,9 +13,9 @@ enum BookShelfAction {
     case refresh
 }
 
-/// "Livres", as Photos lays out a library: the covers alone, five by
-/// row, edge to edge, under the month each was shelved in — the whole library
-/// at a glance. No title: each cover's foot carries how far a book under way
+/// "Livres", as Photos lays out a library: the covers alone, five by row
+/// unless the reader sized the grids otherwise (`CoverGridSize`), edge to
+/// edge, under the month each was shelved in — the whole library at a glance. No title: each cover's foot carries how far a book under way
 /// has got, "60%", else its stars, a white heart for a favourite, and a tap
 /// opens the book. A menu in the toolbar narrows
 /// the mosaic to one reading status and to the favourites — then titled
@@ -57,7 +57,7 @@ struct BookMosaicPage: View {
     /// their favourites alone.
     enum Verdict { case liked, loved }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 5)
+    @Environment(\.coverGridSize) private var gridSize
 
     /// The books given up on, in black and white and dimmed, as a poster
     /// draws one; their stars stay white.
@@ -190,21 +190,21 @@ struct BookMosaicPage: View {
                         .padding(.bottom, 8)
                         .accessibilityAddTraits(.isHeader)
                         .transition(.opacity)
-                    LazyVGrid(columns: columns, spacing: 2) {
+                    LazyVGrid(columns: gridSize.gridItems, spacing: 2) {
                         ForEach(section.rows) { book in
                             Button { onAction(.openBook(book)) } label: {
                                 GeometryReader { proxy in
                                     BookCover(
                                         book: book,
                                         width: proxy.size.width,
-                                        showsFormatBadge: false,
+                                        showsAudioTag: false,
                                         cornerRadius: 0
                                     )
                                     .saturation(isShowingDropped ? 0 : 1)
                                     .overlay { if isShowingDropped { Color.black.opacity(PosterLabel.setAsideDimming) } }
                                 }
                                 .aspectRatio(2 / 3, contentMode: .fit)
-                                .overlay(alignment: .bottom) { MosaicRating(book: book) }
+                                .overlay(alignment: .bottom) { MosaicRating(book: book, isGreyed: isShowingDropped) }
                                 .clipped()
                                 .contentShape(.rect)
                             }

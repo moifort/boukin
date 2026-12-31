@@ -379,11 +379,11 @@ export namespace AuthorCommand {
         lookup.unreachable = true
         // Running out of time is the cutoff doing its job, not a failure to look into.
         if (isTimeout(failure.reason))
-          logger.info('Open Library title search timed out', { author: lookup.author })
+          logger.info('Open Library title search timed out', { typed: { author: lookup.author } })
         else
           logger.warn('Open Library title search failed', {
             error: failure.reason,
-            author: lookup.author,
+            typed: { author: lookup.author },
           })
       }
       covered.push(

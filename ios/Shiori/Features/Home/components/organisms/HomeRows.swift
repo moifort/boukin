@@ -80,16 +80,10 @@ struct ReadingLeadCard: View {
                 BookCover(
                     book: book,
                     width: Self.coverWidth,
-                    showsFormatBadge: false,
+                    showsAudioTag: false,
                     minHeight: textHeight,
                     cornerRadius: 0
                 )
-                .overlay(alignment: .topTrailing) {
-                    // Inside the corner: overhanging, the card clipped it.
-                    if book.format == .audiobook {
-                        AudiobookBadge(size: 26).padding(6)
-                    }
-                }
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)
@@ -112,6 +106,8 @@ struct ReadingLeadCard: View {
                         Text(caption)
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.75))
+                        let tags = CoverTags(book: book, isFrosted: false)
+                        if !tags.isEmpty { tags.padding(.top, 2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
@@ -270,7 +266,7 @@ struct PosterRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text([item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.tag].compactMap { $0 }.joined(separator: ", ")))
+            .accessibilityLabel(Text([item.book.title, item.label.spokenState, item.caption, item.label.cornerTag, item.label.releaseDate.map(ReleaseDateText.phrase), item.tag].compactMap { $0 }.joined(separator: ", ")))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("book-tile")
             .bookContextMenu(item.book, onAction: onMenu.map { menu in { menu(item.book, $0) } })
@@ -300,7 +296,7 @@ struct CoverRow: View {
                 ForEach(items) { item in
                     Button { onOpen(item.book) } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            BookCover(book: item.book, width: coverWidth, formatBadgeSize: 18)
+                            BookCover(book: item.book, width: coverWidth)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.book.title)
                                     .font(.caption.weight(.medium))
@@ -340,7 +336,7 @@ struct NewsTile: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 10) {
-                BookCover(book: book, width: 34, showsFormatBadge: false, cornerRadius: 4)
+                BookCover(book: book, width: 34, showsAudioTag: false, cornerRadius: 4)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(book.series.flatMap { series in series.volume.map { "\(series.name) \($0)" } } ?? book.title)
                         .font(.footnote.weight(.semibold))
@@ -437,10 +433,11 @@ struct SeriesShowCard: View {
             // and an edition in another language than the phone's beside it.
             .overlay(alignment: .topTrailing) {
                 if let releaseDate {
-                    ReleaseDateBadge(date: releaseDate, onGlass: true)
+                    ReleaseDateBadge(date: releaseDate, onGlass: true, isOnCover: true)
                         .padding(8)
                 } else {
                     CoverTags(language: series.language, isAudio: series.isAudio)
+                        .sizedForCover()
                         .padding(10)
                 }
             }

@@ -208,6 +208,17 @@ enum CoverEffect: Hashable, Sendable {
     /// are in points, at one pixel each: a blur holds no detail to lose. The
     /// fade runs from `fadeStart` to `fadeEnd` of the height, along a smoothstep.
     case melt(width: Int, height: Int, blur: Int, fadeStart: Double, fadeEnd: Double, dimming: Double)
+    /// The strip a mosaic cover's mark sits on (`CoverFoot`): the cover's last
+    /// rows melted, one small image for every grid size, stretched to the foot.
+    case foot
+
+    /// The mosaic cover the foot is cut from, and the rows kept of it.
+    private static let footCanvas = CGRect(x: 0, y: 0, width: 96, height: 144)
+    private static let footHeight: CGFloat = 32
+
+    /// Drawn to its frame's own proportions rather than filling it: the foot's
+    /// fade must start at the frame's top, whatever its height.
+    fileprivate var stretches: Bool { self == .foot }
 
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -218,6 +229,7 @@ enum CoverEffect: Hashable, Sendable {
             "v1-backdrop"
         case let .melt(width, height, blur, fadeStart, fadeEnd, dimming):
             "v1-melt-\(width)x\(height)-\(blur)-\(Int((fadeStart * 100).rounded()))-\(Int((fadeEnd * 100).rounded()))-\(Int((dimming * 100).rounded()))"
+        case .foot: "v1-foot"
         }
     }
 
@@ -225,7 +237,7 @@ enum CoverEffect: Hashable, Sendable {
     fileprivate func encode(_ image: UIImage) -> Data? {
         switch self {
         case .backdrop: image.jpegData(compressionQuality: 0.82)
-        case .melt: image.pngData()
+        case .melt, .foot: image.pngData()
         }
     }
 
@@ -235,6 +247,8 @@ enum CoverEffect: Hashable, Sendable {
         switch self {
         case .backdrop: 120
         case let .melt(width, height, _, _, _, _): max(width, height) * 3 / 2
+        // A size the small covers are decoded at too, so one image serves both.
+        case .foot: 180
         }
     }
 
@@ -256,6 +270,17 @@ enum CoverEffect: Hashable, Sendable {
                 fadeEnd: fadeEnd,
                 dimming: dimming
             )
+        case .foot:
+            Self.melted(
+                cover,
+                canvas: Self.footCanvas,
+                blur: 7,
+                fadeStart: 1 - Self.footHeight / Self.footCanvas.height,
+                fadeEnd: 1 - Self.footHeight / Self.footCanvas.height / 2,
+                dimming: 0.3
+            )?
+            // Core Image counts from the foot.
+            .cropped(to: CGRect(x: 0, y: 0, width: Self.footCanvas.width, height: Self.footHeight))
         }
         return output
             .flatMap { Self.context.createCGImage($0, from: $0.extent) }
@@ -439,7 +464,11 @@ struct CoverEffectImage<Fallback: View>: View {
         ZStack {
             switch phase ?? CoverImages.cached(url, effect: effect).map(Phase.loaded) {
             case let .loaded(image):
-                Image(uiImage: image).resizable().scaledToFill()
+                if effect.stretches {
+                    Image(uiImage: image).resizable()
+                } else {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
             case .failed:
                 fallback()
             case nil:
@@ -449,7 +478,10 @@ struct CoverEffectImage<Fallback: View>: View {
         .onChange(of: failedOnAnotherLink) { if failedOnAnotherLink { attempt += 1 } }
         .task(id: "\(CoverImages.key(for: url))@\(effect)#\(attempt)") {
             do {
-                phase = .loaded(try await CoverImages.load(url, effect: effect))
+                let image = try await CoverImages.load(url, effect: effect)
+                // A load given up on still ends: it never covers the one that replaced it.
+                guard !Task.isCancelled else { return }
+                phase = .loaded(image)
             } catch {
                 guard !Task.isCancelled else { return }
                 phase = .failed(url)

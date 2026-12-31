@@ -11,6 +11,7 @@ import com.polyforms.shiori.shared.Analytics
 import com.polyforms.shiori.shared.AnalyticsEvent
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookLanguage
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.features.series.SeriesApi
 import com.polyforms.shiori.features.series.asDomain
@@ -57,6 +58,9 @@ object DiscoverApi {
 interface DiscoverClient {
     suspend fun stopAwaiting(editionId: String)
 
+    /** Who recommended an edition awaited and what they said of it; null forgets them. */
+    suspend fun setRecommendation(editionId: String, recommendation: BookRecommendation?): AwaitedEdition
+
     /** Awaits a book not in the library, saying where it was awaited from, and answers with the edition the server now watches. */
     suspend fun awaitEdition(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin): AwaitedEdition
 
@@ -85,7 +89,7 @@ interface DiscoverClient {
     suspend fun reconsiderWinner(key: String)
 
     /** A saga's recording through the reader's Audible account: the book's id. */
-    suspend fun addAudibleVolume(seriesId: String, volume: Int): String
+    suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean): String
 
     /** The volumes of a saga, held or lacking, for the row on a book to come's page. */
     suspend fun sagaVolumes(seriesId: String, language: BookLanguage?): List<SeriesStripItem>
@@ -102,6 +106,7 @@ interface DiscoverClient {
     companion object {
         val live: DiscoverClient = object : DiscoverClient {
             override suspend fun stopAwaiting(editionId: String) = AwaitedApi.stop(editionId)
+            override suspend fun setRecommendation(editionId: String, recommendation: BookRecommendation?) = AwaitedApi.setRecommendation(editionId, recommendation)
             override suspend fun awaitEdition(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = AwaitedApi.awaitScanned(draft, format, origin)
             override suspend fun editionOffer(draft: BookDraft) = AwaitedApi.offer(draft)
             override suspend fun dismissSuggestion(id: String, reason: DismissalReason) = SuggestionsApi.dismiss(id, reason)
@@ -113,8 +118,8 @@ interface DiscoverClient {
             override suspend fun reconsiderSuggestion(id: String) = SuggestionsApi.reconsider(id)
             override suspend fun dismissWinner(key: String) = AwardsApi.dismiss(key)
             override suspend fun reconsiderWinner(key: String) = AwardsApi.reconsider(key)
-            override suspend fun addAudibleVolume(seriesId: String, volume: Int): String {
-                val book = SeriesApi.addAudibleVolume(seriesId, volume)
+            override suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean): String {
+                val book = SeriesApi.addAudibleVolume(seriesId, volume, hidden)
                 Analytics.track(AnalyticsEvent.BookAdded(AnalyticsEvent.BookSource.DISCOVER))
                 return book.id
             }

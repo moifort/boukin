@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.friends
 
+import androidx.compose.runtime.mutableIntStateOf
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.SnapshotCache
 import kotlinx.serialization.builtins.ListSerializer
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,9 +58,13 @@ fun FriendSeriesListScreen(friendId: String, friendName: String, client: Friends
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf(SeriesStatusFilter.ALL) }
     var format by remember { mutableStateOf<BookFormat?>(null) }
+    /** Marks the latest load: an earlier one never lands over it. */
+    var generation by remember { mutableIntStateOf(0) }
     val navigator = currentNavigator
 
     suspend fun load() {
+        generation += 1
+        val requested = generation
         errorMessage = null
         try {
             val all = mutableListOf<FriendSaga>()
@@ -70,12 +76,13 @@ fun FriendSeriesListScreen(friendId: String, friendName: String, client: Friends
                 if (!more || last == null) break
                 after = last.id
             }
+            if (requested != generation) return
             val fetched = all.map { it.asFollowedSeries }
             sagas = fetched
             loaded = true
             scope.launch(Dispatchers.IO) { cache.write(fetched) }
         } catch (error: Throwable) {
-            if (!isCancellation(error)) {
+            if (!isCancellation(error) && requested == generation) {
                 // Over cards on screen a failure says nothing; it is still reported.
                 val message = reportError(error)
                 if (!loaded) errorMessage = message
@@ -84,6 +91,8 @@ fun FriendSeriesListScreen(friendId: String, friendName: String, client: Friends
     }
 
     LaunchedEffect(Unit) { load() }
+    // A cover picked on a page opened from here is drawn on the way back.
+    ReloadsOnWideChange { load() }
 
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {

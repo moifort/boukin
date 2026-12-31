@@ -62,9 +62,11 @@ fun BoxScope.ScreenBar(
     subtitle: String? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    // A page taken up again over the app has nothing behind it to go back to.
+    val close = onClose ?: onBack.takeIf { LocalTakenUpPage.current != null }
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(56.dp).padding(horizontal = 16.dp)) {
-        if (onClose != null) {
-            Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = onClose) }
+        if (close != null) {
+            Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Fermer"), "xmark", onClick = close) }
         } else if (onBack != null) {
             Box(Modifier.align(Alignment.CenterStart)) { ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack) }
         }
@@ -80,6 +82,9 @@ fun BoxScope.ScreenBar(
         Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp), content = trailing)
     }
 }
+
+/** The id of the book page taken up again over the app, on that page alone: the list under it may show the same book. */
+val LocalTakenUpPage = staticCompositionLocalOf<String?> { null }
 
 /** A screen still loading: a spinner in the middle. */
 @Composable
@@ -139,6 +144,13 @@ class ScrollAwayState {
     /** The bar shows over the page rather than over its top: it needs a ground. */
     val coversPage: Boolean get() = isCalled && isOffTop
 
+    /**
+     * Whether the bar draws its ground. In light, a page off its top always does, bar called or sent
+     * away: text running under the time is two lines over each other on a pale ground. In dark the
+     * covers run up under the clock, and only a called bar takes one.
+     */
+    fun showsGround(isDark: Boolean): Boolean = if (isDark) coversPage else isOffTop
+
     fun call(called: Boolean) {
         isCalled = called
     }
@@ -183,6 +195,8 @@ fun BoxScope.ScrollAwayBar(
     showsAccount: Boolean = true,
     /** Back, on a pushed page: it stays while the title and the buttons go, as the system's. */
     onBack: (() -> Unit)? = null,
+    /** On a page closed by a button rather than by Back: that button, before the name, which stays too. */
+    onClose: (() -> Unit)? = null,
     /** Buttons that stay, as a toolbar item outside the bar that scrolls away. */
     pinned: @Composable RowScope.() -> Unit = {},
     /** A line under the title, as a navigation subtitle: the list a page titled « Livres » belongs to. */
@@ -190,7 +204,7 @@ fun BoxScope.ScrollAwayBar(
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val alpha by animateFloatAsState(if (state.isCalled) 1f else 0f, tween(250), label = "scrollAway")
-    val ground = animateFloatAsState(if (state.coversPage) 1f else 0f, tween(250), label = "scrollAwayGround")
+    val ground = animateFloatAsState(if (state.showsGround(Shiori.colors.isDark)) 1f else 0f, tween(250), label = "scrollAwayGround")
     val showsGround by remember(ground) { derivedStateOf { ground.value > 0f } }
     val page = Shiori.colors.background
     Box(
@@ -224,6 +238,9 @@ fun BoxScope.ScrollAwayBar(
     ) {
         if (onBack != null) {
             ToolbarIconButton(L("Retour"), "chevron.left", onClick = onBack)
+            Spacer(Modifier.width(12.dp))
+        } else if (onClose != null) {
+            ToolbarIconButton(L("Fermer"), "xmark", onClick = onClose)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f).graphicsLayer { this.alpha = alpha }) {
@@ -284,7 +301,7 @@ fun AccountSettingsButton() {
     var showsSettings by remember { mutableStateOf(false) }
     AccountAvatarButton(account.avatar, account.firstName) { showsSettings = true }
     if (showsSettings) {
-        // In the phone's appearance, whatever the bar it was opened from is drawn in.
+        // In the app's appearance, whatever the bar it was opened from is drawn in.
         com.polyforms.shiori.shared.components.styles.ShioriTheme {
             ShioriSheet({ showsSettings = false }) { dismiss ->
                 Box(Modifier.fillMaxSize()) { NavigationStack { SettingsHomeScreen(onClose = dismiss) } }

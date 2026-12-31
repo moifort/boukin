@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.settings
 
+import com.polyforms.shiori.graphql.SetAudibleOnlyMutation
+import com.polyforms.shiori.graphql.AudibleOnlyQuery
 import kotlinx.serialization.Serializable
 import com.polyforms.shiori.shared.InstantSerializer
 import com.polyforms.shiori.graphql.ChangelogQuery
@@ -60,6 +62,14 @@ object SettingsApi {
 
     /** The whole library and the wish list as CSV, dated by the phone's days. */
     suspend fun libraryCsv(): String = GraphQLClient.fetch(LibraryExportCsvQuery(ZoneId.systemDefault().id)).libraryExport.csv
+
+    /** Whether a recording is said out only once Audible sells it. */
+    suspend fun audibleOnly(): Boolean = GraphQLClient.fetch(AudibleOnlyQuery()).me.audibleOnly
+
+    /** Every list of releases reads itself again: what is out may have changed in any of them. */
+    suspend fun setAudibleOnly(enabled: Boolean) {
+        GraphQLClient.perform(SetAudibleOnlyMutation(enabled))
+    }
 
     suspend fun deleteAccount() {
         GraphQLClient.perform(DeleteAccountMutation(), changesLibrary = false)

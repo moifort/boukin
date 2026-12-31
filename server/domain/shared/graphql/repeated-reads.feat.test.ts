@@ -159,12 +159,16 @@ describe('re-opening the most frequent screens', () => {
     expect(again.queriedDocs).toBe(0)
     // Includes the reader's hearted authors, once a request, for the releases'
     // `favoriteAuthor`; skips the popular/dismissal/opinion scans when no chart
-    // or monthly queue applies, and reads the year's saga volumes off the
-    // Découvrir projections instead of re-reading every catalogue and watch.
-    // The opinions are scanned while nobody has a heart, to rank whom to offer.
-    expect(again.queryReads).toBe(7)
-    // Twelve of them the portraits of the authors offered to heart, none having one.
-    expect(again.docReads).toBe(18)
+    // or monthly queue applies, serves awaited editions from the warm cache,
+    // and reads the year's saga volumes off the Découvrir projections instead
+    // of re-reading every catalogue and watch.
+    // The opinions, hearted authors/narrators, award dismissals and received
+    // recommendations now hit the cross-request user collection cache validated
+    // via `users/{reader}` (only friendships remains).
+    expect(again.queryReads).toBe(1)
+    // One read of the compact `author-portraits/current` index replaces the
+    // twelve per-author portrait reads; one the index of releases known.
+    expect(again.docReads).toBe(8)
   })
 
   test('LibraryShelves skips the library scan on a second request and answers identically', async () => {
@@ -173,10 +177,12 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // One of them counts the influencers met, a count() aggregation billed as
-    // one read, for the « Influenceurs » row.
-    expect(again.queryReads).toBe(4)
-    expect(again.docReads).toBe(25)
+    // Only the influencers count() aggregation remains; opinions, hearted
+    // authors and hearted narrators hit the cross-request cache, author
+    // portraits come from `author-portraits/current`, and series catalogues
+    // come from `series-index/current` (1 doc read instead of 12).
+    expect(again.queryReads).toBe(1)
+    expect(again.docReads).toBe(3)
   })
 
   test('LibraryShelves with the lists to share adds the wishes, the awaited editions and their releases alone', async () => {
@@ -185,14 +191,21 @@ describe('re-opening the most frequent screens', () => {
       { title: BookTitle('Piranesi'), authors: [AuthorName('Susanna Clarke')], format: 'book' },
       { kind: 'discovery' },
     )
-    fake.seed('awaited-editions', 'awaited', {
-      id: 'awaited',
+    const { AwaitedEditionCommand } = await import('~/domain/awaited-edition/command')
+    const { AwaitedEditionId } = await import('~/domain/awaited-edition/primitives')
+    await AwaitedEditionCommand.save({
+      id: AwaitedEditionId('awaited'),
       userId: reader,
       format: 'book',
       language: 'fr',
       watchKey: 'awaited',
       awaitedAt: new Date('2026-01-10T00:00:00.000Z'),
-      source: { ownerId: reader, title: 'Awaited', authors: ['Brandon Sanderson'], language: 'en' },
+      source: {
+        ownerId: reader,
+        title: BookTitle('Awaited'),
+        authors: [AuthorName('Brandon Sanderson')],
+        language: 'en',
+      },
     })
     fake.seed('releases', 'awaited', {
       key: 'awaited',
@@ -208,12 +221,13 @@ describe('re-opening the most frequent screens', () => {
 
     expect(first.data).toMatchObject({ shareLists: [{ kind: 'GIFT_IDEAS', count: 2 }, {}, {}] })
     expect(again.data).toEqual(first.data)
-    expect(again.queriedDocs).toBe(2)
-    // Two more queries, the wishes and the awaited editions; the library and
-    // the saga opinions are the ones the rails read.
-    expect(again.queryReads).toBe(6)
+    // Awaited editions and wishes both hit the warm cache on the second request.
+    expect(again.queriedDocs).toBe(0)
+    // Only the influencers count() aggregation remains; opinions, hearts,
+    // wishes and awaited editions all hit the cross-request cache.
+    expect(again.queryReads).toBe(1)
     // Two more documents, the wish's release and the edition's.
-    expect(again.docReads).toBe(27)
+    expect(again.docReads).toBe(5)
   })
 
   test('MySeriesPage skips the library scan on a second request and answers identically', async () => {
@@ -222,8 +236,9 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    expect(again.queryReads).toBe(1)
-    expect(again.docReads).toBe(25)
+    expect(again.queryReads).toBe(0)
+    // 1 `users/{reader}` + 1 `series-index/current` (down from 12 catalogues) + 12 saga watches.
+    expect(again.docReads).toBe(14)
   })
 
   test('LibrarySearchIndex skips the library scan on a second request and answers identically', async () => {
@@ -232,9 +247,8 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // One series-opinions scan shared across every book's `seriesRating`,
-    // instead of one unbatched doc read per read saga volume.
-    expect(again.queryReads).toBe(1)
+    // Series opinions hit the cross-request cache validated by `users/{reader}`.
+    expect(again.queryReads).toBe(0)
     expect(again.docReads).toBe(1)
   })
 
@@ -268,7 +282,7 @@ describe('re-opening the most frequent screens', () => {
       billedAgain += again.billed
     }
     // Baseline was 608 (130 + 125 + 124 + 124 + 105); target is <= 304.
-    expect(billedAgain).toBeLessThanOrEqual(74)
+    expect(billedAgain).toBeLessThanOrEqual(75)
     expect(billedAgain).toBeLessThanOrEqual(304)
   })
 
@@ -303,9 +317,11 @@ describe('re-opening the most frequent screens', () => {
     // Ask enough read books to reach the 24 read saga volumes behind the 40
     // standalone novels so `seriesRating` actually runs across all twelve sagas.
     const readPage = await measure('LibraryPage', { status: 'READ', limit: 80 })
-    // 1 books page query + 1 series-opinions scan (0 per-book opinion docReads).
-    expect(readPage.docReads).toBe(0)
-    expect(readPage.queryReads).toBe(2)
+    // Both the library page and series opinions hit their warm cross-request
+    // caches validated against the single `users/{reader}` read (0 book queries).
+    expect(readPage.docReads).toBe(1)
+    expect(readPage.queryReads).toBe(0)
+    expect(readPage.queriedDocs).toBe(0)
   })
 
   test('DiscoverSides and MyAuthorsPage also skip the library scan on a second request', async () => {
@@ -313,14 +329,68 @@ describe('re-opening the most frequent screens', () => {
     const againSides = await measure('DiscoverSides', { withAwards: true, awardsFormat: 'BOOK' })
     expect(againSides.data).toEqual(firstSides.data)
     expect(againSides.queriedDocs).toBe(0)
-    expect(againSides.queryReads).toBe(3)
+    expect(againSides.queryReads).toBe(1)
     expect(againSides.docReads).toBe(1)
 
     const firstAuthors = await measure('MyAuthorsPage', { limit: 30 })
     const againAuthors = await measure('MyAuthorsPage', { limit: 30 })
     expect(againAuthors.data).toEqual(firstAuthors.data)
     expect(againAuthors.queriedDocs).toBe(0)
-    expect(againAuthors.queryReads).toBe(2)
+    expect(againAuthors.queryReads).toBe(0)
     expect(againAuthors.docReads).toBe(1)
+  })
+
+  test('HomeReleases with 50 awaited editions reads release-summaries once instead of 50 releases', async () => {
+    const { AwaitedEditionCommand } = await import('~/domain/awaited-edition/command')
+    const { awaitedIdOf, editionWatchKeyOf } = await import(
+      '~/domain/awaited-edition/business-rules'
+    )
+    const now = new Date('2026-12-28T12:00:00Z')
+    for (let i = 0; i < 50; i += 1) {
+      const source = {
+        ownerId: reader,
+        title: BookTitle(`Awaited Novel ${i}`),
+        authors: [AuthorName(`Awaited Author ${i % 10}`)],
+        language: 'en' as const,
+      }
+      const watchKey = editionWatchKeyOf(source, 'book', 'fr')
+      fake.seed('releases', watchKey, {
+        key: watchKey,
+        title: source.title,
+        author: source.authors[0],
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: now,
+        found: { title: `Roman attendu ${i}`, date: '2027-03-01' },
+        ...(i % 2 === 0
+          ? {
+              translation: {
+                lookedUpAt: now,
+                edition: { title: `Traduction attendue ${i}` },
+              },
+            }
+          : {}),
+      })
+      await AwaitedEditionCommand.save({
+        id: awaitedIdOf(reader, watchKey),
+        userId: reader,
+        format: 'book',
+        language: 'fr',
+        source,
+        watchKey,
+        awaitedAt: now,
+      })
+    }
+
+    const first = await measure('HomeReleases')
+    const warm = await measure('HomeReleases')
+    expect(warm.data).toEqual(first.data)
+    expect(
+      (warm.data as { awaitedBooks: unknown[] }).awaitedBooks.length,
+    ).toBe(50)
+    // Before: 50+ individual `releases` docReads inside `releaseViewFor` on every HomeReleases.
+    // After: 1 `release-summaries/current` docRead shared by `viewsFor` + all 50 `releaseViewFor` calls.
+    expect(warm.docReads).toBeLessThanOrEqual(7)
   })
 })

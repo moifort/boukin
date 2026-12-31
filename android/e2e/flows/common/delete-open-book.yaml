@@ -1,5 +1,6 @@
-# Delete the book whose page is open, from its menu, confirming when asked. Ends where the page
-# was opened from.
+# Delete the book whose page is open, from its menu, then confirm. Ends where the page was opened
+# from. The app always asks: no question means the tap missed "Supprimer", a red here rather than a
+# book left behind for the next flows.
 appId: ${APP_ID}
 ---
 - extendedWaitUntil:
@@ -7,13 +8,13 @@ appId: ${APP_ID}
     timeout: 15000
 - tapOn: "Plus d'actions"
 - tapOn: "Supprimer"
-- runFlow:
-    when:
-      visible: "Supprimer ce livre ?"
-    commands:
-      - tapOn:
-          text: "Supprimer"
-          below: "Supprimer ce livre ?"
+- extendedWaitUntil:
+    visible: "Supprimer ce livre ?"
+    timeout: 10000
+- tapOn:
+    text: "Supprimer"
+    below: "Supprimer ce livre ?"
 - extendedWaitUntil:
     notVisible: "Supprimer ce livre ?"
     timeout: 15000
+- evalScript: ${output.holdsBelAmi = false}

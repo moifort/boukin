@@ -7,13 +7,18 @@ import {
   Publisher,
   Synopsis,
 } from '~/domain/book/primitives'
-import type { BookLanguage, CoverUrl as CoverUrlType } from '~/domain/book/types'
+import type {
+  BookLanguage,
+  CoverUrl as CoverUrlType,
+  Publisher as PublisherType,
+} from '~/domain/book/types'
 import type { AudibleRecording, FoundVolume, NarratedWork } from '~/domain/discovery/types'
 import { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle } from '~/domain/shared/primitives'
-import { daysFromRelease } from '~/domain/shared/release-date'
+import { daysFromRelease, SAME_RELEASE_DAYS } from '~/domain/shared/release-date'
 import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { BookTitle as BookTitleType } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
@@ -78,6 +83,7 @@ type AudibleProduct = {
   asin: AudibleAsinType
   releaseDate?: ReleaseDateType
   coverUrl?: CoverUrlType
+  publisher?: PublisherType
 }
 
 /** The recording Audible sells of a book in its language, found by its title
@@ -140,8 +146,8 @@ export const audibleProductTitled = async (
         (!expected || product.language === expected) &&
         slugify(withoutEditionMention(product.title ?? '')) ===
           slugify(withoutEditionMention(title)) &&
-        (product.authors ?? []).some(
-          (contributor) => slugify(contributor.name ?? '') === slugify(author),
+        authorsAmongCredits(creditedNames(product.authors)).some(
+          (name) => slugify(name) === slugify(author),
         ) &&
         (!narrator ||
           (product.narrators ?? []).some(
@@ -154,12 +160,14 @@ export const audibleProductTitled = async (
       if (!asin || !named) return []
       const releaseDate = optionally(product.release_date, ReleaseDate)
       const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+      const publisher = publisherOf(product)
       return [
         {
           asin,
           title: named,
           ...(releaseDate ? { releaseDate } : {}),
           ...(coverUrl ? { coverUrl } : {}),
+          ...(publisher ? { publisher } : {}),
         },
       ]
     })
@@ -186,12 +194,15 @@ type WantedReading = {
   announcedFor?: string
 }
 
-/** How far from the day announced a recording may come out and still be the one
- *  announced: the web is often a few weeks off, a new reading years. */
-const SAME_RELEASE_DAYS = 90
-
 const distanceTo = (announcedFor: string, releaseDate: string | undefined) =>
   releaseDate ? daysFromRelease(releaseDate, announcedFor) : Number.POSITIVE_INFINITY
+
+/** Who brings a recording out. Audible files what it holds a place for under a
+ *  house of its own, « ZZZ - Series Advisor Placeholder », which is nobody. */
+const publisherOf = (product: Product): PublisherType | undefined =>
+  /placeholder/i.test(product.publisher_name ?? '')
+    ? undefined
+    : optionally(product.publisher_name, Publisher)
 
 /** A product described as a recording, when it has a title and is recorded in
  *  that language. */
@@ -204,9 +215,11 @@ const recordingOf = (product: Product, language: BookLanguage): AudibleRecording
     (contributors ?? []).map((contributor) => optionally(contributor.name, make)).filter(isPresent)
   return {
     title,
-    authors: names(product.authors, AuthorName),
+    authors: authorsAmongCredits(creditedNames(product.authors))
+      .map((author) => optionally(author, AuthorName))
+      .filter(isPresent),
     narrators: names(product.narrators, NarratorName).slice(0, MAX_NARRATORS),
-    publisher: optionally(product.publisher_name, Publisher),
+    publisher: publisherOf(product),
     synopsis: optionally(
       plainTextOf(product.publisher_summary ?? product.merchandising_summary),
       Synopsis,
@@ -350,12 +363,14 @@ const describedOf = (product: Product, language: BookLanguage): Described | unde
   if (expected && product.language && product.language !== expected) return undefined
   const releaseDate = optionally(product.release_date, ReleaseDate)
   const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+  const publisher = publisherOf(product)
   return {
     asin,
     title: product.title,
-    author: product.authors?.[0]?.name,
+    author: authorsAmongCredits(creditedNames(product.authors))[0],
     ...(releaseDate ? { releaseDate } : {}),
     ...(coverUrl ? { coverUrl } : {}),
+    ...(publisher ? { publisher } : {}),
   }
 }
 
@@ -465,6 +480,7 @@ const seriesIn = async (
     if (expected && product.language && product.language !== expected) return []
     const date = optionally(product.release_date, ReleaseDate)
     const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+    const publisher = publisherOf(product)
     return [
       {
         number: VolumeNumber(number),
@@ -472,6 +488,7 @@ const seriesIn = async (
         asin: recorded,
         ...(date ? { date } : {}),
         ...(coverUrl ? { coverUrl } : {}),
+        ...(publisher ? { publisher } : {}),
       },
     ]
   })
@@ -486,13 +503,9 @@ const NARRATED_READ = 50
  *  a narrator who recorded nothing this year still shows what they read last. */
 export const NARRATED_KEPT_AT_LEAST = 5
 
-/** A credit Audible lists among the authors though it is not one: the
- *  translator, the preface, the illustrator, as "Mathilde Montier — Translator"
- *  or "Anne Delcourt - traducteur". */
-const isContributorCredit = (name: string) =>
-  /\s[—–]\s|\s-\s*(translator|traducteur|traductrice|übersetzer|übersetzerin|traduttore|traduttrice|traductor|traductora|preface|préface|illustrator|illustrateur|illustratrice|foreword|introduction|editor)\b/i.test(
-    name,
-  )
+/** The names Audible credits, as it wrote them. */
+const creditedNames = (contributors: Contributor[] | undefined): string[] =>
+  (contributors ?? []).flatMap((contributor) => (contributor.name ? [contributor.name] : []))
 
 /** A series name without the store's "[French Edition]" or "(French Edition)". */
 const seriesNameOf = (title: string | undefined) =>
@@ -535,17 +548,17 @@ export const audibleNarratedBy = async (
     const seriesName = seriesNameOf(series?.title)
     const number = Number(series?.sequence)
     const coverUrl = optionally(product.product_images?.['500'], CoverUrl)
+    const publisher = publisherOf(product)
     return [
       {
         title,
         date,
         asin,
-        authors: (product.authors ?? [])
-          .map((author) => author.name)
-          .filter((author): author is string => !!author && !isContributorCredit(author))
+        authors: authorsAmongCredits(creditedNames(product.authors))
           .map((author) => optionally(author, AuthorName))
           .filter(isPresent),
         ...(coverUrl ? { coverUrl } : {}),
+        ...(publisher ? { publisher } : {}),
         ...(seriesName ? { seriesName } : {}),
         ...(seriesName && Number.isInteger(number) && number > 0
           ? { volume: VolumeNumber(number) }

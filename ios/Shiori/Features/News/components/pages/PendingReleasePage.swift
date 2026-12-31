@@ -29,7 +29,7 @@ struct PendingReleasePage: View {
                     .padding(.bottom, 32)
             }
         }
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

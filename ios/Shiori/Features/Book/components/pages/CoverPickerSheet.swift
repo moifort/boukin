@@ -23,7 +23,7 @@ struct CoverPickerSheet: View {
     @State private var errorMessage: String?
 
     private static let coverWidth: CGFloat = 96
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3)
+    @Environment(\.coverGridSize) private var gridSize
 
     var body: some View {
         NavigationStack {
@@ -73,7 +73,7 @@ struct CoverPickerSheet: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 32)
             } else {
-                LazyVGrid(columns: columns, spacing: 22) {
+                LazyVGrid(columns: gridSize.pickerItems, spacing: 22) {
                     ForEach(offered) { choice in
                         tile(choice)
                     }
@@ -108,7 +108,7 @@ struct CoverPickerSheet: View {
             picked = choice.url
         } label: {
             VStack(spacing: 8) {
-                BookCover(book: book(drawnWith: choice.url), width: Self.coverWidth, showsFormatBadge: false)
+                BookCover(book: book(drawnWith: choice.url), width: Self.coverWidth * gridSize.pickerScale, showsAudioTag: false)
                     .overlay(alignment: .bottom) {
                         if choice.isCurrent {
                             Text("Actuelle")
@@ -133,7 +133,7 @@ struct CoverPickerSheet: View {
                                 .frame(width: 26, height: 26)
                                 .background(Color.accentColor, in: Circle())
                                 // A ring in the sheet's own background lifts the
-                                // disc off the cover's corner, as on `CoverBadge`.
+                                // disc off the cover's corner.
                                 .overlay(Circle().strokeBorder(Color(.systemGroupedBackground), lineWidth: 2.5))
                                 .offset(x: 8, y: -8)
                                 .transition(.scale.combined(with: .opacity))

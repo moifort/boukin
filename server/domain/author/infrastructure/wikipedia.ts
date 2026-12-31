@@ -79,7 +79,11 @@ const summaryPortrait = async ({
     })
     if (response.status === 404) return undefined
     if (!response.ok) {
-      logger.warn('Wikipedia summary lookup failed', { wiki, title, status: response.status })
+      logger.warn('Wikipedia summary lookup failed', {
+        wiki,
+        typed: { title },
+        status: response.status,
+      })
       return undefined
     }
     const summary = (await response.json()) as Summary
@@ -88,8 +92,9 @@ const summaryPortrait = async ({
     return source ? PortraitUrl(source) : undefined
   } catch (error) {
     // Running out of time is the cutoff above doing its job, not a failure to look into.
-    if (isTimeout(error)) logger.info('Wikipedia summary lookup timed out', { wiki, title })
-    else logger.warn('Wikipedia summary lookup failed', { error, wiki, title })
+    if (isTimeout(error))
+      logger.info('Wikipedia summary lookup timed out', { wiki, typed: { title } })
+    else logger.warn('Wikipedia summary lookup failed', { error, wiki, typed: { title } })
     return undefined
   }
 }

@@ -48,12 +48,16 @@ export const openLibraryPortraitOf = async (
     const photo = await probeOpenLibraryImage(url, signal)
     if (photo === 'missing') return undefined
     if (photo === 'found') return PortraitUrl(url)
-    logger.warn('Open Library author photo lookup failed', { name, status: photo.status })
+    logger.warn('Open Library author photo lookup failed', {
+      typed: { name },
+      status: photo.status,
+    })
     return undefined
   } catch (error) {
     // Running out of time is the cutoff above doing its job, not a failure to look into.
-    if (isTimeout(error)) logger.info('Open Library author photo lookup timed out', { name })
-    else logger.warn('Open Library author photo lookup failed', { error, name })
+    if (isTimeout(error))
+      logger.info('Open Library author photo lookup timed out', { typed: { name } })
+    else logger.warn('Open Library author photo lookup failed', { error, typed: { name } })
     return undefined
   }
 }

@@ -1,0 +1,14 @@
+# Enlarges a year of a Statistics page, one's own or a friend's: its folded covers are too small to
+# aim at, so they carry no title and open nothing until the year is enlarged (iOS b7930f58, ported
+# by 9300d07c). The year's figure is the button. YEAR is the year; its covers then carry their
+# book's title.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element: "Livres lus, année par année"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "${YEAR}"
+    direction: DOWN
+    centerElement: true
+- tapOn: "${YEAR}"

@@ -121,8 +121,8 @@ enum Showcase {
         /// The volume after the last read, picked up that many days ago.
         var readingSince: Double?
         var listeningProgress: Int?
-        /// The next volume announced, that many days from today.
-        var announced: (number: Int, title: String?, inDays: Int)?
+        /// The next volume announced, that many days from today, and by whom.
+        var announced: (number: Int, title: String?, inDays: Int, by: String)?
         /// The last volume out, that many days ago, when it is news.
         var outDaysAgo: Int?
         var rating: Double?
@@ -182,7 +182,7 @@ enum Showcase {
             id: "one-piece", name: "One Piece", authors: ["Eiichirō Oda"], format: .manga,
             publisher: local("Glénat", "Viz Media"), genre: .adventure, subgenres: ["Shōnen", "Pirates"], pages: 208,
             published: 113, owned: 10, read: 8, readBetween: (500, 20), readingSince: 30,
-            announced: (114, nil, 68), rating: 5, favorite: true, slug: "one-piece",
+            announced: (114, nil, 68, local("Glénat", "Viz Media")), rating: 5, favorite: true, slug: "one-piece",
             firstPublishedIn: 1997,
             description: local(
                 """
@@ -209,7 +209,7 @@ enum Showcase {
             format: .manga, publisher: local("Pika", "Kodansha"), genre: .adventure,
             subgenres: [local("Sport", "Sports"), "Shōnen"],
             pages: 192, published: 34, owned: 8, read: 6, readBetween: (610, 25),
-            announced: (35, nil, 40), rating: 4, slug: "blue-lock", firstPublishedIn: 2018
+            announced: (35, nil, 40, local("Pika", "Kodansha")), rating: 4, slug: "blue-lock", firstPublishedIn: 2018
         ),
         Saga(
             id: "dungeon-crawler-carl", name: "Dungeon Crawler Carl", authors: ["Matt Dinniman"],
@@ -227,7 +227,7 @@ enum Showcase {
                 ]
             ),
             published: heroIsDungeonCrawlerCarl ? 6 : 5, owned: 5, read: 5, readBetween: (300, 1),
-            announced: heroIsDungeonCrawlerCarl ? nil : (6, nil, 12),
+            announced: heroIsDungeonCrawlerCarl ? nil : (6, nil, 12, local("Lorestone", "Ace")),
             outDaysAgo: heroIsDungeonCrawlerCarl ? 4 : nil,
             rating: 5, favorite: true, slug: "dcc", firstPublishedIn: 2020,
             description: local(

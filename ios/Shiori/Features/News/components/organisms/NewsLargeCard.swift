@@ -62,10 +62,10 @@ struct NewsCardRow: View {
 /// side, what happened at its foot, as the covers of a rail say it; beside
 /// it the person it is shown for in a pill with a chevron, which opens them —
 /// the Amis tab narrowed to a friend, an author's or a narrator's page —
-/// then the author, the title, the outlined tags — how long is left, "Audio", a foreign
-/// language — and at the foot "+ Ajouter", or "Ajouté" for a book the
-/// reader holds already. A
-/// release's day sits in the corner as a calendar leaf.
+/// then the author, the title, the outlined tags — how long is left, "Audio",
+/// a foreign language —, who announces a release to come in plain text after
+/// them, and at the foot "+ Ajouter", or "Ajouté" for a book the reader holds
+/// already. A release's day sits in the corner as a calendar leaf.
 struct NewsLargeCard: View {
     let item: NewsShelfItem
     var isWished = false
@@ -134,9 +134,10 @@ struct NewsLargeCard: View {
                     .lineLimit(2)
                     .layoutPriority(1)
                     .padding(.trailing, day == nil ? 0 : Self.leafRoom)
-                if !tags.isEmpty {
+                if !tags.isEmpty || item.announcer != nil {
                     HStack(spacing: 6) {
                         ForEach(tags, id: \.self) { OutlinedTag(text: $0, isFrosted: false) }
+                        if let announcer = item.announcer { AnnouncerName(name: announcer) }
                     }
                     .padding(.top, 4)
                 }
@@ -167,7 +168,7 @@ struct NewsLargeCard: View {
         .animation(.smooth, value: wishes.isTurnedDown(card))
         .clipShape(.rect(cornerRadius: 18))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text([item.person, card.cover.title, item.word].compactMap(\.self).joined(separator: ", ")))
+        .accessibilityLabel(Text([item.person, card.cover.title, item.word, item.announcer].compactMap(\.self).joined(separator: ", ")))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -201,6 +202,9 @@ struct NewsCardButtons: View {
     var size: AddMenuButton<EmptyView>.Size = .card
     let onAction: (NewsAction) async -> Void
 
+    /// « Ne pas partager », ticked in the menu.
+    @State private var hidden = false
+
     private var isTurnedDown: Bool { wishes.isTurnedDown(card) }
     private var done: TakenState? { wishes.state(of: card, isWished: isWished) }
     /// On a page of its own nothing leaves.
@@ -231,14 +235,19 @@ struct NewsCardButtons: View {
             size: size == .page ? .page : .card,
             done: done,
             refusals: wishes.refusals(of: card),
-            onUndo: done == .owned ? nil : { act(.undo(card, isWished: isWished)) },
+            onUndo: done == .owned ? nil : {
+                // A choice taken back takes its tick with it.
+                hidden = false
+                act(.undo(card, isWished: isWished))
+            },
             leaving: isLeaving ? .init { act(.hide(card)) } : nil
         ) {
             BookAddMenuItems(
                 formats: formats,
                 owned: false,
                 awaitable: awaitable,
-                onAdd: { status, format in await onAction(.add(card, status, format)) },
+                hidden: $hidden,
+                onAdd: { status, format, hidden in await onAction(.add(card, status, format, hidden: hidden)) },
                 onAwait: { format in act(.awaitEdition(card, format)) },
                 onWish: { format in await onAction(.wish(card, format)) },
                 wishable: wishable
@@ -281,6 +290,11 @@ struct NewsCardButtons: View {
         switch card {
         case let .suggestion(suggestion): return suggestion.awaitableFormats
         case let .award(winner): return winner.awaitableFormats
+        // A friend's book in another language: its recording in the app's, or
+        // its translation when it is drawn. In the app's, its page offers it.
+        case let .friend(move):
+            guard let language = move.lead.language, language != BookLanguage.app else { return [] }
+            return move.lead.format.isDrawn ? [.book] : [.book, .audiobook]
         default: break
         }
         guard let language = card.cover.language, language.isForeign else { return [] }

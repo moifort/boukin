@@ -32,7 +32,8 @@ extension Wish {
         Wish(
             id: "dune", title: "Dune", authors: ["Frank Herbert"], format: .book, language: .fr,
             seriesName: "Dune", volume: 1, coverURL: cover("9782266320481"), isbn13: nil, genre: .scienceFiction,
-            origin: .scan, originLabel: "@lecturesdelea", friendId: nil, wishedAt: .now.addingTimeInterval(-5 * 86400)
+            origin: .scan, originLabel: "@lecturesdelea", friendId: nil, wishedAt: .now.addingTimeInterval(-5 * 86400),
+            sharedOn: .tiktok
         ),
         Wish(
             id: "project-hail-mary", title: "Projet Dernière Chance", authors: ["Andy Weir"], format: .book,

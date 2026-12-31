@@ -45,8 +45,8 @@ import type {
   ReadKindleTitle,
 } from '~/domain/kindle/types'
 import { SeriesUseCase } from '~/domain/series/use-case'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import type { UserId } from '~/domain/shared/types'
-import { config } from '~/system/config'
 import { createLogger } from '~/system/logger'
 import { isSubscriptionRequired } from '~/system/subscriber-gate'
 import { openedConnection } from '~/utils/amazon-connection'
@@ -407,8 +407,7 @@ const drawnKindleBooksOf = async (
  *  call and the calls side by side.
  *
  *  A call that fails costs its titles their reading, not the import: they fall
- *  back on the patterns, and are read again next time since nothing was kept.
- *  The stubbed dev server never calls the model. */
+ *  back on the patterns, and are read again next time since nothing was kept. */
 const readingsOf = async (
   titles: readonly KindleTitle[],
   now = new Date(),
@@ -424,7 +423,7 @@ const readingsOf = async (
     const read = known.get(title.asin)
     return read?.amazonTitle !== title.title || read.format === undefined
   })
-  if (unread.length === 0 || (import.meta.dev && config().scanStub)) return known
+  if (unread.length === 0) return known
 
   const batches = Array.from({ length: Math.ceil(unread.length / TITLES_PER_CALL) }, (_, index) =>
     unread.slice(index * TITLES_PER_CALL, (index + 1) * TITLES_PER_CALL),
@@ -436,7 +435,7 @@ const readingsOf = async (
           batch.map((title) => ({
             asin: title.asin,
             title: title.title,
-            author: title.authors[0],
+            author: authorsAmongCredits(title.authors)[0],
           })),
         )
         return value.books ?? []

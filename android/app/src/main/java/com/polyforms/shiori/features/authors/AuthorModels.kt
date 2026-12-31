@@ -90,6 +90,8 @@ data class AuthorWork(
      * author's or a narrator's rail, whose works are out.
      */
     val date: String? = null,
+    /** The drawn format the server names, for an album, a comic or a manga announced. Null on a rail, whose works say no format. */
+    val drawnFormat: BookFormat? = null,
 ) {
     val id: String get() = title
 

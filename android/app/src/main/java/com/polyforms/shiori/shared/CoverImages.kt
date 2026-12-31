@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -106,6 +107,12 @@ sealed interface CoverEffect {
 
     /** `blur` is in dp of the frame; the fade runs from `fadeStart` to `fadeEnd` of its height. */
     data class Melt(val blur: Int, val fadeStart: Double, val fadeEnd: Double, val dimming: Double) : CoverEffect
+
+    /**
+     * The strip a mosaic cover's mark sits on (`CoverFoot`): the cover's last rows melted, one small
+     * image for every grid size, stretched to the foot.
+     */
+    data object Foot : CoverEffect
 }
 
 /**
@@ -114,7 +121,13 @@ sealed interface CoverEffect {
  * scrolled page is paid on every frame, which is what made the iOS home lag on 2026-11-01.
  */
 @Composable
-fun CoverEffectImage(url: String, effect: CoverEffect, modifier: Modifier = Modifier, fallback: @Composable () -> Unit = {}) {
+fun CoverEffectImage(
+    url: String,
+    effect: CoverEffect,
+    modifier: Modifier = Modifier,
+    colorFilter: ColorFilter? = null,
+    fallback: @Composable () -> Unit = {},
+) {
     var failed by remember(url) { mutableStateOf(false) }
     if (failed) {
         Box(modifier) { fallback() }
@@ -122,7 +135,7 @@ fun CoverEffectImage(url: String, effect: CoverEffect, modifier: Modifier = Modi
     }
     val context = LocalContext.current
     val key = CoverImages.key(url)
-    // A melt is baked for the frame it is drawn in, a dp to a pixel; a wash fits any frame.
+    // A melt is baked for the frame it is drawn in, a dp to a pixel; a wash and a foot fit any frame.
     var canvas by remember { mutableStateOf(if (effect is CoverEffect.Melt) IntSize.Zero else IntSize(1, 1)) }
     val density = LocalDensity.current
     val measured = if (effect is CoverEffect.Melt) {
@@ -138,8 +151,12 @@ fun CoverEffectImage(url: String, effect: CoverEffect, modifier: Modifier = Modi
     } else {
         val request = remember(key, effect, canvas) {
             val transformation = CoverEffectTransformation(effect, canvas.width, canvas.height, CoverEffectStore(context.cacheDir.resolve("cover-effects"), key))
-            // The source: iOS's 120 pixels for a wash, half as much again as the frame for a melt.
-            val source = if (effect is CoverEffect.Melt) maxOf(canvas.width, canvas.height) * 3 / 2 else 120
+            // The source: iOS's 120 pixels for a wash and 180 for a foot, half as much again as the frame for a melt.
+            val source = when (effect) {
+                is CoverEffect.Melt -> maxOf(canvas.width, canvas.height) * 3 / 2
+                CoverEffect.Foot -> 180
+                CoverEffect.Backdrop -> 120
+            }
             ImageRequest.Builder(context)
                 .data(url)
                 .memoryCacheKey("$key@${transformation.cacheKey}")
@@ -157,7 +174,8 @@ fun CoverEffectImage(url: String, effect: CoverEffect, modifier: Modifier = Modi
                 painter,
                 null,
                 Modifier.matchParentSize(),
-                contentScale = if (effect is CoverEffect.Melt) ContentScale.FillBounds else ContentScale.Crop,
+                contentScale = if (effect == CoverEffect.Backdrop) ContentScale.Crop else ContentScale.FillBounds,
+                colorFilter = colorFilter,
             )
         }
     }

@@ -42,7 +42,7 @@ struct ReadingFeatureCard: View {
                 BookCover(
                     book: book,
                     width: Self.coverWidth,
-                    showsFormatBadge: false,
+                    showsAudioTag: false,
                     minHeight: leadHeight + Self.actionsSpacing + actionsHeight
                         + Self.verticalPadding * 2,
                     cornerRadius: 0

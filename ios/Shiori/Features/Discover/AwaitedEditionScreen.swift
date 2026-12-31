@@ -12,6 +12,7 @@ struct AwaitedEditionScreen: View {
     @State private var choosesCover = false
     @State private var viewModel: AwaitedEditionViewModel
     @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var editsRecommendation = false
     @State private var openedRecommender: Recommender?
     @State private var portrait: RecommenderPortrait
     @Environment(KnownPeople.self) private var known: KnownPeople?
@@ -36,17 +37,28 @@ struct AwaitedEditionScreen: View {
         _viewModel = State(initialValue: AwaitedEditionViewModel(edition: edition, client: client))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        // Its opener may be gone by then: the page gives the edition up itself.
+        onStop = nil
+        coverClient = page.coverClient
+        _portrait = State(initialValue: page.portrait)
+        _viewModel = State(initialValue: page.viewModel)
+    }
+
     var body: some View {
         AwaitedEditionPage(
             edition: viewModel.edition,
             shown: viewModel.shown,
-            storeURL: viewModel.storeURL,
+            store: viewModel.store,
             storeAnswer: viewModel.storeAnswer,
             isDescribing: viewModel.isDescribing,
             added: viewModel.added,
             taken: viewModel.taken,
             refusals: viewModel.refusals,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
@@ -56,8 +68,8 @@ struct AwaitedEditionScreen: View {
             switch action {
             case .close:
                 dismiss()
-            case let .add(addition):
-                await viewModel.add(addition)
+            case let .add(addition, hidden):
+                await viewModel.add(addition, hidden: hidden)
             case .undoAdd:
                 await viewModel.undoAdd()
             case .stopAwaiting:
@@ -75,13 +87,21 @@ struct AwaitedEditionScreen: View {
                 openedFromSaga = viewModel.saga.destination.map { .saga($0) }
             case .chooseCover:
                 choosesCover = true
+            case .editRecommendation:
+                editsRecommendation = true
             case let .openRecommender(recommender):
                 openedRecommender = recommender.resolved(among: Recommender.friendsKept)
             }
         }
+        .putsAway("awaited-\(viewModel.edition.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .opensRecommender($openedRecommender, portrait: portrait)
-        .task { await portrait.load(name: viewModel.edition.recommender?.accountName) }
-        .task { known?.recognize([viewModel.edition.recommendedBy]) }
+        .task(id: viewModel.edition.recommender) {
+            known?.recognize([viewModel.edition.recommendedBy])
+            await portrait.load(name: viewModel.edition.recommender?.accountName)
+        }
+        .sheet(isPresented: $editsRecommendation) {
+            RecommendationSheet(current: viewModel.edition.recommendation, onSave: viewModel.setRecommendation)
+        }
         .task { await viewModel.describe() }
         .releaseCoverPicker(
             isPresented: $choosesCover,
@@ -91,7 +111,10 @@ struct AwaitedEditionScreen: View {
             onChosen: viewModel.drawCover
         )
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
-        .reloadsOnWideChange { await viewModel.loadSaga() }
+        .reloadsOnWideChange {
+            await viewModel.loadSaga()
+            await viewModel.saga.refresh()
+        }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .alert(
             "Action impossible",

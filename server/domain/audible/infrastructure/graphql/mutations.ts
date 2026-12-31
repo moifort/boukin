@@ -150,6 +150,12 @@ builder.mutationFields((t) => ({
           '`BAD_USER_INPUT` when neither names an edition.',
         deprecationReason: DEPRECATED_EDITION_LANGUAGE,
       }),
+      hidden: t.arg.boolean({
+        required: false,
+        description:
+          'Whether the reader keeps the volume from their friends, from the moment it ' +
+          'is catalogued. Absent, it is shared.',
+      }),
     },
     resolve: async (_root, args, context) => {
       const { saga, language } = seriesReferenceOf(args.seriesId, args.language ?? undefined)
@@ -158,6 +164,7 @@ builder.mutationFields((t) => ({
         saga,
         volume: args.volume,
         language,
+        hidden: args.hidden ?? false,
       }).catch(audibleUnavailable)
       const book = match(result)
         .with('not-connected', notConnected)

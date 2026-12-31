@@ -138,6 +138,39 @@ struct LibrarySearchViewModelTests {
         #expect(!index.isReady)
     }
 
+    @Test func theNextAccountAsksForItsOwnIndex() async {
+        let calls = Calls()
+        let released = Flag()
+        let covers = LibrarySearchClient.answering(shelf).covers
+        let client = LibrarySearchClient(
+            index: {
+                calls.record("index")
+                guard calls.all.count == 1 else { return [shelf[1]] }
+                // An answer already on its way, which no cancellation calls back.
+                while !released.isOn {
+                    await withCheckedContinuation { waited in
+                        DispatchQueue.global().asyncAfter(deadline: .now() + 0.01) { waited.resume() }
+                    }
+                }
+                return [shelf[0]]
+            },
+            covers: covers
+        )
+        let index = isolatedIndex(client)
+        let signedOut = Task { await index.refreshIfNeeded() }
+        await eventually { calls.all.count == 1 }
+
+        index.forget()
+        let next = Task { await index.refreshIfNeeded() }
+        await eventually { index.isReady }
+        #expect(index.entries.map(\.book.id) == ["vent"])
+
+        released.isOn = true
+        await signedOut.value
+        await next.value
+        #expect(index.entries.map(\.book.id) == ["vent"])
+    }
+
     @Test func filtersCombineAndAStatusTogglesOff() async {
         let index = await SearchFixtures.readyIndex(shelf)
         let viewModel = LibrarySearchViewModel(index: index, client: serving(), recents: recents(), coverDelay: .zero)

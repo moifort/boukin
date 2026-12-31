@@ -101,6 +101,8 @@ data class UpcomingRelease(
      * filters on. Null in a snapshot kept before the server said it.
      */
     val favoriteAuthor: Boolean? = null,
+    /** Who announces it: the platform for a recording, the publishing house for a book. Null once out, and when nobody is known. */
+    val announcer: String? = null,
 ) {
     /** A favourite author's, as the server tells it. */
     val isFavoriteAuthor: Boolean get() = favoriteAuthor == true
@@ -213,4 +215,6 @@ data class NewsOpening(
     /** What the friends liked and the reader does not hold, in the server's order: "Ils ont aimé". */
     val liked: List<FeedEvent> = emptyList(),
     val missingFavorites: MissingFavorites = MissingFavorites(),
+    /** What Goodreads' readers voted for, in the server's order. */
+    val readersChoice: List<com.polyforms.shiori.features.discover.AwardWinner> = emptyList(),
 )

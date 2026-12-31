@@ -47,6 +47,18 @@ struct AwardWinnerScreen: View {
         return taken
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        others = page.others
+        client = page.client
+        onTurnedDown = page.onTurnedDown
+        coverClient = page.coverClient
+        _viewModel = State(initialValue: page.viewModel)
+        _choices = State(initialValue: page.choices)
+    }
+
     var body: some View {
         AwardWinnerPage(
             winner: viewModel.winner,
@@ -54,7 +66,7 @@ struct AwardWinnerScreen: View {
             storeURL: viewModel.storeURL,
             others: others.filter { $0.id != viewModel.winner.id },
             isDescribing: viewModel.isDescribing,
-            sagaVolumes: viewModel.saga.volumes,
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             showsClose: closing.showsCloseButton,
@@ -71,6 +83,7 @@ struct AwardWinnerScreen: View {
             case let .openSagaLacking(volume): openedFromSaga = .lacking(volume)
             }
         }
+        .putsAway("award-\(viewModel.winner.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .alert(
             "Action impossible",
             isPresented: Binding(get: { viewModel.actionError != nil }, set: { if !$0 { viewModel.actionError = nil } })
@@ -83,6 +96,7 @@ struct AwardWinnerScreen: View {
         .discoveryTips([.awaitAudioToAdd])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

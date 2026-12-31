@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,37 +33,49 @@ fun WishScreen(
     client: WishlistClient = WishlistClient.live,
     discover: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: WishViewModel = remember(wish.id) { WishViewModel(wish, client, discover) },
+    portrait: RecommenderPortrait = remember(wish.id) { RecommenderPortrait() },
 ) {
-    val viewModel = remember(wish.id) { WishViewModel(wish, client, discover) }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
+    var editsRecommendation by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     val known = LocalKnownPeople.current
-    val portrait = remember(wish.id) { RecommenderPortrait() }
     val openRecommender = rememberRecommenderOpener(portrait)
-    LaunchedEffect(wish.id) { portrait.load(wish.recommender?.accountName) }
-    LaunchedEffect(wish.id) { known?.recognize(listOf(wish.recommendedBy)) }
+    val recommender = viewModel.wish.recommender
+    LaunchedEffect(recommender) {
+        known?.recognize(listOf(viewModel.wish.recommendedBy))
+        portrait.load(recommender?.accountName)
+    }
+    PutsAway("wish-${wish.id}", viewModel.shown, page = { WishScreen(wish, client, discover, coverClient, viewModel, portrait) }) {
     WishPage(
         wish = viewModel.wish,
         shown = viewModel.shown,
-        storeURL = viewModel.storeURL,
+        store = viewModel.store,
         isDescribing = viewModel.isDescribing,
-        onAdd = { status -> if (viewModel.add(status)) navigator.pop() },
+        onAdd = { status, hidden -> if (viewModel.add(status, hidden)) navigator.pop() },
         onRemove = { if (viewModel.remove()) navigator.pop() },
         onChooseCover = { choosesCover = true },
-        sagaVolumes = viewModel.saga.volumes,
+        onEditRecommendation = { editsRecommendation = true },
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
         onOpenSaga = { viewModel.saga.open(viewModel.saga.destination, navigator) },
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
-        recommenderAvatar = known?.avatar(wish.recommendedBy),
+        recommenderAvatar = known?.avatar(viewModel.wish.recommendedBy),
         recommenderPortrait = portrait.url,
         onOpenRecommender = { openRecommender(it.resolved(Recommender.friendsKept)) },
     )
+    }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)
+    }
+    if (editsRecommendation) {
+        RecommendationSheet(viewModel.wish.recommendation, onDismiss = { editsRecommendation = false }, onSave = viewModel::setRecommendation)
     }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

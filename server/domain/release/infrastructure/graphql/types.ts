@@ -8,7 +8,7 @@ import {
   GenreEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
-import { releaseViewOf } from '~/domain/release/business-rules'
+import { releaseAnnouncerOf, releaseSellerOf, releaseViewOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
 import { builder, type GraphQLContext } from '~/domain/shared/graphql/builder'
@@ -34,6 +34,30 @@ const ReleaseSeriesType = builder
         resolve: (series) => series.volume ?? null,
       }),
     }),
+  })
+
+const ReleaseSellerType = builder
+  .objectRef<NonNullable<ReturnType<typeof releaseSellerOf>>>('ReleaseSeller')
+  .implement({
+    description: 'A platform or a publishing house a release is ordered from.',
+    fields: (t) => ({
+      name: t.string({
+        description: 'Its name, as the button that opens it says it: « Kobo », « Lizzie ».',
+        resolve: (seller) => seller.name,
+      }),
+      url: t.string({
+        description: 'The book’s own page there, read before it was kept.',
+        resolve: (seller) => seller.url,
+      }),
+    }),
+  })
+
+/** Its page on Amazon, or on Audible in the store of its language. A view kept
+ *  in a read model may predate `storeIsbn13`. */
+const ownStoreUrlOf = (view: ReleaseView): string | undefined =>
+  storeUrlOf(view.releaseFormat, view.editionLanguage, {
+    asin: view.asin,
+    isbn13: view.found?.isbn13 ?? view.storeIsbn13,
   })
 
 export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
@@ -107,13 +131,27 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
       resolve: async (view, _args, { userId }) => {
         const asin = view.releaseFormat === 'audiobook' ? view.asin : undefined
         const own = asin ? await AudibleQuery.recordingUrlOf(userId, asin) : undefined
-        if (own) return own
-        // A view kept in a read model may predate `storeIsbn13`.
-        const isbn13 = view.found?.isbn13 ?? view.storeIsbn13
-        return (
-          storeUrlOf(view.releaseFormat, view.editionLanguage, { asin: view.asin, isbn13 }) ?? null
-        )
+        return own ?? ownStoreUrlOf(view) ?? null
       },
+    }),
+    seller: t.field({
+      type: ReleaseSellerType,
+      nullable: true,
+      description:
+        'Where to order it when `storeUrl` has nothing: another platform, or the house that ' +
+        'publishes it. Null as soon as Audible or Amazon sells it, and while no page of it ' +
+        'was found.',
+      resolve: async (view, _args, context) =>
+        view.asin || ownStoreUrlOf(view)
+          ? null
+          : (releaseSellerOf(view, await languageOfReader(context)) ?? null),
+    }),
+    announcer: t.string({
+      nullable: true,
+      description:
+        'Who announced it, as its cover names them while it is still to come: « Audible », ' +
+        'another platform, or its publishing house. Null once out, and when nobody is known.',
+      resolve: (view) => releaseAnnouncerOf(view) ?? null,
     }),
     series: t.field({
       type: ReleaseSeriesType,
@@ -170,7 +208,7 @@ export const releaseViewFor = async (
   context: Pick<GraphQLContext, 'event' | 'userId'>,
 ): Promise<ReleaseView> => {
   const [releases, language, audibleOnly] = await Promise.all([
-    ReleaseQuery.sparseByKeys([shown.key]),
+    ReleaseQuery.viewOverlays([shown.key]),
     languageOfReader(context),
     UserQuery.isAudibleOnly(context.userId),
   ])

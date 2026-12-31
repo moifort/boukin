@@ -1,6 +1,12 @@
+import { authorKeyOf } from '~/domain/author/primitives'
 import { editionWatchKeyOf, stateOf } from '~/domain/awaited-edition/business-rules'
 import type { AwaitedState, FoundEdition } from '~/domain/awaited-edition/types'
 import { AwardWorkKey } from '~/domain/award/primitives'
+import {
+  READERS_CHOICE,
+  READERS_CHOICE_YEAR,
+  type ReadersChoiceEntry,
+} from '~/domain/award/readers-choice'
 import {
   type Award,
   type AwardCategory,
@@ -10,9 +16,11 @@ import {
   AWARDS,
   type AwardWorkKey as AwardWorkKeyType,
   type FoundWinners,
+  type ReadersChoiceCategory,
 } from '~/domain/award/types'
 import { type WinnerEntry, WINNERS } from '~/domain/award/winners'
 import { shelfKeyOf } from '~/domain/book/business-rules'
+import { CoverUrl } from '~/domain/book/primitives'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat } from '~/domain/discovery/types'
@@ -116,7 +124,9 @@ export const worksOf = (
     Math.min(
       ...work.mentions
         .filter((mention) => mention.year === latestYearOf(work))
-        .map((mention) => awards.indexOf(mention.award)),
+        .flatMap((mention) =>
+          mention.award === 'goodreads' ? [] : [awards.indexOf(mention.award)],
+        ),
     )
   return [...works.values()].sort(
     (left, right) =>
@@ -128,15 +138,22 @@ export const worksOf = (
 
 const latestYearOf = (work: AwardedWork) => work.mentions[0]?.year ?? 0
 
-/** The genres with awards, ranked by how much of each the reader has read or is
- *  reading — a book rated four or five stars counting twice — the one read most
- *  recently first on a tie. Only those past `MIN_GENRE_WEIGHT`. */
-export const genresOf = (
-  books: readonly Pick<Book, 'genre' | 'status' | 'rating' | 'finishedAt' | 'statusChangedAt'>[],
-): Genre[] => {
+type GenreBook = Pick<Book, 'genre' | 'status' | 'rating' | 'finishedAt' | 'statusChangedAt'>
+
+/** The genres with awards, ranked by how much of each the reader reads. Only
+ *  those past `MIN_GENRE_WEIGHT`. */
+export const genresOf = (books: readonly GenreBook[]): Genre[] =>
+  rankedGenresOf(books)
+    .filter(({ genre, weight }) => AWARDS_BY_GENRE[genre] && weight >= MIN_GENRE_WEIGHT)
+    .map(({ genre }) => genre)
+
+/** Every genre the reader has read or is reading, ranked by how much — a book
+ *  rated four or five stars counting twice — the one read most recently first
+ *  on a tie. */
+const rankedGenresOf = (books: readonly GenreBook[]): { genre: Genre; weight: number }[] => {
   const weights = new Map<Genre, { weight: number; latest: number }>()
   for (const book of books) {
-    if (!book.genre || !AWARDS_BY_GENRE[book.genre]) continue
+    if (!book.genre) continue
     if (book.status !== 'read' && book.status !== 'reading') continue
     const entry = weights.get(book.genre) ?? { weight: 0, latest: 0 }
     entry.weight += (book.rating ?? 0) >= 4 ? 2 : 1
@@ -145,9 +162,79 @@ export const genresOf = (
     weights.set(book.genre, entry)
   }
   return [...weights.entries()]
-    .filter(([, { weight }]) => weight >= MIN_GENRE_WEIGHT)
     .sort(([, left], [, right]) => right.weight - left.weight || right.latest - left.latest)
-    .map(([genre]) => genre)
+    .map(([genre, { weight }]) => ({ genre, weight }))
+}
+
+/** The reader's genres each category of the readers' vote answers for. The
+ *  debut novel and the audiobook crown a book of any genre. */
+const GENRES_OF_CATEGORY: Record<ReadersChoiceCategory, readonly Genre[]> = {
+  fiction: ['literary-fiction'],
+  'historical-fiction': ['historical-fiction'],
+  'mystery-thriller': ['thriller', 'crime'],
+  romance: ['romance'],
+  romantasy: ['fantasy', 'romance'],
+  fantasy: ['fantasy'],
+  'science-fiction': ['science-fiction'],
+  horror: ['horror'],
+  'debut-novel': [],
+  audiobook: [],
+  'young-adult-fantasy': ['fantasy', 'science-fiction'],
+  'young-adult-fiction': [],
+  nonfiction: ['essay'],
+  memoir: ['biography'],
+  'history-biography': ['history', 'biography'],
+}
+
+/** A book the readers' vote crowned, and whether it only follows on earlier
+ *  volumes. */
+export type ReadersChoiceWork = AwardedWork & { isSequel: boolean }
+
+/** The books the latest readers' vote crowned, each once with every category
+ *  it won, in the vote's order. */
+export const readersChoiceWorksOf = (
+  entries: readonly ReadersChoiceEntry[] = READERS_CHOICE,
+  year = READERS_CHOICE_YEAR,
+): ReadersChoiceWork[] =>
+  entries.map((entry) => ({
+    key: AwardWorkKey(shelfKeyOf(entry.title, entry.author)),
+    title: BookTitle(entry.title),
+    authors: [AuthorName(entry.author)],
+    language: 'en',
+    mentions: entry.categories.map((category) => ({ award: 'goodreads', year, category })),
+    coverUrl: CoverUrl(entry.coverUrl),
+    isSequel: entry.isSequel ?? false,
+  }))
+
+/** The readers' vote as one reader is shown it: the genres they read most
+ *  first, the others in the vote's order. A sequel is shown only to who holds
+ *  a series of its author's they did not drop: an eighth volume is no way into
+ *  a series. The author rather than the series' name, which changes with the
+ *  language. */
+export const readersChoiceFor = (
+  works: readonly ReadersChoiceWork[],
+  books: readonly (GenreBook & Pick<Book, 'authors' | 'series'>)[],
+): ReadersChoiceWork[] => {
+  const genres = rankedGenresOf(books).map(({ genre }) => genre)
+  const followed = new Set(
+    books.flatMap((book) =>
+      book.series && book.status !== 'dropped' ? book.authors.map(authorKeyOf) : [],
+    ),
+  )
+  const rankOf = (work: ReadersChoiceWork) => {
+    const ranks = work.mentions
+      .flatMap((mention) =>
+        mention.award === 'goodreads' ? GENRES_OF_CATEGORY[mention.category] : [],
+      )
+      .map((genre) => genres.indexOf(genre))
+      .filter((rank) => rank >= 0)
+    return ranks.length > 0 ? Math.min(...ranks) : genres.length
+  }
+  return works
+    .filter(
+      (work) => !work.isSequel || work.authors.some((name) => followed.has(authorKeyOf(name))),
+    )
+    .toSorted((left, right) => rankOf(left) - rankOf(right))
 }
 
 /** The section a work is shown in, among the reader's genres ranked: the first
@@ -163,6 +250,7 @@ export const sectionGenreOf = (
   const crowned = (genre: Genre, own: boolean) =>
     work.mentions.some(
       ({ award }) =>
+        award !== 'goodreads' &&
         awardsOf(genre).includes(award) &&
         (!own || genres.every((other) => other === genre || !awardsOf(other).includes(award))),
     )
@@ -223,14 +311,13 @@ export const isInLibrary = (
   books: readonly ShelfBook[],
 ): boolean => books.some((book) => isWork(book, work, found))
 
-/** The category an award crowns: the Locus split by genre, every other award a
- *  novel. */
-export const categoryOf = (award: Award): AwardCategory =>
-  award === 'locus-sf'
-    ? 'science-fiction-novel'
-    : award === 'locus-fantasy'
-      ? 'fantasy-novel'
-      : 'novel'
+/** The category a prize crowns: the one the readers voted in, the Locus split
+ *  by genre, every other award a novel. */
+export const categoryOf = (mention: AwardMention): AwardCategory => {
+  if (mention.award === 'goodreads') return mention.category
+  if (mention.award === 'locus-sf') return 'science-fiction-novel'
+  return mention.award === 'locus-fantasy' ? 'fantasy-novel' : 'novel'
+}
 
 /** What the server knows of a winner's edition before its description: the
  *  edition by its own title once found, else the novel as it won, in its
@@ -254,6 +341,7 @@ export const releaseShownOf = (view: AwardedWorkView): ReleaseShown => {
     state: view.state,
     watched: view.watch !== undefined,
     ...(found ? { found } : {}),
+    ...(view.work.coverUrl ? { fallbackCoverUrl: view.work.coverUrl } : {}),
   }
 }
 

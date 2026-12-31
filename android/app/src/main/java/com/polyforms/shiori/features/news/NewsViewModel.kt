@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.news
 
+import com.polyforms.shiori.features.discover.components.organisms.taken
 import com.polyforms.shiori.features.home.SeenReleases
 import com.polyforms.shiori.shared.WriteQueue
 import com.polyforms.shiori.shared.keeping
@@ -13,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwardSection
+import com.polyforms.shiori.features.discover.AwardWinner
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.organisms.wished
 import com.polyforms.shiori.features.discover.Suggestion
@@ -21,7 +23,6 @@ import com.polyforms.shiori.features.wishlist.Wish
 import com.polyforms.shiori.shared.ApiError
 import com.polyforms.shiori.shared.AppContext
 import com.polyforms.shiori.shared.BookFormat
-import com.polyforms.shiori.shared.BookMedium
 import com.polyforms.shiori.shared.CursorPage
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SnapshotCache
@@ -67,9 +68,10 @@ class NewsViewModel(
         val wishlistReleases: List<UpcomingRelease> = emptyList(),
         val liked: List<FeedEvent> = emptyList(),
         val missingFavorites: MissingFavorites = MissingFavorites(),
+        val readersChoice: List<AwardWinner> = emptyList(),
     )
 
-    private val cache = if (caching) SnapshotCache("news", 5, Snapshot.serializer()) else null
+    private val cache = if (caching) SnapshotCache("news", 6, Snapshot.serializer()) else null
     private val preferences = if (caching) AppContext.get().getSharedPreferences("shiori", Context.MODE_PRIVATE) else null
 
     var events by mutableStateOf<List<FeedEvent>>(emptyList())
@@ -91,6 +93,10 @@ class NewsViewModel(
 
     /** The prizes' winners and the month's discoveries. */
     var awardSections by mutableStateOf<List<AwardSection>>(emptyList())
+        private set
+
+    /** What Goodreads' readers voted for. */
+    var readersChoice by mutableStateOf<List<AwardWinner>>(emptyList())
         private set
     private var popular by mutableStateOf<List<Suggestion>>(emptyList())
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
@@ -141,8 +147,6 @@ class NewsViewModel(
     val taken: Set<String> get() = wished.shelved
     var awaited by mutableStateOf(emptySet<String>())
         private set
-    var alertsSilenced by mutableStateOf(false)
-        private set
 
     /** The pill chosen; null is "Tout". */
     var format by mutableStateOf<BookFormat?>(null)
@@ -173,6 +177,7 @@ class NewsViewModel(
             yearReleases = it.yearReleases
             narratorNews = it.narratorNews
             awardSections = it.awardSections
+            readersChoice = it.readersChoice
             popular = it.popular
             suggestions = it.suggestions
             wishlistReleases = it.wishlistReleases
@@ -193,6 +198,7 @@ class NewsViewModel(
         dismissed = dismissed,
         now = now,
         liked = liked,
+        readersChoice = readersChoice,
     ).copy(popular = popular.map(NewsCard::Discovery).filter { it.key !in dismissed })
 
     /** Every move, the books just taken marked as held. */
@@ -226,13 +232,13 @@ class NewsViewModel(
     // Loading
 
     /** Each visit lights the rings of who moved since the last one, and lets the cards turned down or taken on the last one go. */
-    suspend fun loadOnAppear() {
+    suspend fun loadOnAppear(isOpen: (String) -> Boolean = { false }) {
         markFriendsSeen()
         if (wished.turnedDown.isNotEmpty()) {
             dismissed = dismissed + wished.turnedDown
             wished = wished.forgetTurnedDown()
         }
-        leaveTaken()
+        leaveTaken(isOpen)
         // The cards touched on the last visit go, and the server is asked whether their news, or
         // they again, take the place.
         val hadCards = heldCards.isNotEmpty()
@@ -251,11 +257,7 @@ class NewsViewModel(
         val token = generation
         isLoading = !hasLoaded
         isLoadingMore = false
-        // The bell's state is asked alongside the opening rather than after it.
-        val (opening, silenced) = coroutineScope {
-            val silenced = async { client.alertsSilenced() }
-            fetchOpening() to silenced.await()
-        }
+        val opening = fetchOpening()
         if (token != generation) return
         opening.feed.onSuccess {
             events = it.items
@@ -263,8 +265,8 @@ class NewsViewModel(
             moreOnServer = it.hasMore
             errorMessage = null
         }
-        // A card whose book was just taken or turned down keeps its place while its button fills or
-        // drains, though the server no longer offers the book.
+        // A card whose book was just taken or turned down keeps its place while its button
+        // fills, though the server no longer offers the book.
         val touched = wished.takenHere + wished.turnedDown
         fun <T> List<T>.keepingTouched(shown: List<T>, id: (T) -> String, key: (T) -> String): List<T> =
             keeping(shown.filter { key(it) in touched }, asIn = shown, id = id)
@@ -283,6 +285,7 @@ class NewsViewModel(
                 section.copy(winners = section.winners.keepingTouched(shown, { it.id }, { NewsCard.Award(it).key }))
             }
         }
+        opening.readersChoice.onSuccess { found -> readersChoice = found.keepingTouched(readersChoice, { it.id }, { NewsCard.Award(it).key }) }
         opening.discoveries.onSuccess { found -> suggestions = found.keepingTouched(suggestions, { it.id }, { NewsCard.Discovery(it).key }) }
         opening.wishlist.onSuccess { wishlistReleases = it }
         opening.missingFavorites.onSuccess { found ->
@@ -292,7 +295,7 @@ class NewsViewModel(
             val message = reportError(it)
             if (events.isEmpty()) errorMessage = message
         }
-        listOf(opening.upcoming, opening.narratorNews, opening.yearReleases, opening.awards, opening.popular, opening.discoveries, opening.wishlist, opening.liked, opening.missingFavorites)
+        listOf(opening.upcoming, opening.narratorNews, opening.yearReleases, opening.awards, opening.readersChoice, opening.popular, opening.discoveries, opening.wishlist, opening.liked, opening.missingFavorites)
             .mapNotNull { it.exceptionOrNull() }
             .distinct()
             .filter { it !== opening.feed.exceptionOrNull() && !isCancellation(it) }
@@ -300,7 +303,6 @@ class NewsViewModel(
         hasLoaded = true
         isLoading = false
         if (opening.feed.isSuccess) saveSnapshot()
-        alertsSilenced = silenced
     }
 
     suspend fun loadMore() {
@@ -330,10 +332,6 @@ class NewsViewModel(
         val ids = events.map { it.id }
         val index = ids.indexOf(id)
         if (index >= 0 && index >= ids.size - 8) scope.launch { loadMore() }
-    }
-
-    suspend fun loadAlerts() {
-        alertsSilenced = client.alertsSilenced()
     }
 
     /** The rings keep what they showed until the next visit. */
@@ -422,7 +420,7 @@ class NewsViewModel(
 
     /**
      * "Pas intéressé" from a card's eye: black and white at once, back in colour if refused. It
-     * leaves once its button has drained ([setHidden]), or when the reader comes back to the page
+     * leaves once its button has filled ([setHidden]), or when the reader comes back to the page
      * before that ([loadOnAppear]).
      */
     suspend fun dismiss(card: NewsCard) {
@@ -456,11 +454,11 @@ class NewsViewModel(
 
     /**
      * The page left: the cards of the books taken go with the visit, but the one whose own page
-     * opened, which still says and undoes the choice.
+     * is open or put away ([isOpen]), which still says and undoes the choice.
      */
-    fun leaveTaken(opened: String? = null) {
+    fun leaveTaken(isOpen: (String) -> Boolean) {
         for (key in wished.takenHere) {
-            if (key == opened) continue
+            if (isOpen(key)) continue
             leave(key)
             dismissed = dismissed + key
         }
@@ -491,15 +489,15 @@ class NewsViewModel(
         if (!perform(write)) wished = wished.turnDown(card.key)
     }
 
-    /** "+ Ajouter": onto the pile or among the books read, in the format chosen. Its capsule says it. */
-    suspend fun add(card: NewsCard, status: CopiedStatus, format: BookFormat) {
+    /** "+ Ajouter": onto the pile or among the books read, in the format chosen, hidden from friends or not. Its capsule says it. */
+    suspend fun add(card: NewsCard, status: CopiedStatus, format: BookFormat, hidden: Boolean = false) {
         val reading = if (status == CopiedStatus.READ) ReadingStatus.READ else ReadingStatus.TO_READ
         val add: suspend () -> String = when (card) {
-            is NewsCard.Friend -> ({ client.addFriendBook(card.move.lead.friendId, card.move.lead.bookId, status, format) })
-            is NewsCard.Released -> card.item.draft.taken(format, reading).let { draft -> { client.addReleased(draft) } }
-            is NewsCard.Upcoming -> ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft.taken(format, reading).let { draft -> { client.addReleased(draft) } }
-            is NewsCard.Discovery -> card.suggestion.draft.copy(coverURL = card.suggestion.coverURL).taken(format, reading).let { draft -> { client.addReleased(draft) } }
-            is NewsCard.Award -> card.winner.draft.copy(coverURL = card.winner.coverURL).taken(format, reading).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Friend -> ({ client.addFriendBook(card.move.lead.friendId, card.move.lead.bookId, status, format, hidden) })
+            is NewsCard.Released -> card.item.draft.taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Upcoming -> ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft.taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Discovery -> card.suggestion.draft.copy(coverURL = card.suggestion.coverURL).taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
+            is NewsCard.Award -> card.winner.draft.copy(coverURL = card.winner.coverURL).taken(format, reading, hidden).let { draft -> { client.addReleased(draft) } }
         }
         val isAudio = format == BookFormat.AUDIOBOOK
         take(card.key, if (status == CopiedStatus.READ) TakenState.Read(isAudio) else TakenState.ToRead(isAudio)) { Made.Book(add()) }
@@ -512,8 +510,8 @@ class NewsViewModel(
             // Filed as a wish from the same card is: Actu's releases with the discoveries.
             is NewsCard.Released -> ({ client.awaitReleased(card.item.draft, format, Wish.Origin.DISCOVERY) })
             is NewsCard.Upcoming -> ReleasedItem.Release(card.release, java.time.LocalDate.now()).draft.let { draft -> { client.awaitReleased(draft, format, Wish.Origin.DISCOVERY) } }
-            is NewsCard.Discovery -> ({ client.awaitReleased(card.suggestion.draft, format, Wish.Origin.DISCOVERY) })
-            is NewsCard.Award -> ({ client.awaitReleased(card.winner.draft, format, Wish.Origin.AWARD) })
+            is NewsCard.Discovery -> ({ client.awaitReleased(card.suggestion.awaitedDraft, format, Wish.Origin.DISCOVERY) })
+            is NewsCard.Award -> ({ client.awaitReleased(card.winner.awaitedDraft, format, Wish.Origin.AWARD) })
         }
         take(card.key, TakenState.Awaited(format)) { Made.Edition(write()) }
     }
@@ -573,7 +571,7 @@ class NewsViewModel(
 
     private fun saveSnapshot() {
         val cache = cache ?: return
-        val snapshot = Snapshot(events.take(PAGE_SIZE), releases, yearReleases, narratorNews, awardSections, suggestions, popular, wishlistReleases, liked, stillMissing)
+        val snapshot = Snapshot(events.take(PAGE_SIZE), releases, yearReleases, narratorNews, awardSections, suggestions, popular, wishlistReleases, liked, stillMissing, readersChoice)
         scope.launch(Dispatchers.IO) { cache.write(snapshot) }
     }
 
@@ -589,6 +587,7 @@ class NewsViewModel(
         val popular: Result<List<Suggestion>>,
         val liked: Result<List<FeedEvent>>,
         val missingFavorites: Result<MissingFavorites>,
+        val readersChoice: Result<List<AwardWinner>>,
     )
 
     /**
@@ -603,7 +602,7 @@ class NewsViewModel(
                     Result.success(it.feed), Result.success(it.upcoming), Result.success(it.narratorNews),
                     Result.success(it.yearReleases), Result.success(it.awards), Result.success(it.discoveries),
                     Result.success(it.wishlistReleases), Result.success(it.popular),
-                    Result.success(it.liked), Result.success(it.missingFavorites),
+                    Result.success(it.liked), Result.success(it.missingFavorites), Result.success(it.readersChoice),
                 )
             }
             val error = found.exceptionOrNull()!!
@@ -611,6 +610,7 @@ class NewsViewModel(
                 return Opening(
                     Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error),
                     Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error), Result.failure(error),
+                    Result.failure(error),
                 )
             }
         }
@@ -620,6 +620,7 @@ class NewsViewModel(
             val narrated = async { runCatching { client.narratorNews() } }
             val released = async { runCatching { client.yearReleases() } }
             val prizes = async { runCatching { client.awards() } }
+            val votes = async { runCatching { client.readersChoice() } }
             val charts = async { runCatching { client.popular() } }
             val picks = async { runCatching { client.discoveries() } }
             val wishlist = async { runCatching { client.wishlistReleases() } }
@@ -627,7 +628,7 @@ class NewsViewModel(
             val missing = async { runCatching { client.missingFavorites() } }
             Opening(
                 page.await(), upcoming.await(), narrated.await(), released.await(), prizes.await(), picks.await(), wishlist.await(), charts.await(),
-                favourites.await(), missing.await(),
+                favourites.await(), missing.await(), votes.await(),
             )
         }
     }
@@ -640,10 +641,3 @@ class NewsViewModel(
         private const val FRIENDS_SEEN = "news.friendsSeenAt"
     }
 }
-
-/** The book taken in the format chosen, on the shelf it goes to. */
-internal fun BookDraft.taken(format: BookFormat, status: ReadingStatus): BookDraft = copy(
-    format = format,
-    media = if (format == BookFormat.AUDIOBOOK) emptyList() else media.ifEmpty { listOf(BookMedium.PRINT) },
-    status = status,
-)

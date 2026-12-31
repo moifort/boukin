@@ -18,6 +18,12 @@ class BottomRoomTest {
     }
 
     @Test
+    fun `what floats comes down by the title's room as the bar folds, and by nothing without one`() {
+        assertEquals(64.dp, BottomRoom.raised(56.dp))
+        assertEquals(0.dp, BottomRoom.raised(null))
+    }
+
+    @Test
     fun `a page ends with the room iOS leaves after the bar`() {
         assertEquals(32.dp, BottomRoom.PageEndMargin)
         assertEquals(194.dp, BottomRoom.covered(navigation, accessory = 56.dp) + BottomRoom.PageEndMargin)

@@ -1,12 +1,27 @@
 import type { WriteBatch } from 'firebase-admin/firestore'
-import type { Book } from '~/domain/book/types'
+import type { Book, Recommendation } from '~/domain/book/types'
 import type { UserId } from '~/domain/shared/types'
-import { wishIdOf } from '~/domain/wish/business-rules'
+import { recommendedAs, wishIdOf } from '~/domain/wish/business-rules'
 import * as repository from '~/domain/wish/infrastructure/repository'
 import type { Wish, WishId } from '~/domain/wish/types'
 
 export namespace WishCommand {
   export const save = (wish: Wish): Promise<Wish> => repository.save(wish)
+
+  /** Rewrite a wish as it is stored now, so what the reader records meanwhile
+   *  is kept; made anew when it was dropped meanwhile. */
+  export const revise = async (wish: Wish, change: (wish: Wish) => Wish): Promise<Wish> =>
+    (await repository.revise(wish.userId, wish.id, change)) ?? repository.save(change(wish))
+
+  /** Record who recommended it, or forget them: passing none — or one that
+   *  names nobody and says nothing — clears it. */
+  export const recommend = async (
+    userId: UserId,
+    id: WishId,
+    recommendation: Recommendation | undefined,
+  ): Promise<Wish | 'not-found'> =>
+    (await repository.revise(userId, id, (wish) => recommendedAs(wish, recommendation))) ??
+    'not-found'
 
   /** Only the reader's own are named, so an id of somebody else's is simply
    *  not found among them. */

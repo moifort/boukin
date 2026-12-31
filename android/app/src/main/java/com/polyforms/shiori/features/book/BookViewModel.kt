@@ -130,6 +130,9 @@ class BookViewModel(
         scope.launch(Dispatchers.IO) { cache.write(snapshot) }
     }
 
+    /** Sent to a friend from its page: the hero's paper plane fills. */
+    var hasRecommended by mutableStateOf(false)
+
     private fun show(book: Book?) {
         this.book = book
         // Whatever the server answers is the whole record.
@@ -188,6 +191,16 @@ class BookViewModel(
         built ?: return
         if (!built.listsLackingVolume || book?.series?.id != series.id) return
         sagaVolumes = built
+        keepSnapshot()
+    }
+
+    /** The saga's row read again after a change, off the stored catalogue alone: a change notice pays for no model call. A failure keeps the row. */
+    suspend fun refreshSagaVolumes() {
+        val series = book?.series ?: return
+        if (isCataloguingSaga) return
+        val volumes = runCatching { client.sagaVolumes(series.id, book?.language) }.getOrNull() ?: return
+        if (book?.series?.id != series.id || isCataloguingSaga) return
+        sagaVolumes = volumes
         keepSnapshot()
     }
 

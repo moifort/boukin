@@ -81,7 +81,17 @@ diff -r defaults actual
 # No shell-created rule must replace the owner's priority-only setting.
 echo 1 >defaults/zen_mode
 echo 1 >actual/zen_mode
+sh "$script" existing 1 &
+pid=$!
+for i in {1..100}; do
+  if grep -qx 'existing ready plain' status 2>/dev/null; then break; fi
+  sleep 1
+done
+grep -qx 'existing ready plain' status
+# The shade is closed all the same: the owner's player is behind it.
+[ -f actual/hidden ]
+grep -qx 1 actual/zen_mode
 touch existing.stop
-sh "$script" existing 1
+wait "$pid"
 grep -qx 'existing restored' status
 diff -r defaults actual

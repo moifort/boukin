@@ -30,6 +30,10 @@ struct WishlistShelvesTests {
         #expect(edition("own", state: .unannounced).source == .library)
         #expect(edition("friend", state: .unannounced, recommendedBy: "Sophie").source == .friend)
         #expect(edition("scan", state: .unannounced, bookId: nil).source == .scan)
+        // Awaited from the reader's own shelf, whoever they say recommended it.
+        var advised = edition("own", state: .unannounced, recommendedBy: "Marie")
+        advised.recommendation = BookRecommendation(recommenderName: "Marie")
+        #expect(advised.source == .library)
     }
 
     @Test func aDatedEditionStaysBrightUnderItsDay() {
@@ -281,6 +285,26 @@ struct WishlistShelvesTests {
         ]
         for source in WishlistSource.allCases { #expect(source.caption() == words[source]) }
         #expect(WishlistSource.award.caption(award: "Prix Hugo") == "Prix Hugo")
+    }
+
+    @Test func aSharedScreenshotSaysItsNetwork() {
+        var shared = edition("shared", state: .unannounced, bookId: nil)
+        #expect(WishlistEntry.edition(shared).homeFoot == String(localized: "Scanné"))
+        shared.sharedOn = .tiktok
+        #expect(WishlistEntry.edition(shared).homeFoot == "TikTok")
+        shared.sharedOn = .other
+        #expect(WishlistEntry.edition(shared).homeFoot == String(localized: "Partagé"))
+
+        var wish = Wish(
+            id: "wish", title: "Dune", authors: [], format: .book, language: nil, seriesName: nil,
+            volume: nil, coverURL: nil, isbn13: nil, origin: .scan, originLabel: "@lecturesdelea",
+            friendId: nil, wishedAt: .now
+        )
+        #expect(wish.originCaption == String(localized: "Scanné"))
+        #expect(wish.bookOrigin.kind == .scan)
+        wish.sharedOn = .instagram
+        #expect(wish.originCaption == "Instagram")
+        #expect(wish.bookOrigin.kind == .share)
     }
 
     @Test func anEditionStaysAtTheDayItWasAwaited() {

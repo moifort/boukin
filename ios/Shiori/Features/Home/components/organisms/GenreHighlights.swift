@@ -120,7 +120,7 @@ struct GenreHighlights: View {
         ZStack {
             ForEach(covers.enumerated(), id: \.element.id) { index, book in
                 let position = offset(index, count: covers.count)
-                BookCover(book: book, width: width, showsFormatBadge: false, cornerRadius: 6, isBound: true)
+                BookCover(book: book, width: width, showsAudioTag: false, cornerRadius: 6, isBound: true)
                     .shadow(color: .black.opacity(0.52), radius: 8, y: 5)
                     .scaleEffect(1 - abs(position) * 0.09)
                     .rotationEffect(.degrees(position * 8))

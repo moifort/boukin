@@ -1,0 +1,15 @@
+# Production smoke test (< 3 minutes, no friend request, no account B):
+# Signs in the throwaway reader A through real Google Sign-In against production Cloud Run and
+# Firestore, completes onboarding (or resumes if a previous run left it), verifies the home screen
+# loads, and deletes account A cleanly back to the login screen.
+appId: ${APP_ID}
+name: Smoke production (création et suppression du compte A)
+---
+- runFlow:
+    file: ../common/sign-in-a.yaml
+    env:
+      LOCAL: "0"
+- extendedWaitUntil:
+    visible: "LUS EN .*|Ne ratez plus jamais le prochain tome"
+    timeout: 30000
+- runFlow: ../common/delete-account.yaml

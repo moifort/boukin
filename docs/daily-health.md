@@ -76,11 +76,21 @@ export lags several hours: yesterday may be partial, say so.
 - Flag any service whose yesterday cost is > 2× its 7-day daily average, Gemini API > €3 in a
   day, or any new SKU.
 - Gemini: the SKU "Generate content search query gemini 3 paid one" is grounded search
-  (≈ €0.0123 each; 5,000 free per month). Trace a spike with
-  `gcloud logging read --project=shiori-polyforms ... 'textPayload:" searches"'` (each call logs
-  `[scan] ℹ <step>: N in, N out, N thinking, N searches`; logged searches undercount the bill
-  ~4×), grouped by step and hour; `httpRequest.userAgent` / `remoteIp` on `/graphql` tell if one
-  device caused it.
+  (≈ €0.0123 each; 5,000 free per month). Trace a spike by step and hour with the command below;
+  `httpRequest.userAgent` / `remoteIp` on `/graphql` tell if one device caused it.
+- Every model call logs one structured line, `[scan] gemini usage` or `[scan] claude search usage`
+  (the grounded steps past Gemini's free searches), its figures under `jsonPayload`: `step`,
+  `searches`, `inputTokens`, `outputTokens`. Gemini's `searches` undercount the bill ~4×. A day
+  with scans and no line is a broken query, not a free day: say so.
+
+```bash
+gcloud logging read --project=shiori-polyforms --freshness=24h --limit=5000 --format=json \
+  'jsonPayload.searches>=0' |
+  jq -r '.[] | [.timestamp[0:13], .jsonPayload.message, .jsonPayload.step, .jsonPayload.searches] | @tsv' |
+  awk -F'\t' '{ k = $1 FS $2 FS $3; calls[k]++; searches[k] += $4 }
+    END { for (k in calls) print k FS calls[k] FS searches[k] }' | sort
+```
+
 - Gemini is prepaid: if calls answer 402 "prepayment credits are depleted", it is critical —
   report it at the top (only the user can top up).
 
@@ -107,8 +117,10 @@ export lags several hours: yesterday may be partial, say so.
   `entitlements` whose `expiresAt` is in the future, less the revoked (`revokedAt`) and the
   unpaid (`sandbox`: TestFlight, App Review, license testers), counted by distinct `userId`
   (one document per account and store); the trials among them carry `freeTrial`. The
-  end-to-end test accounts are in these counts: their sign-ins are listed in
-  `TEST_USER_EMAILS`. Compare with the previous report in the session (the routine reuses one
+  end-to-end test accounts are in these counts. Their ids are those of the `premium-grants`
+  documents whose `source` is `test`: the server writes one for each account of
+  `TEST_USER_EMAILS`, so no address is read. `scripts/data-audit.ts` leaves their books out
+  the same way. Compare with the previous report in the session (the routine reuses one
   session every day) and say how many users arrived since; on a first run, give the month's count.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
@@ -238,9 +250,9 @@ For each real problem with a clear cause in the code:
 
 - Fix it following CLAUDE.md (domain layout, logger, no `console.*`, deprecate rather than remove
   GraphQL fields).
-- Verify: `bun run typecheck`, `bun test` run per suffix
-  (`bun test .unit.test`, `bun test .int.test`, `bun test .feat.test` separately — `mock.module`
-  leaks across files), `bun run lint`, `bun run schema:check` if the schema changed.
+- Verify: `bun run typecheck`, `bun run test:unit`, `bun run test:int` and `bun run test:feat`
+  (never a bare `bun test`: `mock.module` leaks across files without `--isolate`), `bun run lint`,
+  `bun run schema:check` if the schema changed.
 - Commit (conventional commits, English, without asking for approval) on a `claude/health-<date>`
   branch in a worktree (`git worktree add build/wt-health -b claude/health-<date> origin/main`),
   push it and open a pull request (`gh pr create`): never push to `main` directly, only the user's
@@ -270,9 +282,16 @@ Then five sections, each a table followed by its callouts:
 - **Performances** — one row per day over 8 days: requests (E2E left out), p50, p95, p99, 5xx.
   Then a small table, previous 24 h against the last 24 h: cold starts, startup p50, max active
   instances, max memory.
-- **Activité** — one row per day over 8 days: App Store requests, App Store devices, development
-  requests (`Shiori/1`), books added. Then a table of users: total, new since the previous
-  report, new this month, premium, of which in a trial. Close with the trend in one line.
+- **Activité** — two tables, on a quiet day too, never replaced by a sentence:
+  1. accounts, one row per figure: total, new since the previous report, new this month, premium, of
+     which in a trial, active in 24 hours, active in 7 days;
+  2. use, one row per day (`Europe/Paris`) over 8 days: active accounts, App Store requests, App Store
+     devices, mutations, development requests (`Shiori/1`), books added.
+
+  Active accounts are the distinct `userId` of the `operation served` lines, without `debugBuild` and
+  `e2eBuild`: count them, never print one. A figure without a source says « non mesuré », never zero, and
+  a day still running says so. Totals only, the test accounts left out or said to be in. Close with the
+  trend in one line.
 - **Données** — one row per check: today, yesterday, of which in the last 48 h; then the cause
   of any rise.
 - **Monitoring** — a table of the CI workflows (Deploy, its migrations, TestFlight, Release,

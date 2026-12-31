@@ -43,7 +43,7 @@ struct FeedEvent: Identifiable, Hashable, Codable, Sendable {
         return .initials
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording.
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording.
     var cover: Book {
         Book(id: "feed-\(id)", title: title, authors: authors, format: format, coverURL: coverURL, status: .toRead)
     }
@@ -118,6 +118,9 @@ struct UpcomingRelease: Identifiable, Hashable, Codable, Sendable {
     /// every list of the favourite authors' news filters on. Nil in a snapshot
     /// kept before the server said it.
     var favoriteAuthor: Bool?
+    /// Who announces it: the platform for a recording, the publishing house
+    /// for a book. Nil once out, and when nobody is known.
+    var announcer: String?
 
     /// A favourite author's, as the server tells it.
     var isFavoriteAuthor: Bool { favoriteAuthor == true }
@@ -256,6 +259,8 @@ struct NewsOpening: Sendable {
     let yearReleases: [UpcomingRelease]
     let narratorNews: [NarratorNews]
     let awards: [AwardSection]
+    /// What Goodreads' readers voted for, in the server's order.
+    var readersChoice: [AwardWinner] = []
     let discoveries: [Suggestion]
     /// What the wish list rail shows, in its order.
     var wishlistReleases: [UpcomingRelease] = []

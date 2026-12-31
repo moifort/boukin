@@ -1,4 +1,4 @@
-import { AwardSectionType } from '~/domain/award/infrastructure/graphql/types'
+import { AwardSectionType, AwardWinnerType } from '~/domain/award/infrastructure/graphql/types'
 import { AwardUseCase } from '~/domain/award/use-case'
 import { GenreEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
@@ -29,5 +29,16 @@ builder.queryFields((t) => ({
         ? AwardUseCase.sectionOf(context.userId, genre, format, language)
         : AwardUseCase.sections(context.userId, format, language)
     },
+  }),
+  readersChoice: t.field({
+    type: [AwardWinnerType],
+    description:
+      'The books Goodreads’ readers voted for at the latest Choice Awards, one per category, ' +
+      'that the reader neither holds in that format nor turned down: the genres they read ' +
+      'most first. A sequel is given only to a reader who holds a series of its author’s. ' +
+      'Turned down with `dismissAwardWinner`, described as any award winner.',
+    args: { format: t.arg({ type: ReleaseFormatEnum, required: true }) },
+    resolve: async (_root, { format }, context) =>
+      AwardUseCase.readersChoice(context.userId, format, await languageOfReader(context)),
   }),
 }))

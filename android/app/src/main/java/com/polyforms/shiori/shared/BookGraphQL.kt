@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared
 
+import com.polyforms.shiori.graphql.type.RatingSource
 import com.polyforms.shiori.graphql.fragment.BookDetail
 import com.polyforms.shiori.graphql.fragment.BookSummary
 import com.polyforms.shiori.graphql.fragment.SeriesOpinionFields
@@ -21,6 +22,9 @@ import com.polyforms.shiori.graphql.type.VolumeKind as GVolumeKind
  */
 
 /** An unrecognized status reads as "to read": the only state true of every book. */
+/** An unrecognized source reads as none: the rating is drawn without a logo. */
+val RatingSource.asDomain: CommunityRating.Source? get() = CommunityRating.Source.entries.firstOrNull { it.name == rawValue }
+
 val GReadingStatus.asDomain: ReadingStatus
     get() = ReadingStatus.entries.firstOrNull { it.name == name } ?: ReadingStatus.TO_READ
 
@@ -81,7 +85,7 @@ val BookSummary.asBook: Book
 
 val BookDetail.asBook: Book
     get() = Book(
-        communityRating = publicRating?.let { CommunityRating(it.stars, it.count) },
+        communityRating = publicRating?.let { CommunityRating(it.stars, it.count, it.source?.asDomain) },
         id = id,
         title = title,
         authors = authors,

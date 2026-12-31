@@ -3,11 +3,33 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application
+        android:name=".E2eApplication"
         android:label="Shiori E2E"
-        tools:replace="android:label">
+        android:networkSecurityConfig="@xml/e2e_network"
+        tools:replace="android:name,android:label">
         <!-- Permanently off in the end-to-end build so fresh installs never count as GA4 sessions. -->
         <meta-data
             android:name="firebase_analytics_collection_deactivated"
             android:value="true" />
+        <!-- E2eApplication initializes Firebase itself so local runs point at demo-shiori + the
+             Auth emulator, while the short prod smoke run uses src/e2e/google-services.json. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
+        <!-- Local-only account switch (`shiori://e2e-sign-in?account=...`) against the Firebase
+             Auth emulator; refuses to run in prod smoke mode. -->
+        <activity
+            android:name=".E2eSignInActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="shiori" android:host="e2e-sign-in" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

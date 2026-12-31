@@ -67,6 +67,8 @@ struct FriendLibraryScreen: View {
             await model.loadOnAppear(query: query, fetch: fetch)
             noteFormats()
         }
+        // A cover picked on a book's page is drawn on the way back.
+        .reloadsOnWideChange { await model.reload(query: query, fetch: fetch) }
         // Pushed, as a book opens from the reader's own library.
         .pushesDetail(item: $openBook) { book in
             FriendBookScreen(
@@ -115,7 +117,7 @@ struct FriendLibraryScreen: View {
         case let .menu(book, .take):
             Task {
                 await model.take(book.id) {
-                    try await client.addBook(friendId, book.id, .toRead, book.format)
+                    try await client.addBook(friendId, book.id, .toRead, book.format, false)
                 }
             }
         case let .menu(_, .openSeries(id)): openSeries = SeriesDestinationID(id: id)

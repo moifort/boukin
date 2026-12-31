@@ -7,10 +7,14 @@ import {
   GenreEnum,
   heldAs,
 } from '~/domain/book/infrastructure/graphql/enums'
-import { SeriesPlacementInput } from '~/domain/book/infrastructure/graphql/inputs'
+import {
+  RecommendationInput,
+  SeriesPlacementInput,
+} from '~/domain/book/infrastructure/graphql/inputs'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
+import { SocialPlatformEnum } from '~/domain/influencer/infrastructure/graphql/enums'
 import { builder } from '~/domain/shared/graphql/builder'
-import { badUserInput, domainError, notFound } from '~/domain/shared/graphql/errors'
+import { badUserInput, notFound } from '~/domain/shared/graphql/errors'
 import { languageOfReader } from '~/domain/shared/graphql/reader-language'
 import { WishOriginEnum } from '~/domain/wish/infrastructure/graphql/types'
 
@@ -19,7 +23,6 @@ export const awaitedOrError = (outcome: AwaitOutcome) =>
   match(outcome)
     .with('not-found', () => notFound('No such book'))
     .with('not-awaitable', () => badUserInput('This book cannot be awaited in that format'))
-    .with('too-many', () => domainError('TOO_MANY_AWAITED', 'Too many editions awaited'))
     .with({ id: P.string }, (view) => view)
     .exhaustive()
 
@@ -29,8 +32,9 @@ export const AWAIT_DESCRIPTION =
   'it twice answers the first. Once the month’s free searches are spent the search is ' +
   'taken from the reader’s web-search allowance, as a scan’s is; with nothing left the ' +
   'edition is awaited all the same, silently, and its search waits for the month the ' +
-  'allowance renews. Fails with `BAD_USER_INPUT` for a format the book’s ' +
-  'page does not offer, and `TOO_MANY_AWAITED` past a hundred editions.'
+  'allowance renews. A hundred editions not out yet are searched for at once: one ' +
+  'past them is awaited too, and searched for once another comes out or is no longer ' +
+  'awaited. Fails with `BAD_USER_INPUT` for a format the book’s page does not offer.'
 
 /** A book a scan proposed, as its review shows it. */
 export const ScannedBookInput = builder.inputType('ScannedBookInput', {
@@ -96,8 +100,22 @@ builder.mutationFields((t) => ({
           'scan —, which files it on the wishlist as a wish from there is. `FRIEND` and ' +
           '`GOODREADS` are refused: a friend’s book is awaited with `awaitFriendBookEdition`.',
       }),
+      sharedOn: t.arg({
+        type: SocialPlatformEnum,
+        required: false,
+        description:
+          'For the `SCAN` origin, the network the scan’s `postedOn` read, or `OTHER` for what ' +
+          'was shared to the app without one. Ignored for any other origin.',
+      }),
+      recommendation: t.arg({
+        type: RecommendationInput,
+        required: false,
+        description:
+          'Who recommended it and what they said of it, as the reader wrote them before. ' +
+          'What was recorded already stays, completed by this.',
+      }),
     },
-    resolve: async (_root, { book, format, origin }, context) => {
+    resolve: async (_root, { book, format, origin, sharedOn, recommendation }, context) => {
       if (origin === 'friend' || origin === 'goodreads')
         return badUserInput('Await a friend’s book with awaitFriendBookEdition')
       return awaitedOrError(
@@ -123,9 +141,44 @@ builder.mutationFields((t) => ({
           format,
           await languageOfReader(context),
           new Date(),
-          origin ?? undefined,
+          origin
+            ? { kind: origin, ...(origin === 'scan' && sharedOn ? { sharedOn } : {}) }
+            : undefined,
+          recommendation
+            ? {
+                recommenderName: recommendation.recommenderName ?? undefined,
+                comment: recommendation.comment ?? undefined,
+              }
+            : undefined,
         ),
       )
+    },
+  }),
+  setAwaitedEditionRecommendation: t.field({
+    type: AwaitedEditionType,
+    description:
+      'Record who recommended an edition awaited and what they said of it, replacing any ' +
+      'recommendation already there. Passing null, or one with neither a name nor a ' +
+      'comment, clears it. The book takes it once it reaches the library. `NOT_FOUND` when ' +
+      'the reader awaits nothing by that id.',
+    args: {
+      id: t.arg({ type: 'AwaitedEditionId', required: true }),
+      recommendation: t.arg({ type: RecommendationInput, required: false }),
+    },
+    resolve: async (_root, { id, recommendation }, context) => {
+      const result = await AwaitedEditionUseCase.recommend(
+        context.userId,
+        id,
+        recommendation
+          ? {
+              recommenderName: recommendation.recommenderName ?? undefined,
+              comment: recommendation.comment ?? undefined,
+            }
+          : undefined,
+      )
+      return match(result)
+        .with('not-found', () => notFound('No such awaited edition'))
+        .otherwise((view) => view)
     },
   }),
   stopAwaitingEdition: t.boolean({

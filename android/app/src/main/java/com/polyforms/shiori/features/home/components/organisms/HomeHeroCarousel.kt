@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.home.components.organisms
 
+import com.polyforms.shiori.shared.components.organisms.HiddenTick
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.key
@@ -37,7 +38,7 @@ import com.polyforms.shiori.shared.components.molecules.AddMenuSize
 import com.polyforms.shiori.shared.components.molecules.NotInterestedToggle
 import com.polyforms.shiori.shared.components.molecules.TakenState
 import com.polyforms.shiori.features.friends.components.organisms.bookAddMenu
-import com.polyforms.shiori.features.series.components.pages.takenAs
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
@@ -47,6 +48,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.onClick
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
 import androidx.compose.animation.Crossfade
@@ -118,6 +120,7 @@ import com.polyforms.shiori.shared.book.CoverBackdrop
 import com.polyforms.shiori.shared.components.atoms.CoverTags
 import com.polyforms.shiori.shared.components.atoms.OutlinedTag
 import com.polyforms.shiori.shared.components.atoms.coverTagsAreEmpty
+import com.polyforms.shiori.shared.components.molecules.LocalCommunityRating
 import com.polyforms.shiori.shared.components.molecules.ReleaseDateBadge
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.styles.Motion
@@ -138,7 +141,8 @@ import com.polyforms.shiori.PreviewSurface
  * among the books read, in a format; onto the wish list; its edition in the app's language awaited.
  */
 sealed interface RecommendationTake {
-    data class Add(val status: CopiedStatus, val format: BookFormat) : RecommendationTake
+    /** [hidden]: « Ne pas partager » was ticked. */
+    data class Add(val status: CopiedStatus, val format: BookFormat, val hidden: Boolean) : RecommendationTake
     /** Onto the wish list, in the format chosen. */
     data class Wish(val format: ReleaseFormat) : RecommendationTake
     data class AwaitEdition(val format: ReleaseFormat) : RecommendationTake
@@ -151,6 +155,10 @@ sealed interface RecommendationTake {
             is AwaitEdition -> TakenState.Awaited(format)
         }
 }
+
+/** The book whose readers' rating a page looks up: a discovery's that comes without one. */
+private val HomeHeroItem.ratingAsked: Book?
+    get() = (this as? HomeHeroItem.Discovery)?.suggestion?.takeIf { it.chartKey == null }?.tile?.takeIf { it.communityRating == null }
 
 /**
  * One page of the Home hero: a release, a discovery, the page that shows how far a shelf just begun
@@ -194,6 +202,12 @@ sealed interface HomeHeroItem {
 
         /** How many popular books follow the discoveries: the rail of Découvrir holds the rest. */
         const val POPULAR_LIMIT = 3
+
+        /**
+         * Whether a page at `index` is close enough to the one shown for its readers' rating to be
+         * asked: the page and its neighbours, so a swipe never waits and the line never asks for all.
+         */
+        fun prefetchesRating(index: Int, shown: Int): Boolean = abs(index - shown) <= 1
 
         /**
          * Releases of the week around today first, then the month's discoveries. A month with no
@@ -407,6 +421,9 @@ fun HomeHeroCarousel(
     // What the reader just took of each recommendation and each release: their buttons say so,
     // filling, until they leave the line.
     val takes = remember { HeroTakes() }
+    // The pages whose « Ne pas partager » is ticked, off again once their choice is taken back.
+    val hiddenTicks = remember { mutableStateMapOf<String, Boolean>() }
+    fun hiddenTick(id: String) = HiddenTick(hiddenTicks[id] == true) { hiddenTicks[id] = it }
     val dismissedRecommendations = remember { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
     val still = reduceMotion()
@@ -418,12 +435,24 @@ fun HomeHeroCarousel(
     LaunchedEffect(ids) {
         for (item in items.filter { it.id !in lined.value }) {
             when (item) {
-                is HomeHeroItem.Release, is HomeHeroItem.Recommendation -> takes.forget(item.id)
+                is HomeHeroItem.Release, is HomeHeroItem.Recommendation -> {
+                    takes.forget(item.id)
+                    hiddenTicks.remove(item.id)
+                }
                 is HomeHeroItem.Discovery -> choices.forgetTaken(item.suggestion.id)
                 is HomeHeroItem.NeedsRatings, is HomeHeroItem.FewBooks, is HomeHeroItem.Prompt -> Unit
             }
         }
         lined.value = ids.toSet()
+    }
+
+    // The pager composes the page shown alone: its neighbours' ratings are asked ahead of the swipe.
+    val ratingSource = LocalCommunityRating.current
+    LaunchedEffect(ids, pager.currentPage, ratingSource) {
+        if (ratingSource == null) return@LaunchedEffect
+        latestItems.filterIndexed { index, _ -> HomeHeroItem.prefetchesRating(index, pager.currentPage) }
+            .mapNotNull { it.ratingAsked }
+            .forEach { book -> launch { ratingSource(book) } }
     }
 
     // The page shown leaves the line once its neighbour has slid into its place: the next one, or the
@@ -543,6 +572,7 @@ fun HomeHeroCarousel(
                                 val done = takes.state(item.id, recommendation.serverState)
                                 val isLeaving = takes.isTakenHere(item.id)
                                 fun take(choice: RecommendationTake?) {
+                                    if (choice == null) hiddenTicks.remove(item.id)
                                     takes.take(item.id, choice) { onTakeRecommendation(recommendation, it) }
                                 }
                                 AddMenuLeaving(!isDismissed) {
@@ -552,7 +582,8 @@ fun HomeHeroCarousel(
                                             owned = false,
                                             awaitable = recommendation.awaitableFormats,
                                             wished = false,
-                                            onAdd = { status, format -> take(RecommendationTake.Add(status, format)) },
+                                            hidden = hiddenTick(item.id),
+                                            onAdd = { status, format, hidden -> take(RecommendationTake.Add(status, format, hidden)) },
                                             onWish = { format -> take(RecommendationTake.Wish(format)) },
                                             onAwait = { format -> take(RecommendationTake.AwaitEdition(format)) },
                                             wishable = recommendation.wishableFormats,
@@ -585,6 +616,7 @@ fun HomeHeroCarousel(
                                 val done = takes.state(item.id, release.awaitedState)
                                 val isLeaving = takes.isTakenHere(item.id)
                                 fun take(choice: RecommendationTake?) {
+                                    if (choice == null) hiddenTicks.remove(item.id)
                                     takes.take(item.id, choice) { onTakeRelease(release, it) }
                                 }
                                 // The row keeps to the left edge, as the discovery's does.
@@ -597,6 +629,7 @@ fun HomeHeroCarousel(
                                         isLeaving = isLeaving && !isAtRest,
                                         refusals = takes.refusals[item.id] ?: 0,
                                         hiding = hiding(item, showsWord = fit != RowFit.ICONS),
+                                        hidden = hiddenTick(item.id),
                                         onOpen = { onOpenRelease(release) },
                                         onTake = ::take,
                                         onSee = { hide ->
@@ -708,6 +741,8 @@ private fun RowScope.ReleaseButtons(
     isLeaving: Boolean,
     refusals: Int,
     hiding: Hiding,
+    /** « Ne pas partager », at the head of the menu. */
+    hidden: HiddenTick,
     onOpen: () -> Unit,
     /** A choice from the menu, or null to take the last one back. */
     onTake: (RecommendationTake?) -> Unit,
@@ -722,9 +757,12 @@ private fun RowScope.ReleaseButtons(
                 owned = false,
                 awaitable = emptyList(),
                 wished = false,
-                onAdd = { status, format -> onTake(RecommendationTake.Add(status, format)) },
+                hidden = hidden,
+                onAdd = { status, format, isHidden -> onTake(RecommendationTake.Add(status, format, isHidden)) },
                 onWish = { format -> onTake(RecommendationTake.Wish(format)) },
                 onAwait = { format -> onTake(RecommendationTake.AwaitEdition(format)) },
+                // A recording announced is wished for as it is.
+                language = release.draft?.takeIf { it.format != BookFormat.AUDIOBOOK }?.language,
             ),
             Modifier.testTag("home-release-add"),
             size = AddMenuSize.PAGE,
@@ -740,7 +778,7 @@ private fun RowScope.ReleaseButtons(
             leaving = if (isLeaving) hiding else null,
         )
     }
-    // Pressed, it widens into « Masqué », whose fill drains until the release leaves; pressed again,
+    // Pressed, it widens into « Masqué », which the ink fills until the release leaves; pressed again,
     // the release comes back. Gone while a choice fills beside it: the release leaves anyway.
     AddMenuLeaving(!isLeaving) {
         ActionToggle(
@@ -815,7 +853,7 @@ private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit
 private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismissed: Boolean, onOpen: () -> Unit) {
     val saturation = animateFloatAsState(if (isDismissed) 0f else 1f, tween(600), label = "recommendationDismissed")
     Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
+        BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Row(
                 Modifier
@@ -843,6 +881,9 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 5.dp),
             )
+            if (!coverTagsAreEmpty(recommendation.cover.language, recommendation.cover.format == BookFormat.AUDIOBOOK)) {
+                Box(Modifier.padding(top = 8.dp)) { CoverTags(recommendation.cover, isFrosted = false) }
+            }
             Text(
                 L("Je te le conseille."),
                 style = Shiori.type.subheadline,
@@ -898,7 +939,7 @@ private fun PageTop(
     // Turned down from the eye: black and white, as on its page.
     val saturation = animateFloatAsState(if (isTurnedDown) 0f else 1f, tween(600), label = "coverTurnedDown")
     Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsFormatBadge = false, isBound = true)
+        BookCover(cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
             Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
@@ -952,12 +993,15 @@ private fun PageTop(
 private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Double) -> Unit) {
     val meta = listOfNotNull(book.authorLine, book.finishedAt?.let { PosterLabel.readOn(it, Instant.now()) }).filter { it.isNotEmpty() }.joinToString(" · ")
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
-        BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsFormatBadge = false, isBound = true)
+        BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Badge(MonthlyDiscoveries.title(month))
             Text(book.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
             if (meta.isNotEmpty()) {
                 Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+            }
+            if (!coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK)) {
+                Box(Modifier.padding(top = 8.dp)) { CoverTags(book, isFrosted = false) }
             }
             Text(L("Qu'en avez-vous pensé ?"), style = Shiori.type.subheadline, color = heroInk(0.7f), modifier = Modifier.padding(top = 8.dp))
             // Five stars, each its own 40 dp target: tapped, the stars up to it fill and the rating

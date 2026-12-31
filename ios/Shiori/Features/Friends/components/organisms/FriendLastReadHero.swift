@@ -19,7 +19,7 @@ struct FriendLastReadHero: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             Button(action: onOpen) {
-                BookCover(book: book, width: 108, isBound: true)
+                BookCover(book: book, width: 108, showsAudioTag: false, isBound: true)
                     .saturation(0.75)
                     .brightness(-0.08)
                     .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
@@ -48,19 +48,22 @@ struct FriendLastReadHero: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Group {
-                if isOne {
-                    Text("Entre deux lectures")
-                } else {
-                    Text("Personne ne lit en ce moment")
+            HStack(spacing: 8) {
+                Group {
+                    if isOne {
+                        Text("Entre deux lectures")
+                    } else {
+                        Text("Personne ne lit en ce moment")
+                    }
                 }
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .glassEffect(.clear, in: .capsule)
+                CoverTags(book: book, isFrosted: false)
             }
-            .font(.footnote.weight(.semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .glassEffect(.clear, in: .capsule)
             Text(book.title)
                 .font(.title2.bold())
                 .lineLimit(2)

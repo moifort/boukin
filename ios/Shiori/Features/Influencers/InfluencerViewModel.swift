@@ -18,6 +18,8 @@ final class InfluencerViewModel {
 
     var isFavorite: Bool { page?.favorite ?? false }
 
+    /// Marks the latest load: an earlier one never lands over it.
+    private var generation = 0
     private let client: InfluencersClient
     private let changes: NotificationCenter
 
@@ -30,14 +32,17 @@ final class InfluencerViewModel {
     }
 
     func load() async {
+        generation += 1
+        let requested = generation
         isLoading = true
-        defer { isLoading = false }
+        defer { if requested == generation { isLoading = false } }
         do {
             let fresh = try await client.page(name)
+            guard requested == generation else { return }
             withAnimation(page == nil ? nil : .smooth) { page = fresh }
             errorMessage = nil
         } catch {
-            guard !isCancellation(error) else { return }
+            guard !isCancellation(error), requested == generation else { return }
             // Over the page on screen, a failed refresh says nothing.
             if page == nil { errorMessage = reportError(error) } else { _ = reportError(error) }
         }

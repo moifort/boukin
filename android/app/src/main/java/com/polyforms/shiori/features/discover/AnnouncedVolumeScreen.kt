@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.discover.components.organisms.carried
@@ -141,13 +142,13 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
      * recording is best put on the pile through the reader's Audible account; without one, or when
      * Audible sells none, it is added from its page, as a printed volume is.
      */
-    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, selected: BookFormat = shown.format) {
+    suspend fun add(addition: UnownedBookAddition = UnownedBookAddition.PILE, selected: BookFormat = shown.format, hidden: Boolean = false) {
         val series = opened.saga.series
         if (addition == UnownedBookAddition.WISHLIST) return toggleWish(selected)
         val state = if (addition == UnownedBookAddition.READ) TakenState.Read(selected == BookFormat.AUDIOBOOK) else TakenState.ToRead(selected == BookFormat.AUDIOBOOK)
-        if (addition == UnownedBookAddition.PILE && selected == BookFormat.AUDIOBOOK) {
+        if (addition == UnownedBookAddition.PILE && selected == BookFormat.AUDIOBOOK && series.isAudio) {
             try {
-                bookAdded = client.addAudibleVolume(series.seriesId, opened.volume.number)
+                bookAdded = client.addAudibleVolume(series.seriesId, opened.volume.number, hidden)
                 took(state)
                 return
             } catch (error: Throwable) {
@@ -157,7 +158,7 @@ class AnnouncedVolumeViewModel(val opened: DiscoveryVolume, private val client: 
             }
         }
         try {
-            var draft = opened.draft(shown).carried(selected)
+            var draft = opened.draft(shown).carried(selected).copy(hidden = hidden)
             if (addition == UnownedBookAddition.READ) draft = draft.copy(status = ReadingStatus.READ)
             bookAdded = client.addSuggestion(draft)
             took(state)
@@ -255,8 +256,9 @@ fun AnnouncedVolumeScreen(
     linksToSaga: Boolean = true,
     client: DiscoverClient = DiscoverClient.live,
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: AnnouncedVolumeViewModel = remember(saga.id, volume.number) { AnnouncedVolumeViewModel(DiscoveryVolume(saga, volume), client) },
 ) {
-    val viewModel = remember(saga.id, volume.number) { AnnouncedVolumeViewModel(DiscoveryVolume(saga, volume), client) }
     val navigator = currentNavigator
     val scope = rememberCoroutineScope()
     var choosesCover by remember { mutableStateOf(false) }
@@ -264,6 +266,12 @@ fun AnnouncedVolumeScreen(
     LaunchedEffect(Unit) { viewModel.loadSaga() }
     LaunchedEffect(Unit) { viewModel.loadOffer() }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    // Taken up again, it is no longer over its saga's page: it links to it.
+    PutsAway(
+        "volume-${viewModel.opened.id}",
+        viewModel.shown,
+        page = { AnnouncedVolumeScreen(saga, volume, client = client, coverClient = coverClient, viewModel = viewModel) },
+    ) {
     AnnouncedVolumePage(
         opened = viewModel.opened,
         shown = viewModel.shown,
@@ -282,7 +290,7 @@ fun AnnouncedVolumeScreen(
         when (action) {
             AnnouncedVolumeAction.Close -> navigator.pop()
             AnnouncedVolumeAction.ChooseCover -> choosesCover = true
-            is AnnouncedVolumeAction.Add -> viewModel.add(action.addition, action.format)
+            is AnnouncedVolumeAction.Add -> viewModel.add(action.addition, action.format, action.hidden)
             AnnouncedVolumeAction.UndoAdd -> viewModel.undoAdd()
             AnnouncedVolumeAction.ToggleWish -> viewModel.toggleWish()
             is AnnouncedVolumeAction.AwaitEdition -> viewModel.awaitEdition(action.format)
@@ -291,6 +299,7 @@ fun AnnouncedVolumeScreen(
             is AnnouncedVolumeAction.OpenVolume -> navigator.push { BookScreen(action.book.id, seed = action.book) }
             is AnnouncedVolumeAction.OpenLacking -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga) }
         }
+    }
     }
     }
     if (choosesCover) {

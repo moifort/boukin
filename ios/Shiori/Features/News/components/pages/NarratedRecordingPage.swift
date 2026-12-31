@@ -25,21 +25,21 @@ struct NarratedRecordingPage: View {
             book: book,
             releaseDate: news.date,
             isDescribing: false,
-            store: news.storeURL.map { UnownedBookStore(url: $0, isAudible: true) },
+            store: news.storeURL.map { UnownedBookStore(url: $0, seller: .audible) },
             isAlerted: false,
             isOut: true,
             isAdded: false,
             showsClose: closing.showsCloseButton,
             onClose: { closing.close(dismiss) },
             additions: [.pile, .read],
-            onAdd: { addition in
-                await onAction(.add(card, addition == .read ? .read : .toRead, .audiobook))
+            onAdd: { addition, hidden in
+                await onAction(.add(card, addition == .read ? .read : .toRead, .audiobook, hidden: hidden))
             },
             // « Livre » and « Livre audio », as every "+ Ajouter".
-            onAddInFormat: { addition, format in
+            onAddInFormat: { addition, format, hidden in
                 switch addition {
-                case .pile: await onAction(.add(card, .toRead, format))
-                case .read: await onAction(.add(card, .read, format))
+                case .pile: await onAction(.add(card, .toRead, format, hidden: hidden))
+                case .read: await onAction(.add(card, .read, format, hidden: hidden))
                 case .wishlist: await onAction(.wish(card, format == .audiobook ? .audiobook : .book))
                 }
             },

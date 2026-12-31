@@ -315,14 +315,18 @@ describe('the award sections', () => {
       const [section] = await AwardUseCase.sections(reader, 'audiobook', 'fr', now)
       return section?.winners.find((view) => view.work.title === 'Death of the Author')
     }
-    expect(await winner()).toMatchObject({ state: 'available' })
+    // Out in French while the novel is English: awaited, so that what joins the
+    // wishlist is the French edition, never a wish for the English one.
+    const out = await winner()
+    expect(out).toMatchObject({ state: 'available', wishableFormats: [] })
+    expect(out?.awaitableFormats).toEqual(['book', 'audiobook'])
 
     fake.seed('users', reader, { userId: reader, audibleOnly: true })
     const waiting = await winner()
 
     expect(waiting?.state).toBe('announced')
     expect(waiting?.awaitableFormats).toContain('audiobook')
-    expect(waiting?.wishableFormats).not.toContain('audiobook')
+    expect(waiting?.wishableFormats).toEqual([])
   })
 
   test('offers to await what is not out, and not what is awaited already', async () => {
@@ -445,8 +449,8 @@ describe('Découvrir opening', () => {
       now,
     )
     if (typeof awaited === 'string') throw new Error(awaited)
-    // Warm `release-keys/current` once so the measurements below reflect steady state.
-    await ReleaseQuery.sparseByKeys(['warm-1', 'warm-2'])
+    // Warm `release-summaries/current` once so the measurements below reflect steady state.
+    await ReleaseQuery.watchSummaries(['warm-1', 'warm-2'])
   }
 
   test('one after the other, the cross-request cache scans the library once', async () => {
@@ -456,10 +460,10 @@ describe('Découvrir opening', () => {
     for (const section of opening) await inConcurrentFakeRequests<unknown>([section])
 
     // The library once (served from the cross-request cache to the next
-    // section), the awaited editions twice, and the award winners and winners
-    // turned down, once.
-    expect(fake.queryReads - before.queries).toBe(5)
-    expect(fake.queriedDocs - before.docs).toBe(library + 2 * awaitedEditions)
+    // section), the awaited editions once (cached across requests too), and
+    // the award winners and winners turned down, once.
+    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queriedDocs - before.docs).toBe(library + awaitedEditions)
   })
 
   test('sent together, the sections scan the library once between them', async () => {
@@ -470,10 +474,9 @@ describe('Découvrir opening', () => {
 
     await inConcurrentFakeRequests<unknown>(opening)
 
-    // The awaited editions answer fast, so the section reaching them after the
-    // first read answered reads them again; the library, never. The winners
-    // turned down are read by the award section.
-    expect(fake.queryReads - before.queries).toBe(5)
-    expect(fake.queriedDocs - before.docs).toBe(library + 2 * awaitedEditions)
+    // Both the library and the awaited editions are served from the cross-request
+    // cache once read, so each is scanned once across the opening sections.
+    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queriedDocs - before.docs).toBe(library + awaitedEditions)
   })
 })

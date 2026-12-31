@@ -23,15 +23,17 @@ enum WishlistSource: String, CaseIterable, Identifiable, Sendable {
 
     /// Where one book came onto the list, in a word or two: what VoiceOver
     /// reads beside a cover of the "Livres" mosaic, whose foot may say the
-    /// genre instead, and what a wish's page says it came from.
-    func caption(award: String? = nil) -> String {
+    /// genre instead, and what a wish's page says it came from. A scan of what
+    /// was shared to the app says the network, "TikTok", else "Partagé".
+    func caption(award: String? = nil, sharedOn: SocialPlatform? = nil) -> String {
         switch self {
         case .library: String(localized: "Bibliothèque")
         case .friend: String(localized: "Un ami")
         case .discovery: String(localized: "Découverte")
         case .award: award ?? String(localized: "Primé")
         case .author: String(localized: "Auteur")
-        case .scan: String(localized: "Scanné")
+        case .scan:
+            if let sharedOn { sharedOn.name ?? String(localized: "Partagé") } else { String(localized: "Scanné") }
         case .goodreads: "Goodreads"
         }
     }
@@ -40,7 +42,7 @@ enum WishlistSource: String, CaseIterable, Identifiable, Sendable {
 extension Wish {
     /// Where it came onto the list, as its source words it for one book.
     var sourceCaption: String {
-        origin.source.caption(award: origin == .award ? originLabel : nil)
+        origin.source.caption(award: origin == .award ? originLabel : nil, sharedOn: sharedOn)
     }
 }
 
@@ -92,13 +94,13 @@ extension WishlistEntry {
         return name
     }
 
-    /// The account that posted the screenshot it was scanned from: whose
-    /// influencer page its section of "Conseillé par" opens. Nil for a
-    /// friend's, who has a page of their own.
+    /// Whom the reader named, or the account that posted the screenshot it was
+    /// scanned from: whose page its section of "Conseillé par" opens. Nil for
+    /// the friend it was seen at, who has a page of their own.
     var postedBy: String? {
         switch self {
-        case let .wish(wish): wish.origin == .scan ? recommendedBy : nil
-        case let .edition(edition): edition.origin == .scan ? recommendedBy : nil
+        case let .wish(wish): wish.recommender?.accountName == nil ? nil : recommendedBy
+        case let .edition(edition): edition.recommender?.accountName == nil ? nil : recommendedBy
         }
     }
 
@@ -197,7 +199,7 @@ extension WishlistEntry {
         case let .edition(edition):
             if let date = edition.announcedDate { return ReleaseDateText.short(date) }
             if edition.source == .friend, let friend = edition.recommendedBy { return friend }
-            return edition.source.caption()
+            return edition.sourceCaption
         }
     }
 
@@ -223,9 +225,12 @@ extension AwaitedEdition {
     /// before origins were kept.
     var source: WishlistSource {
         if let origin { return origin.source }
-        if recommendedBy != nil { return .friend }
+        if recommendedBy != nil, recommendation?.recommenderName == nil { return .friend }
         return bookId == nil ? .scan : .library
     }
+
+    /// Where it was awaited from, as its source words it for one book.
+    var sourceCaption: String { source.caption(sharedOn: sharedOn) }
 
     var availability: WishlistAvailability {
         if state == .available { return .available }

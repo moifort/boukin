@@ -124,6 +124,19 @@ struct NewsAgendaTests {
         #expect(agenda.prizes.map(\.id) == ["award-prize"])
     }
 
+    @Test func theReadersVoteOutlivesItsYearInTheServersOrderBarTheDismissed() {
+        let winners = AwardWinner.readersChoicePreviews
+        let nextYear = calendar.date(byAdding: .year, value: 1, to: now)!
+        let agenda = NewsAgenda(
+            released: [], events: [], upcoming: [], suggestions: [], awards: [], readersChoice: winners,
+            dismissed: [NewsCard.award(winners[1]).key], now: nextYear, calendar: calendar
+        )
+
+        #expect(agenda.readersChoice.map(\.id) == [winners[0], winners[2], winners[3]].map { NewsCard.award($0).id })
+        #expect(agenda.prizes.isEmpty)
+        #expect(!agenda.isEmpty)
+    }
+
     @Test func theYearsPrizesAreOnlyThisYearsWinnersBarTheDismissed() {
         func winner(_ id: String, _ year: Int) -> AwardWinner {
             let base = AwardWinner.preview
@@ -300,12 +313,16 @@ struct NewsAgendaTests {
     }
 
     @Test func whatIsToComeRunsSoonestFirstOneVolumeASeries() {
+        var announced = followed("authorNext", .author, "2027-03")
+        announced.announcer = "Bragelonne"
+        var undated = followed("wishNext", .awaited, nil)
+        undated.announcer = "Lizzie"
         let ahead = [
-            followed("authorNext", .author, "2027-03"),
+            announced,
             followed("witcherLater", .saga, "2027-01", series: "Le Sorceleur", volume: 10),
             followed("witcherNext", .saga, "2026-11-14", series: "Le Sorceleur", volume: 9),
             followed("voice", .narrator, "2026-11-20", narrator: "Bernard Gabay"),
-            followed("wishNext", .awaited, nil),
+            undated,
             followed("gone", .awaited, "2026-11-08"),
         ]
         let upcoming = NewsAgenda(
@@ -314,7 +331,8 @@ struct NewsAgendaTests {
         ).shelves.upcoming
 
         #expect(upcoming.map(\.id) == ["upcoming-witcherNext", "upcoming-authorNext", "upcoming-wishNext"])
-        #expect(upcoming.map(\.caption) == ["", "", String(localized: "Annoncé")])
+        // Who announces it in the foot, once its day is in the corner.
+        #expect(upcoming.map(\.caption) == ["", "Bragelonne", String(localized: "Annoncé")])
         #expect(upcoming.first?.day == "2026-11-14")
     }
 

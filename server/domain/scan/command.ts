@@ -52,7 +52,6 @@ import {
   VISION_SCHEMA,
   type VisionOutput,
 } from '~/domain/scan/schemas'
-import { STUBBED_SCAN, STUBBED_SHELF } from '~/domain/scan/stub'
 import type {
   EditionHints,
   LibraryEdition,
@@ -77,7 +76,6 @@ import type {
   AuthorName as AuthorNameValue,
   BookTitle as BookTitleValue,
 } from '~/domain/shared/types'
-import { config } from '~/system/config'
 import { GEMINI_SHELF_MODEL, GEMINI_VISION_MODEL, generate } from '~/system/gemini'
 import { type AiStepUsage, summedUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
@@ -109,16 +107,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      // End-to-end runs answer with a fixed book instead of calling Gemini: the
-      // models cost money, take seconds and never answer twice the same, none of
-      // which a release gate can rely on. Counted as a real scan (cacheHit false)
-      // so the quota path stays the one production takes.
-      //
-      // `import.meta.dev` is compile-time, so this branch is tree-shaken out of a
-      // built bundle: no environment variable can turn the stub on in production.
-      if (import.meta.dev && config().scanStub)
-        return { result: STUBBED_SCAN, cacheHit: false, usage: {} }
-
       const imageHash = hashImage(image)
       const cached = await repository.findBy(imageHash, language)
       if (cached) return { result: cached.result, cacheHit: true, usage: {} }
@@ -164,9 +152,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub)
-        return { result: STUBBED_SCAN, cacheHit: false, usage: {} }
-
       const cached = await repository.findBy(hashImage(image), language)
       if (cached) return { result: cached.result, cacheHit: true, usage: {} }
 
@@ -193,7 +178,6 @@ export namespace ScanCommand {
     hints?: EditionHints,
   ): Promise<{ result?: ScanResult; usage?: AiStepUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN }
       const library = await describedFromLibrary(seen, language, hints)
       if (!library.found) return { usage: library.usage }
       const { result: described, regularEdition } = library.found
@@ -214,8 +198,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
-
       const typed = typedQueryOf(title)
       const named: ScanResult = {
         recognized: true,
@@ -249,8 +231,6 @@ export namespace ScanCommand {
     hints?: EditionHints,
   ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
-
       const library = await describedFromLibrary(seen, language, hints)
       const enrichedHints = withCatalogueHints(hints, library.editions)
       const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
@@ -321,7 +301,7 @@ export namespace ScanCommand {
       // A caller without Premium is refused here first, and told so.
       if (isSubscriptionRequired(error)) throw error
       // The grounded step is asked next; a refusal it shares, it reports.
-      logger.warn('library description failed', { error, title: seen.title })
+      logger.warn('library description failed', { error, typed: { title: seen.title } })
       return { editions }
     }
   }
@@ -339,8 +319,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
-
       const { result: enriched, regularEdition, usage: enrichment } = await enrich(seen, language)
       const result = await withPublishedCover(enriched, regularEdition, language)
       return { result, usage: { enrichment } }
@@ -371,8 +349,6 @@ export namespace ScanCommand {
     tiles: readonly ShelfTile[],
     language: ScanLanguage,
   ): Promise<{ books: SeenOnShelf[]; usage?: AiStepUsage }> => {
-    if (import.meta.dev && config().scanStub) return { books: STUBBED_SHELF }
-
     const readings = await Promise.all(
       tiles.map(async (tile) => ({
         region: tile.region,
@@ -409,19 +385,6 @@ export namespace ScanCommand {
     title: BookTitleValue,
     language: ScanLanguage,
   ): Promise<{ candidates: TitleCandidate[]; usage?: AiStepUsage }> => {
-    if (import.meta.dev && config().scanStub)
-      return {
-        candidates: [
-          {
-            title: BookTitle(STUBBED_SCAN.title || 'Le Nom du vent'),
-            authors: STUBBED_SCAN.authors,
-            firstPublishedIn: STUBBED_SCAN.firstPublishedIn,
-            seriesName: STUBBED_SCAN.series?.name,
-            volume: STUBBED_SCAN.series?.volume,
-          },
-        ],
-      }
-
     const { value, usage } = await generate<CandidatesOutput>({
       step: 'candidates',
       thinkingLevel: 'MINIMAL',
@@ -447,14 +410,11 @@ export namespace ScanCommand {
 
   /** Who posted the screenshot, read in step 1, kept past the steps that rebuild
    *  the record from what the search found. */
-  const postedAlongside = (result: ScanResult, seen: ScanResult): ScanResult =>
-    seen.postedBy
-      ? {
-          ...result,
-          postedBy: seen.postedBy,
-          ...(seen.postedOn ? { postedOn: seen.postedOn } : {}),
-        }
-      : result
+  const postedAlongside = (result: ScanResult, seen: ScanResult): ScanResult => ({
+    ...result,
+    ...(seen.postedBy ? { postedBy: seen.postedBy } : {}),
+    ...(seen.postedOn ? { postedOn: seen.postedOn } : {}),
+  })
 
   /** Step 1. Not grounded: the answer is in the image, and letting the model
    *  search here invites it to "correct" a cover it read correctly. High media
@@ -567,7 +527,8 @@ export namespace ScanCommand {
       },
       { publisher: book.publisher, pageCount: book.pageCount, taken },
     )
-    if (found) logger.info('ISBN found by catalogue', { title: book.title, isbn13: found.isbn13 })
+    if (found)
+      logger.info('ISBN found by catalogue', { typed: { title: book.title }, isbn13: found.isbn13 })
     return found
   }
 
@@ -754,7 +715,7 @@ export namespace ScanCommand {
     } catch (error) {
       // A caller without Premium was refused before anything was asked: the gate working.
       if (isSubscriptionRequired(error)) return {}
-      logger.error('series catalogue generation failed', { error, series: name })
+      logger.error('series catalogue generation failed', { error, typed: { series: name } })
       return {}
     }
   }

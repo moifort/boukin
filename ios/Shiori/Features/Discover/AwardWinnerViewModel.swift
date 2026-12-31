@@ -64,12 +64,12 @@ final class AwardWinnerViewModel {
     func choose(_ winner: AwardWinner, _ choice: DiscoveryChoice) async -> Bool {
         do {
             switch choice {
-            case let .add(format):
-                bookAdded = try await client.addSuggestion(winner.pileDraft.taken(as: format, .toRead).filled(from: shown))
+            case let .add(format, hidden):
+                bookAdded = try await client.addSuggestion(winner.pileDraft.taken(as: format, .toRead, hidden: hidden).filled(from: shown))
             case let .await(format):
-                awaitedIds[format] = try await client.awaitEdition(winner.draft, format, .award).id
-            case let .alreadyRead(format):
-                bookRead = try await client.addSuggestion(winner.pileDraft.taken(as: format, .read).filled(from: shown))
+                awaitedIds[format] = try await client.awaitEdition(winner.awaitedDraft, format, .award).id
+            case let .alreadyRead(format, hidden):
+                bookRead = try await client.addSuggestion(winner.pileDraft.taken(as: format, .read, hidden: hidden).filled(from: shown))
             case let .wish(format):
                 wishId = try await client.wish(winner.pileDraft.wished(as: format).filled(from: shown), .award, winner.caption.isEmpty ? nil : winner.caption)
             case .unwish:

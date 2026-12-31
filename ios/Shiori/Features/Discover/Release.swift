@@ -7,6 +7,12 @@ import SwiftUI
 /// page described: a tile and the page it opens read this, and nothing is
 /// merged on the device.
 struct Release: Hashable, Codable, Sendable {
+    /// Who sells it when neither Audible nor Amazon does, and its page there.
+    struct Seller: Hashable, Codable, Sendable {
+        let name: String
+        let url: URL
+    }
+
     /// The same book, format and edition, whoever shows it.
     var key: String
     /// Its title as shown: the edition's once found, else the original's.
@@ -34,6 +40,12 @@ struct Release: Hashable, Codable, Sendable {
     /// Where to get it: the recording on Audible, the printed edition on
     /// Amazon. Nil until the edition is found.
     var storeURL: URL?
+    /// Where to get it while neither of the two sells it: another platform, or
+    /// its publisher's site. Nil when they do, and when no page is known.
+    var seller: Seller? = nil
+    /// Who announces it while it is to come: the platform for a recording, the
+    /// publishing house for a book. Nil once out, and when nobody is known.
+    var announcer: String? = nil
     /// Its saga, when the server knows which: a volume announced. Nil for an
     /// edition, whose page reads the saga off the reader's copy.
     var series: SeriesMembership?
@@ -137,6 +149,10 @@ extension Release {
             isbn13: fields.isbn13,
             coverURL: fields.coverUrl.flatMap(URL.init(string:)),
             storeURL: fields.storeUrl.flatMap(URL.init(string:))?.storeProductPage,
+            seller: fields.seller.flatMap { seller in
+                URL(string: seller.url).map { Seller(name: seller.name, url: $0) }
+            },
+            announcer: fields.announcer,
             series: fields.series.flatMap { series in
                 series.seriesId.map {
                     SeriesMembership(id: $0, name: series.name, volume: series.volume, kind: .main)

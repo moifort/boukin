@@ -65,6 +65,7 @@ internal class CoverEffectTransformation(
         val applied = when (effect) {
             CoverEffect.Backdrop -> backdrop(input)
             is CoverEffect.Melt -> melt(input, effect)
+            CoverEffect.Foot -> foot(input)
         }
         store?.write(cacheKey, applied)
         return applied
@@ -86,6 +87,22 @@ internal class CoverEffectTransformation(
     private fun melt(input: Bitmap, effect: CoverEffect.Melt): Bitmap {
         val width = max(1, canvasWidth)
         val height = max(1, canvasHeight)
+        val pixels = melted(input, effect, width, height)
+        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, width, 0, 0, width, height)
+        }
+    }
+
+    /** The last rows of a mosaic cover, melted: cut from the whole cover, whose foot they are. */
+    private fun foot(input: Bitmap): Bitmap {
+        val top = FOOT_COVER_HEIGHT - FOOT_HEIGHT
+        val pixels = melted(input, footMelt, FOOT_COVER_WIDTH, FOOT_COVER_HEIGHT)
+        return Bitmap.createBitmap(FOOT_COVER_WIDTH, FOOT_HEIGHT, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, top * FOOT_COVER_WIDTH, FOOT_COVER_WIDTH, 0, 0, FOOT_COVER_WIDTH, FOOT_HEIGHT)
+        }
+    }
+
+    private fun melted(input: Bitmap, effect: CoverEffect.Melt, width: Int, height: Int): IntArray {
         val pixels = drawn(input, width, height)
         gaussianBlur(pixels, width, height, effect.blur.toFloat())
         val keep = (1 - effect.dimming).toFloat().coerceIn(0f, 1f)
@@ -103,9 +120,7 @@ internal class CoverEffectTransformation(
                 pixels[row + x] = (alpha shl 24) or (r shl 16) or (g shl 8) or b
             }
         }
-        return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-            setPixels(pixels, 0, width, 0, 0, width, height)
-        }
+        return pixels
     }
 
     /** The cover filling a canvas and centred, as `ContentScale.Crop` draws it, as pixels. */
@@ -136,6 +151,17 @@ internal class CoverEffectTransformation(
     companion object {
         private const val BACKDROP_SIDE = 120
         private const val BACKDROP_SIGMA = 8f
+
+        /** The mosaic cover a foot is cut from, and the rows kept of it, as on iOS. */
+        private const val FOOT_COVER_WIDTH = 96
+        private const val FOOT_COVER_HEIGHT = 144
+        private const val FOOT_HEIGHT = 32
+        private val footMelt = CoverEffect.Melt(
+            blur = 7,
+            fadeStart = 1 - FOOT_HEIGHT.toDouble() / FOOT_COVER_HEIGHT,
+            fadeEnd = 1 - FOOT_HEIGHT.toDouble() / FOOT_COVER_HEIGHT / 2,
+            dimming = 0.3,
+        )
 
         /**
          * A Gaussian blur of the opaque colours, its edges held as they are (no dark rim): three

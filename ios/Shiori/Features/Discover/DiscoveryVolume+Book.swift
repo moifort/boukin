@@ -7,7 +7,7 @@ extension DiscoveryVolume {
         volume.date.map(ReleaseDateText.short) ?? String(localized: "Annoncé")
     }
 
-    /// Drawn as the Books tab draws a book, the headphones on a recording's
+    /// Drawn as the Books tab draws a book, the "Audio" tag on a recording's
     /// cover: on its tile and on its page alike.
     var cover: Book { book(of: volume.release) }
 

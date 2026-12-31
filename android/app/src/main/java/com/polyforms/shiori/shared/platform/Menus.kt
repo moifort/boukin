@@ -52,15 +52,45 @@ sealed interface MenuEntry {
 }
 
 /**
+ * The rows of an open menu. A server's answer landing while the reader aims must not slide another
+ * row under their finger: the rows [drawn] at the opening keep their places, each said as [now] says
+ * it (a tick, an idle row), and what is new waits for the next opening, unless it comes after them all.
+ */
+internal fun heldMenuRows(drawn: List<MenuEntry>, now: List<MenuEntry>): List<MenuEntry> {
+    val drawnKeys = menuRowKeys(drawn)
+    val nowKeys = menuRowKeys(now)
+    if (nowKeys.take(drawnKeys.size) == drawnKeys) return now
+    val latest = nowKeys.zip(now).toMap()
+    return drawn.mapIndexed { index, row -> latest[drawnKeys[index]] ?: row }
+}
+
+/** What tells a row from the others: its section, its title, its rank among those named alike. */
+private data class MenuRowKey(val section: String?, val title: String?, val rank: Int)
+
+private fun menuRowKeys(rows: List<MenuEntry>): List<MenuRowKey> {
+    val seen = mutableMapOf<Pair<String?, String?>, Int>()
+    var section: String? = null
+    return rows.map { row ->
+        if (row is MenuEntry.Header) section = row.title
+        val name = section to (row as? MenuEntry.Item)?.title
+        val rank = seen.getOrDefault(name, 0)
+        seen[name] = rank + 1
+        MenuRowKey(name.first, name.second, rank)
+    }
+}
+
+/**
  * The entries of a menu, drawn in a dropdown. As iOS's menus, the checkmark column exists only
  * while some entry is checked, and then for every entry: the titles always share one left edge,
  * whether the menu is a picker or a list of actions holding one unchecked toggle.
  */
 @Composable
 fun MenuEntries(entries: List<MenuEntry>, expanded: Boolean, onDismiss: () -> Unit) {
-    val checkColumn = entries.any { it is MenuEntry.Item && it.checked == true }
+    val drawn = remember(expanded) { entries }
+    val rows = if (expanded) heldMenuRows(drawn, entries) else entries
+    val checkColumn = rows.any { it is MenuEntry.Item && it.checked == true }
     DropdownMenu(expanded, onDismiss, containerColor = Shiori.colors.secondaryGroupedBackground) {
-        entries.forEach { entry ->
+        rows.forEach { entry ->
             when (entry) {
                 MenuEntry.Divider -> HorizontalDivider(color = Shiori.colors.separator)
                 is MenuEntry.Header -> Text(

@@ -57,12 +57,12 @@ final class SuggestionViewModel {
     func choose(_ suggestion: Suggestion, _ choice: DiscoveryChoice) async -> Bool {
         do {
             switch choice {
-            case let .add(format):
-                bookAdded = try await client.addSuggestion(suggestion.shelfDraft(status: .toRead).taken(as: format, .toRead).filled(from: shown))
+            case let .add(format, hidden):
+                bookAdded = try await client.addSuggestion(suggestion.shelfDraft(status: .toRead).taken(as: format, .toRead, hidden: hidden).filled(from: shown))
             case let .await(format):
-                awaitedIds[format] = try await client.awaitEdition(suggestion.draft, format, .discovery).id
-            case let .alreadyRead(format):
-                bookRead = try await client.addSuggestion(suggestion.shelfDraft(status: .read).taken(as: format, .read).filled(from: shown))
+                awaitedIds[format] = try await client.awaitEdition(suggestion.awaitedDraft, format, .discovery).id
+            case let .alreadyRead(format, hidden):
+                bookRead = try await client.addSuggestion(suggestion.shelfDraft(status: .read).taken(as: format, .read, hidden: hidden).filled(from: shown))
             case let .wish(format):
                 wishId = try await client.wish(suggestion.shelfDraft(status: .toRead).wished(as: format).filled(from: shown), .discovery, nil)
             case .unwish:

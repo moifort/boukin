@@ -29,7 +29,7 @@ enum WishlistAPI {
     /// Wishes for a book seen in Découvrir, among an award's winners or an
     /// author's works, or scanned and not added.
     @discardableResult
-    static func wish(_ draft: BookDraft, origin: Wish.Origin, label: String? = nil) async throws -> Wish {
+    static func wish(_ draft: BookDraft, origin: Wish.Origin, label: String? = nil, sharedOn: SocialPlatform? = nil) async throws -> Wish {
         #if DEBUG
         // The showcase reaches no server: any wish answers.
         if Showcase.isOn, let wish = Wishlist.preview.wishes.first { return wish }
@@ -56,7 +56,9 @@ enum WishlistAPI {
             mutation: ShioriGraphQL.WishBookMutation(
                 book: book,
                 origin: .case(origin.graphQL),
-                originLabel: GraphQLHelpers.graphQLNullable(label)
+                originLabel: GraphQLHelpers.graphQLNullable(label),
+                sharedOn: GraphQLHelpers.graphQLNullable(sharedOn.map { .case($0.graphQL) }),
+                recommendation: draft.recommendation.wordsOnTheList
             ),
             changesLibrary: false
         )
@@ -82,6 +84,21 @@ enum WishlistAPI {
         )
         await announce()
         return Wish(fields: data.wishFriendBook.fragments.wishFields)
+    }
+
+    /// Records who recommended a wish, replacing what was there; nil forgets
+    /// it. The book takes it once the library holds the story.
+    static func setRecommendation(id: String, recommendation: BookRecommendation?) async throws -> Wish {
+        #if DEBUG
+        if Showcase.isOn { return try await WishlistClient.preview.setRecommendation(id, recommendation) }
+        #endif
+        let data = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.SetWishRecommendationMutation(id: id, recommendation: recommendation.graphQL),
+            changesLibrary: false
+        )
+        await announce()
+        return Wish(fields: data.setWishRecommendation.fragments.wishFields)
     }
 
     static func remove(id: String) async throws {
@@ -140,7 +157,11 @@ extension Wish {
             origin: origin,
             originLabel: fields.originLabel,
             friendId: fields.friendId,
-            wishedAt: GraphQLHelpers.parseISO8601(fields.wishedAt) ?? .now
+            wishedAt: GraphQLHelpers.parseISO8601(fields.wishedAt) ?? .now,
+            sharedOn: fields.sharedOn?.asDomain,
+            recommendation: fields.recommendation.map {
+                BookRecommendation(recommenderName: $0.recommenderName, comment: $0.comment)
+            }
         )
     }
 }

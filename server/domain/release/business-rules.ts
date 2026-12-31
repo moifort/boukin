@@ -16,12 +16,14 @@ import {
   DEFAULT_BOOK_LANGUAGE,
   type Isbn13,
 } from '~/domain/book/types'
-import { lastDayOf } from '~/domain/discovery/business-rules'
+import { announcerOf, lastDayOf } from '~/domain/discovery/business-rules'
 import type {
   AuthorWatch,
   ReleaseDescription,
   ReleaseFormat,
   ReleaseSeed,
+  SellerName,
+  SellerPage,
 } from '~/domain/discovery/types'
 import type {
   KeptDescription,
@@ -157,6 +159,10 @@ export const releaseViewOf = (
     (book?.series ? { name: book.series.name, volume: book.series.volume } : undefined) ??
     release?.series
   const author = seed.authors[0] ?? book?.authors[0]
+  // A recording's description names its own house only where Audible described
+  // it, its narrators or running time with it: the model names the printed book's.
+  const onAudible = !!described?.narrators?.length || !!described?.durationMinutes
+  const publisher = found?.publisher ?? (!heard || onAudible ? book?.publisher : undefined)
   const series =
     named && seriesOfEdition(named, author, heard ? 'audiobook' : seed.format, shown.language)
   return {
@@ -184,7 +190,7 @@ export const releaseViewOf = (
     ...(book?.coverUrl ? { describedCoverUrl: book.coverUrl } : {}),
     ...(shown.fallbackCoverUrl ? { fallbackCoverUrl: shown.fallbackCoverUrl } : {}),
     ...(series ? { series } : {}),
-    ...(book?.publisher ? { publisher: book.publisher } : {}),
+    ...(publisher ? { publisher } : {}),
     ...(book?.firstPublishedIn ? { firstPublishedIn: book.firstPublishedIn } : {}),
     ...(book?.synopsis ? { synopsis: book.synopsis } : {}),
     ...((book?.genre ?? seed.genre) ? { genre: book?.genre ?? seed.genre } : {}),
@@ -195,6 +201,33 @@ export const releaseViewOf = (
     described: kept !== undefined && isDescriptionFresh(kept, now, date),
     ...(found ? { found } : {}),
   }
+}
+
+/** Who announced a release still to come, named on its cover: nobody once it is
+ *  out, or while nothing announced it. The house a description names is the
+ *  printed book's: a recording's is only the one it was found with. */
+export const releaseAnnouncerOf = (
+  view: Pick<ReleaseView, 'state' | 'releaseFormat' | 'found' | 'publisher'>,
+): string | undefined =>
+  view.state === 'announced'
+    ? announcerOf(
+        view.releaseFormat === 'book'
+          ? { ...view.found, publisher: view.publisher }
+          : { ...view.found },
+        view.releaseFormat,
+      )
+    : undefined
+
+/** Where a release neither Audible nor Amazon sells is ordered, for a reader of
+ *  this language: a store sells by country, and another's page is closed to
+ *  them. */
+export const releaseSellerOf = (
+  view: Pick<ReleaseView, 'found'>,
+  language: Language,
+): { name: SellerName; url: SellerPage } | undefined => {
+  const seller = view.found?.seller
+  const url = seller?.pages[language]
+  return seller && url ? { name: seller.name, url } : undefined
 }
 
 /** The language of the book a description describes: its seed's, or the
@@ -436,6 +469,8 @@ export const watchedWorkReleaseOf = (
         ...(work.isbn13 ? { isbn13: work.isbn13 } : {}),
         ...(work.asin ? { asin: work.asin } : {}),
         ...(work.coverUrl ? { coverUrl: work.coverUrl } : {}),
+        ...(work.publisher ? { publisher: work.publisher } : {}),
+        ...(work.seller ? { seller: work.seller } : {}),
       },
       ...(work.coverUrl ? { fallbackCoverUrl: work.coverUrl } : {}),
       ...(series ? { series } : {}),

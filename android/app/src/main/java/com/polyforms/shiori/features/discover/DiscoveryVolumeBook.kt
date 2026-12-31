@@ -22,7 +22,7 @@ val DiscoveryVolume.release: Release
             title = volume.title,
             authors = listOfNotNull(series.author),
             releaseFormat = if (series.isAudio) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK,
-            state = if (volume.date?.let(ReleaseDateText::isUpcoming) != false) AwaitedState.ANNOUNCED else AwaitedState.AVAILABLE,
+            state = if (volume.date?.let(ReleaseDateText::isUpcoming) ?: !volume.isOut) AwaitedState.ANNOUNCED else AwaitedState.AVAILABLE,
             language = series.language,
             date = volume.date,
             isbn13 = volume.isbn13,
@@ -32,14 +32,21 @@ val DiscoveryVolume.release: Release
         )
     }
 
-/** Drawn as the Books tab draws a book, the headphones on a recording's cover: on its tile and on its page alike. */
+/** Out by the saga's word, on a day nobody knows: never drawn as announced. */
+val DiscoveryVolume.isOutUndated: Boolean get() = volume.date == null && release.state == AwaitedState.AVAILABLE
+
+/** Drawn as the Books tab draws a book, the "Audio" tag on a recording's cover: on its tile and on its page alike. */
 val DiscoveryVolume.cover: Book get() = book(release)
 
 /** The volume as its page draws it, until its page described it. */
 val DiscoveryVolume.book: Book get() = book(release)
 
 /** A release of this volume as drawn: the list's, or the server's answer once its page described it. */
-fun DiscoveryVolume.book(of: Release): Book = of.book("release-${saga.series.id}-${volume.number}")
+fun DiscoveryVolume.book(of: Release): Book {
+    val book = of.book("release-${saga.series.id}-${volume.number}")
+    // The release watch only tells a book from a recording: the saga says when its volumes are drawn.
+    return if (book.format == BookFormat.BOOK) book.copy(format = saga.series.format) else book
+}
 
 /**
  * What adding it to the pile sends: the page as shown, described or not, filed in its saga at its

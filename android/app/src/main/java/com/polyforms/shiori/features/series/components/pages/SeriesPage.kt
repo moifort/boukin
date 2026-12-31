@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.series.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.discoveryTipTarget
 import com.polyforms.shiori.shared.components.styles.actionFill
@@ -121,9 +123,6 @@ sealed interface SeriesAction {
     data object OpenPrinted : SeriesAction
 }
 
-/** The formats a volume can be added in: the saga's own (paper when heard), and audio. */
-val BookFormat.takenAs: List<BookFormat> get() = listOf(if (this == BookFormat.AUDIOBOOK) BookFormat.BOOK else this, BookFormat.AUDIOBOOK)
-
 /**
  * A saga's page: the fanned hero, its progress and rating, the next release, the volumes. The
  * missing volumes are dimmed: a tap opens their page and a long press offers to add them. Set
@@ -159,7 +158,7 @@ fun SeriesPage(
     }
     when {
         // Its name, author and covers on the first frame, a loader where the capsule and the stars will stand.
-        isLoading && series == null && owned.isEmpty() && opening != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        isLoading && series == null && owned.isEmpty() && opening != null -> Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState())) {
             SeriesHero(opening.name, opening.author, SeriesFan.of(opening.covers, 0)) {
                 Box(Modifier.fillMaxWidth().height(44.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(26.dp), color = Shiori.colors.label, strokeWidth = 2.5.dp)
@@ -225,7 +224,7 @@ private fun Catalogue(
     val read = remember(published, owned) { published.count { v -> owned.any { v.matches(it) && it.status == ReadingStatus.READ } } }
     val heldNumbers = remember(owned) { owned.mapNotNull { if (it.series?.kind == VolumeKind.MAIN) it.series.volume else null }.toSet() }
     val colors = Shiori.colors
-    Column(Modifier.fillMaxSize().background(colors.groupedBackground).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(colors.groupedBackground).heroBarEdge().verticalScroll(rememberScrollState())) {
         val authorDestination = owned.flatMap { it.authorDestinations }.firstOrNull { it.name == series.author } ?: owned.firstOrNull()?.authorDestinations?.firstOrNull()
         val fanVolumes = remember(series, owned, language) {
             series.spine.map { volume ->
@@ -315,7 +314,7 @@ private fun posters(volumes: List<Volume>, owned: List<Book>): List<Poster> = vo
 
 private val combiningMarks = Regex("\\p{M}+")
 
-private fun folded(title: String) = Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(combiningMarks, "")
+internal fun folded(title: String) = Normalizer.normalize(title.lowercase(), Normalizer.Form.NFD).replace(combiningMarks, "")
 
 private fun annexPosters(volumes: List<Volume>, owned: List<Book>): List<Poster> {
     val annexes = owned.filter { it.series?.isAnnex == true }
@@ -379,9 +378,14 @@ private fun PosterView(
     val haptics = LocalHapticFeedback.current
     // Out, a tap opens the volume's page and a long press offers to add it; an annex, filed at no
     // number, opens a page of its own, the long press adding it at once on both. Announced, a tap
-    // opens its page once the release watch found one.
+    // opens its page once the release watch found one. On a friend's shelf the page opens alike,
+    // with no long press.
     val page = if (forthcoming) announcedVolume(volume) else unownedVolume(volume)
     val adds = !forthcoming && friend == null
+    val offerToAdd: (() -> Unit)? = if (adds) ({
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        menu = true
+    }) else null
     Box(
         Modifier.then(
             when {
@@ -389,19 +393,13 @@ private fun PosterView(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     enabled = addingTitle == null || forthcoming,
-                    onLongClick = if (adds) ({
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menu = true
-                    }) else null,
+                    onLongClick = offerToAdd,
                 ) { act(SeriesAction.OpenAnnounced(page)) }
-                adds -> Modifier.combinedClickable(
+                !forthcoming -> Modifier.combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     enabled = addingTitle == null,
-                    onLongClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        menu = true
-                    },
+                    onLongClick = offerToAdd,
                 ) { act(SeriesAction.OpenAnnex(AnnexVolume(volume, title, coverURL, series.author, takenFormat))) }
                 else -> Modifier
             },

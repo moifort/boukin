@@ -80,7 +80,7 @@ struct GenreViewModelTests {
         await viewModel.load()
         let card = NewsCard.acclaimed(books[1])
 
-        await viewModel.cards.add(card, .toRead, as: .book)
+        await viewModel.cards.add(card, .toRead, as: .book, hidden: false)
         added.isOn = true
         await viewModel.load()
 

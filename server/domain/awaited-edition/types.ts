@@ -8,12 +8,14 @@ import type {
   DrawnFormat,
   Genre,
   Isbn13,
+  Publisher,
+  Recommendation,
 } from '~/domain/book/types'
-import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { ReleaseFormat, Seller } from '~/domain/discovery/types'
 import type { Release } from '~/domain/release/types'
 import type { ReleaseDate, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { AuthorName, BookTitle, PersonName, UserId } from '~/domain/shared/types'
-import type { WishOriginKind } from '~/domain/wish/types'
+import type { WishOrigin, WishOriginKind } from '~/domain/wish/types'
 import type { ObjectPath } from '~/system/object-store/types'
 
 /** `{userId}--{watchKey}`: a reader awaits one book in one format once. */
@@ -76,12 +78,19 @@ export type AwaitedEdition = {
   language: BookLanguage
   source: AwaitedSource
   watchKey: string
+  /** Who recommended the book, and what they said of it: as the reader
+   *  recorded them on its page, or on their own copy it was awaited from. It
+   *  comes before whom the source names, outlives every await made again, and
+   *  the book takes it on arrival. Private. */
+  recommendation?: Recommendation
   awaitedAt: Date
   /** Where a book on no shelf was awaited from — Découvrir, an award, an
    *  author's news, a scan — as a wish names where it came from. Absent for
    *  one awaited from a shelf, which its source says, and for the ones
    *  awaited before it was kept (2026-12-06). */
   origin?: WishOriginKind
+  /** Where the scan it was awaited from was shared from, as a wish keeps it. */
+  sharedOn?: WishOrigin['sharedOn']
   /** When the alert for its release went out, or was passed over because the
    *  edition was already out when the reader asked for it. */
   notifiedAt?: Date
@@ -103,6 +112,9 @@ export type FoundEdition = {
   /** The recording, kept only once Audible's own catalogue answered for it. */
   asin?: AudibleAsin
   coverUrl?: CoverUrl
+  /** The house that brings it out: for a recording, its audio publisher. */
+  publisher?: Publisher
+  seller?: Seller
 }
 
 /** A release the web was searched for: what it says of one book in one
@@ -127,10 +139,10 @@ export type AwaitedEditionView = AwaitedEdition & {
   /** When it became one the reader could have, once out: see
    *  `availableSinceOf`. Absent while it is not out. */
   availableSince?: Date
-  /** Who recommended it: the first name of the friend whose book it was
-   *  awaited from, else whom the scan's review named. Absent for one awaited
-   *  from the reader's own shelf or a scan that named nobody, and for a friend
-   *  with no profile. */
+  /** Whom the place it was awaited from names: the first name of the friend
+   *  whose book it is, else whom the scan's review named, as the reader
+   *  corrected them. Whom the reader recorded otherwise is in
+   *  `recommendation`, which comes first. Absent when nobody is named. */
   recommendedBy?: string
 }
 

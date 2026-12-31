@@ -21,6 +21,7 @@ import type {
   ReadKindleTitle,
 } from '~/domain/kindle/types'
 import { seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { UserId } from '~/domain/shared/types'
@@ -275,7 +276,9 @@ export const importableFrom = (
   const title = optionally(saga.title, BookTitle)
   if (!asin || !title) return undefined
 
-  const authors = item.authors.map((name) => optionally(name, AuthorName)).filter(isPresent)
+  const authors = authorsAmongCredits(item.authors)
+    .map((name) => optionally(name, AuthorName))
+    .filter(isPresent)
   const status: ReadingStatus = item.readStatus === 'READ' ? 'read' : 'to-read'
   const series = membershipOf(saga.series, authors[0])
   const language = editionLanguageOf(item.title, item.sortableTitle, store)
@@ -355,7 +358,7 @@ export const kindleLinksFor = (
     const asin = optionally(item.asin, KindleAsin)
     if (!asin || taken.has(asin)) continue
     const split = splitOf(item, reads)
-    const key = shelfKeyOf(split.title, item.authors[0])
+    const key = shelfKeyOf(split.title, authorsAmongCredits(item.authors)[0])
     byShelfKey.set(key, [
       ...(byShelfKey.get(key) ?? []),
       {
@@ -418,7 +421,8 @@ export const titlesWorthMatching = (
   return titles.filter(
     (title) =>
       !taken.has(title.asin) &&
-      (acquired.has(title.asin) || authors.has(slugify(title.authors[0] ?? ''))),
+      (acquired.has(title.asin) ||
+        authors.has(slugify(authorsAmongCredits(title.authors)[0] ?? ''))),
   )
 }
 

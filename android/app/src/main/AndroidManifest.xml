@@ -37,6 +37,9 @@
             android:value="false" />
         <!-- Sentry starts from ShioriApplication, only in a release build with a DSN. -->
         <meta-data android:name="io.sentry.auto-init" android:value="false" />
+        <!-- Names the R8 mapping the release workflow sends to Sentry, so a crash reads with the
+             source's names. Empty in every other build. -->
+        <meta-data android:name="io.sentry.proguard-uuid" android:value="${sentryMappingUuid}" />
         <!-- An alert the system draws while the app is closed: the flat book, in the alerts
              channel. -->
         <meta-data
@@ -46,9 +49,12 @@
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="release-alerts" />
 
+        <!-- Portrait only, as on the iPhone. Android ignores the lock on a screen at least 600 dp
+             wide (a tablet, an open foldable), with no opt-out since target SDK 37. -->
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

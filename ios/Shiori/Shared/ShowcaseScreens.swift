@@ -396,7 +396,8 @@ extension Showcase {
                     title: announced.title ?? saga!.title(announced.number),
                     date: day(announced.inDays),
                     isbn13: nil,
-                    coverURL: cover(saga!.coverSlug(announced.number))
+                    coverURL: cover(saga!.coverSlug(announced.number)),
+                    announcer: announced.by
                 )
             }
         )
@@ -418,7 +419,8 @@ extension Showcase {
                         title: announced.title ?? saga.title(announced.number),
                         date: day(announced.inDays),
                         isbn13: nil,
-                        coverURL: cover(saga.coverSlug(announced.number))
+                        coverURL: cover(saga.coverSlug(announced.number)),
+                        announcer: announced.by
                     )
                 }
                 let out = saga.outDaysAgo.map { days in
@@ -521,7 +523,7 @@ extension Showcase {
         let byYear = Dictionary(grouping: read) { calendar.component(.year, from: $0.finishedAt!) }
         return byYear.keys.sorted(by: >).map { year in
             let books = byYear[year] ?? []
-            return ReadingYear(year: year, count: books.count, books: Array(books.prefix(63)))
+            return ReadingYear(year: year, count: books.count, books: books)
         }
     }
 

@@ -158,7 +158,7 @@ export namespace LibraryUseCase {
     ])
     const out = awaited.filter((edition) => edition.state === 'available')
     const shown = [...out].sort((a, b) => outSince(b) - outSince(a)).slice(0, SHARED_BOOKS)
-    const releases = await ReleaseQuery.byKeys(shown.map((edition) => edition.watchKey))
+    const releases = await ReleaseQuery.viewOverlays(shown.map((edition) => edition.watchKey))
     const editions = await Promise.all(
       shown.map(async (edition) => {
         const view = releaseViewOf(

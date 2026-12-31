@@ -17,24 +17,24 @@ import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.shared.components.molecules.RowHeader
 import com.polyforms.shiori.shared.components.molecules.RowHeaderStyle
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 
 /**
  * "Prochaines sorties": what the hearted authors announced, as the covers alone in a rail, the date
- * outlined in each cover's top corner where "Audio" sits elsewhere, and the author, "B. Sanderson",
- * in its foot. The page leaves it out when nothing is announced. A cover opens what the release
+ * in a calendar leaf in each cover's top corner where "Audio" sits elsewhere, and the author,
+ * "B. Sanderson", in its foot, or "Annoncé" there while no date is known. The page leaves it out when nothing is announced. A cover opens what the release
  * opens in Actualités.
  */
 @Composable
 fun FavoriteAuthorReleasesRail(releases: List<UpcomingRelease>, onOpen: (UpcomingRelease) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         RowHeader(L("Prochaines sorties"), Modifier.padding(horizontal = 20.dp), style = RowHeaderStyle.INLINE)
-        PosterRow(releases.map { release -> PosterRowItem(release.cover, PosterLabel(releasePerson(release), cornerTag = releaseDay(release.date))) { onOpen(release) } }) {}
+        PosterRow(releases.map { release -> PosterRowItem(release.cover, shelfLabel(release)) { onOpen(release) } }) {}
     }
 }
+
+/** A release's label on the Authors and Narrators shelves: its day on the leaf, the person in the foot. */
+fun shelfLabel(release: UpcomingRelease): PosterLabel =
+    PosterLabel(if (release.date == null) L("Annoncé") else releasePerson(release), releaseDate = release.date)
 
 /**
  * Whom the release is shown for, as "B. Sanderson" so it holds on one line: the narrator on the
@@ -45,17 +45,6 @@ fun releasePerson(release: UpcomingRelease): String {
     val words = (name ?: "").split(" ").filter { it.isNotEmpty() }
     if (words.size < 2) return name ?: ""
     return "${words.first().first()}. ${words.last()}"
-}
-
-/** "8 oct." for a day, "octobre" for a month, the year alone, or "Annoncé" with no date. */
-fun releaseDay(date: String?): String {
-    if (date.isNullOrEmpty()) return L("Annoncé")
-    val parts = date.split("-").mapNotNull { it.toIntOrNull() }
-    val year = parts.firstOrNull() ?: return date
-    if (parts.size < 2) return year.toString()
-    val day = runCatching { LocalDate.of(year, parts[1], parts.getOrElse(2) { 1 }) }.getOrNull() ?: return year.toString()
-    val locale = Locale.getDefault()
-    return if (parts.size > 2) day.format(DateTimeFormatter.ofPattern("d MMM", locale)) else day.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
 }
 
 @Preview(showBackground = true)

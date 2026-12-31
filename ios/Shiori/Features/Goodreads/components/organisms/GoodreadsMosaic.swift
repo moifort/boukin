@@ -45,7 +45,7 @@ struct GoodreadsMosaic: View {
                 HStack(spacing: 8) {
                     ForEach(0..<Self.columns, id: \.self) { column in
                         if let book = book(row: row, column: column) {
-                            BookCover(book: book, width: Self.coverWidth, showsFormatBadge: false)
+                            BookCover(book: book, width: Self.coverWidth, showsAudioTag: false)
                         }
                     }
                 }

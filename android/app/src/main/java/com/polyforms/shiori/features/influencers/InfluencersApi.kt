@@ -115,7 +115,10 @@ internal val GraphQLPlatform.asDomain: SocialPlatform?
         GraphQLPlatform.UNKNOWN__ -> null
     }
 
-private val SocialPlatform.graphQL: GraphQLPlatform
+/** Where a book was shared from: a network this build does not know reads as "other", the book was still shared. */
+internal val GraphQLPlatform.asShared: SocialPlatform get() = asDomain ?: SocialPlatform.OTHER
+
+val SocialPlatform.graphQL: GraphQLPlatform
     get() = when (this) {
         SocialPlatform.TIKTOK -> GraphQLPlatform.TIKTOK
         SocialPlatform.INSTAGRAM -> GraphQLPlatform.INSTAGRAM

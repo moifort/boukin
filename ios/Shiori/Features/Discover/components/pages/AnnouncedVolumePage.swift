@@ -5,7 +5,7 @@ enum AnnouncedVolumeAction {
     case close
     /// On the pile, read already or on the wishlist, filed in its saga at
     /// its number, in the format of the menu's section.
-    case add(UnownedBookAddition, BookFormat)
+    case add(UnownedBookAddition, BookFormat, hidden: Bool)
     /// The "+"'s capsule pressed again: off the shelf.
     case undoAdd
     /// "Envies": onto the wishlist, or off it.
@@ -65,6 +65,7 @@ struct AnnouncedVolumePage: View {
             store: store,
             isAlerted: isFollowed,
             state: state,
+            isOut: isOutUndated ? true : nil,
             isAdded: added,
             sagaName: opened.saga.series.name,
             sagaVolumes: sagaVolumes,
@@ -72,7 +73,7 @@ struct AnnouncedVolumePage: View {
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],
-            onAddInFormat: { await onAction(.add($0, $1)) },
+            onAddInFormat: { await onAction(.add($0, $1, hidden: $2)) },
             isWished: isWished,
             onToggleWish: { await onAction(.toggleWish) },
             taken: taken,
@@ -93,21 +94,22 @@ struct AnnouncedVolumePage: View {
         Task { await onAction(action) }
     }
 
-    /// Where it is ordered: its recording on Audible for a saga heard, once
-    /// Audible confirmed it; Amazon for anything else.
     private var store: UnownedBookStore? {
         let series = opened.saga.series
-        let volume = DiscoveredVolume(number: opened.volume.number, release: described ?? opened.volume.release)
-        if series.isAudio {
-            return volume.audibleURL.map { UnownedBookStore(url: $0, isAudible: true) }
-        }
-        return volume.amazonURL(author: series.author ?? "").map { UnownedBookStore(url: $0, isAudible: false) }
+        return DiscoveredVolume(number: opened.volume.number, release: described ?? opened.volume.release)
+            .store(isAudio: series.isAudio, author: series.author ?? "")
+    }
+
+    /// Out by the saga's word, on a day nobody knows: never drawn as announced.
+    var isOutUndated: Bool {
+        opened.volume.date == nil && opened.volume.release.state == .available
     }
 
     /// Said on the detail line only when the calendar leaf in the corner does
-    /// not say it already: once added, once out, or with no date yet.
+    /// not say it already: once added, once out, or announced with no date yet.
     private var state: BookState? {
         if added { return .addedToPile }
+        if isOutUndated { return nil }
         if let date = opened.volume.date, ReleaseDateText.isUpcoming(date) { return nil }
         return .release(opened.volume.date)
     }

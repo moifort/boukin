@@ -4,7 +4,7 @@ import SwiftUI
 enum AwaitedEditionAction {
     case close
     /// On the pile, filed in the saga of the reader's copy, or read already.
-    case add(UnownedBookAddition)
+    case add(UnownedBookAddition, hidden: Bool)
     /// The capsule pressed again: off the shelf.
     case undoAdd
     /// Taken off the wish list from the "…" or the capsule, once confirmed: the page closes
@@ -17,6 +17,8 @@ enum AwaitedEditionAction {
     case openLacking(DiscoveredVolume)
     /// Another cover picked for it, for every reader.
     case chooseCover
+    /// Who recommended it, and what they said of it.
+    case editRecommendation
     /// The page of the friend it was awaited at, or of the account whose
     /// screenshot it was scanned from.
     case openRecommender(Recommender)
@@ -29,7 +31,7 @@ enum AwaitedEditionAction {
 /// ringed — or, with no copy on their shelf, the saga named on the edition,
 /// the edition ringed in its place. Only what is known is drawn. No bell and
 /// no "+ Ajouter": an edition awaited is on the wish list already, as its
-/// capsule and "Liste d'envies" say. The "…" puts it on the shelf once out,
+/// capsule says. The "…" puts it on the shelf once out,
 /// and "Retirer de la liste", last in it and asked first as a book's
 /// "Supprimer" is, takes it off, ending the wait with it. The Audible sync
 /// brings a recording bought into the library by itself, which ends the wait
@@ -39,7 +41,7 @@ struct AwaitedEditionPage: View {
     /// The edition once described, as a book's page draws it.
     let shown: Book
     /// Where it is ordered, as its description left it; nil draws no store.
-    let storeURL: URL?
+    let store: UnownedBookStore?
     var storeAnswer: StoreAnswer = .answered
     let isDescribing: Bool
     var added = false
@@ -64,7 +66,7 @@ struct AwaitedEditionPage: View {
             book: shown,
             releaseDate: edition.date,
             isDescribing: isDescribing,
-            store: storeURL.map { UnownedBookStore(url: $0, isAudible: edition.format == .audiobook) },
+            store: store,
             isAlerted: true,
             state: state,
             stateTag: edition.state == .unannounced && !added ? String(localized: "Pas annoncé") : nil,
@@ -78,7 +80,7 @@ struct AwaitedEditionPage: View {
             showsClose: showsClose,
             onClose: { act(.close) },
             additions: [.pile, .read],
-            onAdd: { await onAction(.add($0)) },
+            onAdd: { await onAction(.add($0, hidden: $1)) },
             taken: taken,
             onUndo: { await onAction(.undoAdd) },
             refusals: refusals,
@@ -89,7 +91,9 @@ struct AwaitedEditionPage: View {
             onOpenLacking: { act(.openLacking($0)) },
             onRemoveFromList: { await onAction(.stopAwaiting) },
             onChooseCover: { act(.chooseCover) },
+            onEditRecommendation: { act(.editRecommendation) },
             recommendedBy: edition.recommendedBy,
+            recommendationComment: edition.recommendation?.comment,
             recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: edition.recommender.map { recommender in { act(.openRecommender(recommender)) } }
@@ -123,7 +127,7 @@ struct AwaitedEditionPage: View {
 
 #Preview("Describing") {
     NavigationStack {
-        AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, storeURL: nil, isDescribing: true) { _ in }
+        AwaitedEditionPage(edition: .preview, shown: AwaitedEdition.preview.cover, store: nil, isDescribing: true) { _ in }
     }
 }
 
@@ -131,14 +135,14 @@ struct AwaitedEditionPage: View {
 #Preview("Recording out, not on Audible") {
     let edition = ShowcaseScreen.awaitedRecording(daysAway: -17, isSold: false)
     NavigationStack {
-        AwaitedEditionPage(edition: edition, shown: edition.cover, storeURL: nil, isDescribing: false) { _ in }
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: nil, isDescribing: false) { _ in }
     }
 }
 
 #Preview("Recording to preorder") {
     let edition = ShowcaseScreen.awaitedRecording(daysAway: 80, isSold: true)
     NavigationStack {
-        AwaitedEditionPage(edition: edition, shown: edition.cover, storeURL: edition.storeURL, isDescribing: false) { _ in }
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: edition.release.store, isDescribing: false) { _ in }
     }
 }
 #endif
@@ -148,9 +152,21 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(
             edition: .previewFromFriend,
             shown: AwaitedEdition.previewFromFriend.cover,
-            storeURL: AwaitedEdition.previewFromFriend.storeURL,
+            store: AwaitedEdition.previewFromFriend.release.store,
             isDescribing: false
         ) { _ in }
+    }
+}
+
+#Preview("Recommended") {
+    let edition = {
+        var edition = AwaitedEdition.preview
+        edition.recommendedBy = "Camille"
+        edition.recommendation = BookRecommendation(recommenderName: "Camille", comment: "Lis-le cet été, d'une traite.")
+        return edition
+    }()
+    NavigationStack {
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: nil, isDescribing: false) { _ in }
     }
 }
 
@@ -159,7 +175,7 @@ struct AwaitedEditionPage: View {
         AwaitedEditionPage(
             edition: .preview,
             shown: AwaitedEdition.preview.release.describedForPreview.book(id: "awaited-preview"),
-            storeURL: AwaitedEdition.preview.storeURL,
+            store: AwaitedEdition.preview.release.store,
             isDescribing: false
         ) { _ in }
     }

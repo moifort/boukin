@@ -1135,6 +1135,25 @@ describe('adding a volume of a saga heard from its screen', () => {
     expect((added as { finishedAt?: Date }).finishedAt).toBeUndefined()
   })
 
+  test('catalogues the volume hidden from the first write when asked, shared otherwise', async () => {
+    await connect()
+    catalogued()
+    catalogue = [recording({})]
+
+    const kept = await AudibleUseCase.addSeriesVolume(reader, { ...wanted, hidden: true })
+
+    expect(kept).toMatchObject({ hidden: true })
+    expect((await BookQuery.all(reader)).map((book) => book.hidden)).toEqual([true])
+  })
+
+  test('shares the volume when nothing says otherwise', async () => {
+    await connect()
+    catalogued()
+    catalogue = [recording({})]
+
+    expect(await AudibleUseCase.addSeriesVolume(reader, wanted)).toMatchObject({ hidden: false })
+  })
+
   test('keeps the credentials the client rotated', async () => {
     await connect()
     catalogued()

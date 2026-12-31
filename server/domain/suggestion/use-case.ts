@@ -4,8 +4,8 @@ import {
   editionWatchKeyOf,
   recordingToWishFor,
   stateOf,
-  watchedOnAudible,
-  wishableFormatsOf,
+  watchSummaryOnAudible,
+  wishableFormatsOfBook,
 } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionId } from '~/domain/awaited-edition/types'
@@ -19,7 +19,6 @@ import { EntitlementQuery } from '~/domain/entitlement/query'
 import { wantsAlert } from '~/domain/notification/business-rules'
 import { NotificationQuery } from '~/domain/notification/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
-import { watchOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
@@ -28,6 +27,7 @@ import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import {
+  ASKED_COUNT,
   bookFormatOf,
   booksNeededOf,
   discoveriesAlertOf,
@@ -418,6 +418,8 @@ const generated = async (
   try {
     const prompt = suggestionsPrompt(digest, readerProfileOf(books), appLanguage)
     const answered = suggestionsOf(await ask(prompt))
+    // What the paid call gave, beside the tokens it is logged with.
+    logger.info('discoveries read', { asked: ASKED_COUNT, obtained: answered.length })
     const covered: Suggestion[] = []
     for (let start = 0; start < answered.length; start += LOOKUPS_AT_ONCE) {
       covered.push(
@@ -468,14 +470,14 @@ const viewsOf = async (
   const keys = suggestions.flatMap((suggestion) =>
     RELEASE_FORMATS.map((candidate) => watchKeyOf(suggestion, candidate, appLanguage)),
   )
-  const [releases, audibleOnly] = await Promise.all([
-    ReleaseQuery.sparseByKeys(keys),
+  const [watches, audibleOnly] = await Promise.all([
+    ReleaseQuery.watchSummaries(keys),
     !context.asFound && UserQuery.isAudibleOnly(context.userId),
   ])
   const today = todayOf(now)
-  const watchAt = (key: string) => {
-    const watch = watchOf(releases.get(key))
-    return watch && audibleOnly ? watchedOnAudible(watch, today) : watch
+  const watchAt = (key: string, candidate: ReleaseFormat) => {
+    const watch = watches.get(key)
+    return watch && audibleOnly ? watchSummaryOnAudible(watch, candidate, today) : watch
   }
   const awaitedByKey = new Map(context.awaited.map((edition) => [edition.watchKey, edition.id]))
   // The covers of the books cited, signed once for every row: a photo's URL
@@ -496,8 +498,19 @@ const viewsOf = async (
   )
   return suggestions.map((suggestion) => {
     const watchKey = watchKeyOf(suggestion, format, appLanguage)
-    const watch = watchAt(watchKey)
+    const watch = watchAt(watchKey, format)
     const awaitedId = awaitedByKey.get(watchKey)
+    const book = { language: suggestion.language, format: bookFormatOf(suggestion) }
+    const audioWatch = watches.get(watchKeyOf(suggestion, 'audiobook', appLanguage))
+    const wishableFormats = wishableFormatsOfBook(
+      book,
+      appLanguage,
+      recordingToWishFor(
+        audioWatch ? { found: audioWatch.found, format: 'audiobook' } : undefined,
+        audibleOnly,
+        today,
+      ),
+    )
     return {
       suggestion,
       format,
@@ -505,22 +518,14 @@ const viewsOf = async (
       watchKey,
       ...(watch ? { watch } : {}),
       state: stateOf(watch?.found, format, today),
-      awaitableFormats: awaitableFormatsOf(
-        { language: suggestion.language, format: bookFormatOf(suggestion) },
-        appLanguage,
-      ).filter((candidate) => {
+      // An edition out is wished for; one that may not be is awaited all the same.
+      awaitableFormats: awaitableFormatsOf(book, appLanguage).filter((candidate) => {
         const key = watchKeyOf(suggestion, candidate, appLanguage)
-        return (
-          stateOf(watchAt(key)?.found, candidate, today) !== 'available' && !awaitedByKey.has(key)
-        )
+        if (awaitedByKey.has(key)) return false
+        const isOut = stateOf(watchAt(key, candidate)?.found, candidate, today) === 'available'
+        return !isOut || !wishableFormats.includes(candidate)
       }),
-      wishableFormats: wishableFormatsOf(
-        recordingToWishFor(
-          watchOf(releases.get(watchKeyOf(suggestion, 'audiobook', appLanguage))),
-          audibleOnly,
-          today,
-        ),
-      ),
+      wishableFormats,
       ...(awaitedId ? { awaitedId } : {}),
       references: (referencesBySuggestion.get(suggestion.key) ?? []).map((reference) => {
         const coverUrl = covers.get(reference.bookId)

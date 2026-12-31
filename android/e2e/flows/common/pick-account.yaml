@@ -1,10 +1,19 @@
-# Sign an existing account in from the sign-in screen, the app not cleared: Google's account
-# picker takes a tap on ${ACCOUNT}. Ends on the home screen (its figures, or an empty library's
-# welcome).
+# Sign an existing account in from the sign-in screen, the app not cleared.
+# Uses the local Auth emulator deep link when LOCAL=1, or Google's account picker in prod smoke.
 appId: ${APP_ID}
+env:
+  LOCAL: "0"
 ---
-- tapOn: "Continuer avec Google"
-- tapOn: ${ACCOUNT}
+- runFlow:
+    when:
+      true: ${LOCAL == '1'}
+    commands:
+      - openLink: "shiori://e2e-sign-in?account=${ACCOUNT}"
+- runFlow:
+    when:
+      true: ${LOCAL != '1'}
+    commands:
+      - runFlow: google-account.yaml
 - extendedWaitUntil:
     visible: "LUS EN .*|Ne ratez plus jamais le prochain tome"
     timeout: 30000

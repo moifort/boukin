@@ -143,7 +143,7 @@ export namespace AcclaimedUseCase {
     now = new Date(),
     retryPauseMs = PAUSE_BEFORE_RETRY_MS,
   ): Promise<{ read: number; failed: number }> => {
-    const kept = await AcclaimedQuery.chartsByIds(STORE_CHARTS.map((chart) => chart.id))
+    const kept = await AcclaimedQuery.chartsDirectByIds(STORE_CHARTS.map((chart) => chart.id))
     const readThisMonth = new Set(
       kept
         .filter((chart) => isSameMonth(chart.readAt, now) && chart.reading === CHART_READING)

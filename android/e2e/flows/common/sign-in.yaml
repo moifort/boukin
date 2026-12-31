@@ -1,16 +1,30 @@
-# Sign in with the Google account named by ${ACCOUNT}, from a cleared app, and finish the
-# onboarding when the account is new. Ends on the home screen (its figures, or an empty
-# library's welcome, which has none), or on the "Une invitation vous
-# attend" sheet a new account is shown when the clipboard holds text (the caller decides). No password: the account is
-# already on the phone, the picker takes a tap.
+# Sign in with ${ACCOUNT} and finish onboarding when the account is new.
+# - In local emulator mode (LOCAL=1, all nightly journeys + monkey): switches accounts through
+#   `shiori://e2e-sign-in?account=...` against the local Firebase Auth emulator, never clearing
+#   `files/e2e-target` and never opening Google's account picker.
+# - In production smoke mode (LOCAL=0): clears state and signs in through Google's real picker.
+# Ends on the home screen, or on the "Une invitation vous attend" sheet when the clipboard holds
+# a link (the caller decides).
 appId: ${APP_ID}
+env:
+  LOCAL: "0"
 ---
-- clearState
-- launchApp:
-    permissions:
-      all: allow
-- tapOn: "Continuer avec Google"
-- tapOn: ${ACCOUNT}
+- runFlow:
+    when:
+      true: ${LOCAL == '1'}
+    commands:
+      - launchApp:
+          stopApp: false
+      - openLink: "shiori://e2e-sign-in?account=${ACCOUNT}"
+- runFlow:
+    when:
+      true: ${LOCAL != '1'}
+    commands:
+      - clearState
+      - launchApp:
+          permissions:
+            all: allow
+      - runFlow: google-account.yaml
 # A new account is asked once to share its profile with the app.
 - extendedWaitUntil:
     visible: "Accepter et partager|C'est le prénom.*|LUS EN .*|Ne ratez plus jamais le prochain tome"

@@ -57,6 +57,8 @@ import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.FilterPill
 import com.polyforms.shiori.shared.components.molecules.FilterPills
+import com.polyforms.shiori.shared.components.CoverGridSize
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.molecules.LoadMoreRow
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -119,7 +121,8 @@ fun LazyGridScope.fullWidth(key: Any, inset: Dp = 0.dp, contentType: Any? = null
 enum class BookVerdict { LIKED, LOVED }
 
 /**
- * "Livres": every book, five covers to a row, month by month, narrowed from the bar
+ * "Livres": every book, five covers to a row unless the reader sized the grids otherwise
+ * ([CoverGridSize]), month by month, narrowed from the bar
  * ([MosaicStatusMenu]) to one reading status and to the favourites — then titled "Coups de cœur",
  * under their year. Every shelf of the reader's books opens
  * here: the rails' headers, the pile's, the statistics. Its pills narrow it to a genre, as the
@@ -155,7 +158,7 @@ fun BookMosaicPage(
         scope.launch { onAction(action) }
     }
     val isShowingDropped = selectedStatus == ReadingStatus.DROPPED
-    ShelfGrid(5, 2.dp, { onAction(BookShelfAction.Refresh) }) {
+    ShelfGrid(LocalCoverGridSize.current.columns, CoverGridSize.SPACING, { onAction(BookShelfAction.Refresh) }) {
         fullWidth("title", contentType = "title") { LargeTitle(title) }
         if (genres.size > 1) {
             fullWidth("pills", contentType = "pills") {
@@ -286,10 +289,10 @@ private fun MosaicCover(book: Book, isDimmed: Boolean, ownedByReader: ((Book) ->
     val content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().saturation(if (isDimmed) 0f else 1f)) {
-                if (width > 0.dp) BookCover(book, width, showsFormatBadge = false, cornerRadius = 0.dp)
+                if (width > 0.dp) BookCover(book, width, showsAudioTag = false, cornerRadius = 0.dp)
             }
             if (isDimmed) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PosterLabel.SET_ASIDE_DIMMING.toFloat())))
-            MosaicRating(book, Modifier.align(Alignment.BottomCenter))
+            MosaicRating(book, Modifier.align(Alignment.BottomCenter), isGreyed = isDimmed)
         }
     }
     if (ownedByReader != null) {

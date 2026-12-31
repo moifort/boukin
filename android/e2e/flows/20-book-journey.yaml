@@ -4,6 +4,8 @@
 # can scan it again.
 appId: ${APP_ID}
 name: Livre ajouté, lu, noté, commenté, modifié, supprimé
+onFlowComplete:
+  - runFlow: common/forget-bel-ami.yaml
 ---
 - runFlow: common/home.yaml
 - runFlow: common/scan-bel-ami.yaml
@@ -21,7 +23,9 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
     element: "Bel-Ami, .*"
     direction: DOWN
     centerElement: true
-- tapOn: "Bel-Ami, .*"
+- tapOn:
+    text: "Bel-Ami, .*"
+    retryTapIfNoChange: true
 - extendedWaitUntil:
     visible: "Commencer"
     timeout: 15000
@@ -52,6 +56,9 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
     visible: "Avis E2E : un classique"
     timeout: 10000
 - tapOn: "Ajouter aux favoris"
+- extendedWaitUntil:
+    visible: "Retirer des favoris"
+    timeout: 10000
 - takeScreenshot: screens/fiche-lu-note-favori
 # Edit: the title field is the first of the form, tapped at its end so the erase clears it.
 - tapOn: "Plus d'actions"
@@ -84,14 +91,14 @@ name: Livre ajouté, lu, noté, commenté, modifié, supprimé
     text: "[A-Z][a-zéû]+\\.? 20\\d\\d"
     below: "Coups de cœur"
 - takeScreenshot: screens/bibliotheque
-- tapOn: "Bel-Ami E2E.*"
-- tapOn: "Plus d'actions"
-- tapOn: "Supprimer"
-- runFlow:
-    when:
-      visible: "Supprimer"
-    commands:
-      - tapOn: "Supprimer"
+- tapOn:
+    text: "Bel-Ami E2E.*"
+    retryTapIfNoChange: true
+# Its page, by what the Library does not show: the menu is tapped once the page is there.
+- extendedWaitUntil:
+    visible: "lu le .* pages"
+    timeout: 15000
+- runFlow: common/delete-open-book.yaml
 - extendedWaitUntil:
     notVisible: "Bel-Ami E2E.*"
     timeout: 15000

@@ -3,7 +3,7 @@ import SwiftUI
 /// A cover as the TV app sets a poster on its shelves: dimmed a little, a
 /// thin light rim inside the edge, the cover melting into a blur at its foot
 /// where a short line sits in white, and in the top corner outlined tags for
-/// a foreign edition's language and a recording's "Audio", rather than
+/// a foreign edition's language and a recording's "Audio", never
 /// headphones. The home's pile and a book's
 /// saga draw their covers with it.
 struct PosterCover: View {
@@ -29,9 +29,10 @@ struct PosterCover: View {
     var isFavorite = false
     /// The cover in black and white: a book given up on.
     var isGreyed = false
-    /// An outlined word drawn in the corner in place of "Audio": a
-    /// release's date.
+    /// An outlined word drawn in the corner in place of "Audio".
     var cornerTag: String?
+    /// A release's day as a small calendar leaf, in place of every tag.
+    var releaseDate: String?
     /// The corners' radius: square inside a card whose own corners round it.
     var corner: CGFloat = PosterCover.cornerRadius
     /// Stretched to a card's whole height rather than its 2:3 shape, as the
@@ -41,19 +42,25 @@ struct PosterCover: View {
     /// A pill sits across the top: a friend's face and name, an author's
     /// portrait. A cover without a photo then prints its title and author
     /// in the band between that pill and the foot, where they stay readable.
+    /// "Audio" is not said there: the pill takes its corner.
     var clearsTopPill = false
 
     /// The band the pill and the foot leave free, for the typeset stand-in.
     private var placeholderBand: EdgeInsets? {
         guard clearsTopPill else { return nil }
         // The pill's 26 pt and its 6 pt margin; the foot's line and its 9 pt.
-        return EdgeInsets(top: 34, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
+        // The tags sit between the pill and the print.
+        let top = cornerHeight.map { Self.tagTopUnderPill + $0 + 3 } ?? 34
+        return EdgeInsets(top: top, leading: 0, bottom: hasFoot ? 34 : 10, trailing: 0)
     }
 
     /// The poster's height: its 2:3 shape, or the card's when taller.
     private var drawnHeight: CGFloat { max(width * 1.5, height ?? 0) }
 
     static let cornerRadius: CGFloat = 8
+    /// Where the corner's tags start under a pill, which would cover them:
+    /// its 6 pt margin, its 26 pt and a gap.
+    private static let tagTopUnderPill: CGFloat = 36
 
     /// The foot melts into its blur with no line of its own: the caller sets
     /// what sits there, as the statistics' genres set a figure.
@@ -61,6 +68,23 @@ struct PosterCover: View {
 
     /// A line or stars sit in the foot.
     private var hasFoot: Bool { !caption.isEmpty || rating != nil || meltsFoot }
+
+    /// What sits in the top corner, over where a stand-in's title starts: the
+    /// calendar leaf's height, a tag's, or nothing.
+    private var cornerHeight: CGFloat? {
+        if releaseDate != nil { return ReleaseDateBadge.compactHeight }
+        return wearsTags ? OutlinedTag.coverHeight : nil
+    }
+
+    /// Under a pill the corner is taken, and "Audio" gives way to it: set
+    /// below, it hid the title. A foreign edition's language stays.
+    private var editionTags: CoverTags {
+        CoverTags(language: book.language, isAudio: book.format == .audiobook && !clearsTopPill)
+    }
+
+    private var wearsTags: Bool {
+        cornerTag != nil || (showsEditionTags && !editionTags.isEmpty)
+    }
 
     var body: some View {
         cover
@@ -74,12 +98,21 @@ struct PosterCover: View {
             // sharp to its edge, as a rail whose title already says it.
             .overlay { if hasFoot { footBlur } }
             .overlay(alignment: .topTrailing) {
-                if let cornerTag {
+                if let releaseDate {
+                    ReleaseDateBadge(date: releaseDate, onGlass: true, isCompact: true)
+                        .sizedForCover()
+                        .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
+                } else if let cornerTag {
                     OutlinedTag(text: cornerTag)
+                        .sizedForCover()
                         .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 } else if showsEditionTags {
-                    CoverTags(book: book)
+                    editionTags
+                        .sizedForCover()
                         .padding(6)
+                        .padding(.top, clearsTopPill ? Self.tagTopUnderPill - 6 : 0)
                 }
             }
             .overlay(alignment: .topLeading) {
@@ -98,11 +131,14 @@ struct PosterCover: View {
                         Text(caption)
                             .lineLimit(captionLines)
                             .multilineTextAlignment(.center)
-                            .minimumScaleFactor(captionLines > 1 ? 0.85 : 0.7)
+                            .minimumScaleFactor(captionLines > 1 && width >= 100 ? 0.85 : 0.7)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(captionColor)
                     }
                 }
+                // The foot kept for it is fixed: enlarged, the line would be
+                // cut and run over a stand-in's title.
+                .sizedForCover()
                 .shadow(color: .black.opacity(0.5), radius: 4)
                 .padding(.horizontal, 6)
                 .padding(.bottom, 9)
@@ -141,6 +177,7 @@ struct PosterCover: View {
         isFavorite = label.isFavorite
         isGreyed = label.isGreyed
         cornerTag = label.cornerTag
+        releaseDate = label.releaseDate
     }
 
     init(
@@ -168,11 +205,12 @@ struct PosterCover: View {
         BookCover(
             book: book,
             width: width,
-            showsFormatBadge: false,
+            showsAudioTag: false,
             minHeight: height,
             cornerRadius: corner,
             showsPlaceholderAuthor: placeholderBand != nil,
             placeholderBand: placeholderBand,
+            placeholderHeadInset: cornerHeight.map { 6 + $0 + 3 } ?? 0,
             placeholderFootInset: placeholderBand == nil && hasFoot ? drawnHeight * 0.42 : 0
         )
         .saturation(isGreyed ? 0 : 1)
@@ -288,6 +326,7 @@ private struct PosterStars: View {
     HStack(spacing: 13) {
         PosterCover(book: .preview, caption: "Tome 1")
         PosterCover(book: .previewFromShelf, caption: "10 jours")
+        PosterCover(book: .preview, label: PosterLabel(caption: "Pika", releaseDate: "2027-01-22"))
         PosterCover(book: Book(id: "3", title: "L'écorchée", authors: ["Donato Carrisi"], status: .toRead), caption: "Tome 2")
     }
     .padding()
@@ -303,6 +342,11 @@ private struct PosterStars: View {
         PosterCover(
             book: Book(id: "2", title: "L'Assassin royal : L'Apprenti assassin", authors: ["Robin Hobb"], status: .read),
             label: PosterLabel(caption: "★★★★", rating: 4),
+            clearsTopPill: true
+        )
+        PosterCover(
+            book: Book(id: "3", title: "The Name of the Wind", authors: ["Patrick Rothfuss"], format: .audiobook, status: .toRead),
+            label: PosterLabel(caption: "Envie"),
             clearsTopPill: true
         )
     }

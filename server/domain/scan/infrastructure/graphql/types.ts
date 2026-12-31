@@ -132,8 +132,9 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
       type: SocialPlatformEnum,
       nullable: true,
       description:
-        'The network the screenshot was posted on, which the app draws beside `postedBy`. ' +
-        'Null without `postedBy` and when the interface did not tell.',
+        'The network the screenshot was posted on, which the app draws beside `postedBy` and ' +
+        'hands back as `sharedOn`. Given even when `postedBy` was not legible; null on a ' +
+        'plain cover photo.',
       resolve: (result) => result.postedOn ?? null,
     }),
     publicRating: t.field({
@@ -142,7 +143,7 @@ export const ScanResultType = builder.objectRef<ScanResult>('ScanResult').implem
       deprecationReason:
         'Load the community rating asynchronously via `publicRating` once the review opens so scans never wait on store searches.',
       description:
-        'What readers make of the book, as Amazon rates its most rated edition — a ' +
+        'What readers make of the book, as Goodreads’ readers rate it, or else Amazon’s — a ' +
         'recording as Audible’s listeners rate it. Capped at 1.5 s so a slow store ' +
         'never stalls a scan; new clients ask `publicRating` after opening the review.',
       resolve: async (result) => {

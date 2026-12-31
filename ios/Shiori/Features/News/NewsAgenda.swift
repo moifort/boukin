@@ -136,6 +136,9 @@ struct NewsAgenda: Hashable, Sendable {
     /// The winners crowned this year, the latest prize first; none hides the
     /// section.
     let prizes: [NewsCard]
+    /// What Goodreads' readers voted for at the latest Choice Awards, in the
+    /// server's order, until the next vote; none hides the rail.
+    var readersChoice: [NewsCard] = []
     /// « Populaires »: what the store charts of the reader's genres acclaim,
     /// one genre after the other; none hides the rail.
     var acclaimed: [NewsCard] = []
@@ -155,7 +158,7 @@ struct NewsAgenda: Hashable, Sendable {
     static let pastDays = 30
 
     var isEmpty: Bool {
-        days.isEmpty && headlines.isEmpty && prizes.isEmpty && acclaimed.isEmpty && shelves == .empty
+        days.isEmpty && headlines.isEmpty && prizes.isEmpty && readersChoice.isEmpty && acclaimed.isEmpty && shelves == .empty
     }
 
     /// The day the page opens on: today when it holds news, else the nearest
@@ -172,6 +175,7 @@ struct NewsAgenda: Hashable, Sendable {
         today: Date,
         headlines: [NewsShelfItem],
         prizes: [NewsCard],
+        readersChoice: [NewsCard] = [],
         acclaimed: [NewsCard] = [],
         shelves: NewsShelves = .empty,
         hasFriends: Bool
@@ -180,6 +184,7 @@ struct NewsAgenda: Hashable, Sendable {
         self.today = today
         self.headlines = headlines
         self.prizes = prizes
+        self.readersChoice = readersChoice
         self.acclaimed = acclaimed
         self.shelves = shelves
         self.hasFriends = hasFriends
@@ -206,6 +211,7 @@ struct NewsAgenda: Hashable, Sendable {
         wishlist: [UpcomingRelease] = [],
         suggestions: [Suggestion],
         awards: [AwardSection],
+        readersChoice: [AwardWinner] = [],
         acclaimed: [AcclaimedBook] = [],
         dismissed: Set<String> = [],
         now: Date = .now,
@@ -250,6 +256,8 @@ struct NewsAgenda: Hashable, Sendable {
             .filter { $0.mentions.first?.year == year }
             .map(NewsCard.award)
             .filter { !dismissed.contains($0.key) }
+        // Voted in December: read well into the year that follows.
+        self.readersChoice = readersChoice.map(NewsCard.award).filter { !dismissed.contains($0.key) }
         self.acclaimed = acclaimed.map(NewsCard.acclaimed).filter { !dismissed.contains($0.key) }
         shelves = NewsShelves(
             released: released.filter { !dismissed.contains(NewsCard.released($0).key) },

@@ -1,9 +1,14 @@
 import { AudibleQuery } from '~/domain/audible/query'
 import { authorKeyOf } from '~/domain/author/primitives'
 import { AuthorQuery } from '~/domain/author/query'
-import { releaseShownOf, storeUrlOf } from '~/domain/awaited-edition/business-rules'
+import {
+  recommendationOf,
+  releaseShownOf,
+  storeUrlOf,
+} from '~/domain/awaited-edition/business-rules'
 import type { AwaitedEditionView, EditionOffer } from '~/domain/awaited-edition/types'
 import { BookLanguageEnum } from '~/domain/book/infrastructure/graphql/enums'
+import { RecommendationType } from '~/domain/book/infrastructure/graphql/types'
 import {
   AuthorDiscoveryType,
   AuthorReleasesType,
@@ -163,10 +168,21 @@ export const AwaitedEditionType = builder
       recommendedBy: t.string({
         nullable: true,
         description:
-          'Who recommended it: the first name of the friend whose book it was awaited ' +
-          'from, else whom the scan’s review named. Null for one awaited from the reader’s ' +
-          'own shelf or a scan that named nobody.',
+          'Whom the place it was awaited from names: the first name of the friend whose book ' +
+          'it is, else whom the scan’s review named, as the reader corrected them. ' +
+          '`recommendation` comes before it when it names somebody. Null for one awaited ' +
+          'from the reader’s own shelf.',
         resolve: (view) => view.recommendedBy ?? null,
+      }),
+      recommendation: t.field({
+        type: RecommendationType,
+        nullable: true,
+        description:
+          'Who recommended it and what they said of it, as the reader recorded them — on its ' +
+          'page with `setAwaitedEditionRecommendation`, or on their copy it was awaited from ' +
+          '—, else whom the scan’s review named. The book takes it on arrival. Null for one ' +
+          'awaited at a friend’s the reader said nothing of: `recommendedBy` names the friend.',
+        resolve: (view) => recommendationOf(view) ?? null,
       }),
       ownerId: t.field({
         type: 'UserId',

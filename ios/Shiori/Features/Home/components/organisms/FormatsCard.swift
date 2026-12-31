@@ -121,7 +121,7 @@ struct FormatsCard: View {
                 ForEach(covers.enumerated(), id: \.element.id) { index, book in
                     let front = index == 0
                     if front || spread > 15 {
-                        BookCover(book: book, width: coverWidth, showsFormatBadge: false)
+                        BookCover(book: book, width: coverWidth, showsAudioTag: false)
                             .shadow(color: .black.opacity(0.45), radius: 7)
                             .rotationEffect(.degrees(front ? 15 : -5))
                             .offset(x: front ? 4 : -spread, y: max(8, coverWidth * 1.5 - 85) + (front ? 0 : 10))

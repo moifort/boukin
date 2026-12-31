@@ -1,5 +1,5 @@
 import type { EditionWatch } from '~/domain/awaited-edition/types'
-import { languageNameOf } from '~/domain/discovery/prompts'
+import { announcerLines, languageNameOf } from '~/domain/discovery/prompts'
 import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import { AUDIBLE_STORES } from '~/domain/shared/audible-stores'
 
@@ -34,6 +34,7 @@ Renseigne found : true si une source confirme cette édition (éditeur, libraire
 - asin : l'identifiant Audible de l'enregistrement (dix caractères, par exemple B0DM67WR2V), lu dans l'adresse de sa page sur ${store}, sinon null. N'invente jamais un ASIN.`
       : ''
   }
+${announcerLines(watch.language, audio)}
 
 Une traduction change souvent le titre, le nom de la série et sa numérotation, et découpe parfois un tome en plusieurs : cherche aussi la série telle qu'elle est publiée en ${language} et le tome qui contient ce livre. S'il est découpé en plusieurs tomes en ${language}, donne le premier.
 

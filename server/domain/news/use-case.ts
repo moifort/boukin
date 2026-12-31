@@ -1,6 +1,6 @@
 import { AuthorQuery } from '~/domain/author/query'
 import { AuthorUseCase } from '~/domain/author/use-case'
-import { isHeld } from '~/domain/awaited-edition/business-rules'
+import { isHeld, releaseOnAudible } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
 import { coverSourcesOf, shelfKeysOf } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
@@ -220,11 +220,17 @@ const withReleaseViews = async (
   language: Language,
   now: Date,
 ): Promise<UpcomingRelease[]> => {
-  const [kept, hearted] = await Promise.all([
-    ReleaseQuery.sparseByKeys(releaseKeysOf(releases)),
+  const [kept, hearted, audibleOnly] = await Promise.all([
+    ReleaseQuery.viewOverlays(releaseKeysOf(releases)),
     AuthorQuery.favoriteKeys(userId),
+    UserQuery.isAudibleOnly(userId),
   ])
-  return withReleaseViewsOf(withFavoriteAuthorsOf(releases, hearted), kept, language, now)
+  const viewed = withReleaseViewsOf(withFavoriteAuthorsOf(releases, hearted), kept, language, now)
+  if (!audibleOnly) return viewed
+  // As the page each entry opens is shown to them (`releaseViewFor`).
+  return viewed.map((entry) =>
+    entry.release ? { ...entry, release: releaseOnAudible(entry.release, todayOf(now)) } : entry,
+  )
 }
 
 const narratedOf = async (userId: UserId, now: Date) => {

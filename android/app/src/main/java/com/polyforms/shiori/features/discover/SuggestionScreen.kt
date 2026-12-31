@@ -1,5 +1,7 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
@@ -66,9 +68,9 @@ class SuggestionViewModel(val suggestion: Suggestion, private val client: Discov
     /** A choice from the page's "+" or eye, the page staying open on it. Says whether the server took it. */
     suspend fun choose(suggestion: Suggestion, choice: DiscoveryChoice): Boolean = try {
         when (choice) {
-            is DiscoveryChoice.Add -> bookAdded = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ).filled(shown))
-            is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(suggestion.draft, choice.format, Wish.Origin.DISCOVERY).id
-            is DiscoveryChoice.AlreadyRead -> bookRead = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ).filled(shown))
+            is DiscoveryChoice.Add -> bookAdded = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.TO_READ).taken(choice.format, ReadingStatus.TO_READ, choice.hidden).filled(shown))
+            is DiscoveryChoice.Await -> awaitedIds[choice.format] = client.awaitEdition(suggestion.awaitedDraft, choice.format, Wish.Origin.DISCOVERY).id
+            is DiscoveryChoice.AlreadyRead -> bookRead = client.addSuggestion(suggestion.shelfDraft(ReadingStatus.READ).taken(choice.format, ReadingStatus.READ, choice.hidden).filled(shown))
             is DiscoveryChoice.Wish -> wishId = client.wish(suggestion.shelfDraft(ReadingStatus.TO_READ).wished(choice.format).filled(shown), Wish.Origin.DISCOVERY, null)
             DiscoveryChoice.Unwish -> {
                 wishId?.let { client.removeWish(it) }
@@ -116,12 +118,14 @@ fun SuggestionScreen(
     coverClient: ReleaseCoverClient = ReleaseCoverClient.live,
     /** Turned down, or taken back: the list that opened it follows, out of sight behind the page. */
     onTurnedDown: (Boolean) -> Unit = {},
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: SuggestionViewModel = remember(suggestion.id) { SuggestionViewModel(suggestion, client) },
 ) {
-    val viewModel = remember(suggestion.id) { SuggestionViewModel(suggestion, client) }
     val navigator = currentNavigator
     var choosesCover by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { viewModel.describe() }
     LaunchedEffect(viewModel.namedSeriesId) { viewModel.loadSaga() }
+    ReloadsOnWideChange { viewModel.saga.refresh() }
     // Asks the server. A refusal turned down once the page has closed by itself still gives the book
     // back to the list that opened it.
     val told by rememberUpdatedState(onTurnedDown)
@@ -137,6 +141,11 @@ fun SuggestionScreen(
         wasTurnedDown = isTurnedDown
     }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    PutsAway(
+        "suggestion-${suggestion.id}",
+        viewModel.shown,
+        page = { SuggestionScreen(suggestion, choices, onChoice, client, coverClient, onTurnedDown, viewModel) },
+    ) {
     SuggestionPage(
         suggestion = viewModel.suggestion,
         shown = viewModel.shown,
@@ -145,7 +154,7 @@ fun SuggestionScreen(
         choices = choices,
         isCovered = choosesCover,
         onChoice = choose,
-        sagaVolumes = viewModel.saga.volumes,
+        sagaVolumes = viewModel.saga.volumes(drawing = viewModel.shown),
         isCataloguingSaga = viewModel.saga.isCataloguing,
         sagaCurrentId = viewModel.saga.currentId,
     ) { action ->
@@ -162,6 +171,7 @@ fun SuggestionScreen(
             is SuggestionAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is SuggestionAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     }
     if (choosesCover) {

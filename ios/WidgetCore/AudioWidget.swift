@@ -30,7 +30,6 @@ struct AudioWidget: View {
                     }
                     Spacer(minLength: 0)
                     if let asin = audio.book.asin { play(asin) }
-                    else { Image(systemName: "headphones") }
                 }
             }
             .foregroundStyle(.white).minimumScaleFactor(0.7).padding(15)

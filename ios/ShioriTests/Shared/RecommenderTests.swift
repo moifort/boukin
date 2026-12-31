@@ -28,6 +28,31 @@ struct RecommenderTests {
         #expect(wish(.friend, label: "Camille", friendId: "c-1").recommender?.id == "friend-c-1")
     }
 
+    // Someone else than the friend at whose place it was seen: never that
+    // friend's page under another name.
+    @Test func aNameTheReaderWroteWinsOverTheFriendItCameFrom() {
+        var edition = AwaitedEdition.preview
+        edition.recommendedBy = "Marie"
+        edition.origin = .friend
+        edition.recommendation = BookRecommendation(recommenderName: "Marie", comment: "Lis-le cet été.")
+        #expect(edition.recommender == .account(name: "Marie"))
+
+        var wished = wish(.friend, label: "Camille", friendId: "c-1")
+        wished.recommendation = BookRecommendation(recommenderName: "Marie")
+        #expect(wished.recommendedBy == "Marie")
+        #expect(wished.recommender == .account(name: "Marie"))
+        // Words alone leave the friend as who recommended it.
+        wished.recommendation = BookRecommendation(comment: "Lis-le cet été.")
+        #expect(wished.recommender?.id == "friend-c-1")
+    }
+
+    @Test func anyWishMayBeRecommended() {
+        var wished = wish(.discovery, label: nil)
+        #expect(wished.recommendedBy == nil)
+        wished.recommendation = BookRecommendation(recommenderName: "Marie")
+        #expect(wished.recommender == .account(name: "Marie"))
+    }
+
     @Test func aNameOnABookOpensTheOneFriendWhoGoesByIt() {
         func friend(_ id: String, _ name: String?) -> Friend { Friend(userId: id, firstName: name, since: .now) }
         let friends = [friend("jc", "Jean-Claude"), friend("g1", "Guillaume"), friend("g2", "Guillaume"), friend("x", nil)]

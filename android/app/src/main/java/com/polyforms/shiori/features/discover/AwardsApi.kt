@@ -1,8 +1,10 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.friends.takenAs
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.graphql.AwardSectionsQuery
 import com.polyforms.shiori.graphql.DismissAwardWinnerMutation
+import com.polyforms.shiori.graphql.ReadersChoiceQuery
 import com.polyforms.shiori.graphql.ReconsiderAwardWinnerMutation
 import com.polyforms.shiori.graphql.fragment.AwardWinnerFields
 import com.polyforms.shiori.graphql.type.ReleaseFormat as GReleaseFormat
@@ -26,6 +28,8 @@ interface Discovery {
     val format: ReleaseFormat
     /** The formats its edition may be awaited in. */
     val awaitableFormats: List<ReleaseFormat>
+    /** The formats it may be taken in: the book and its recording, whatever the format it is listed in. */
+    val takenFormats: List<BookFormat> get() = BookFormat.BOOK.takenAs
     /** The formats it may be wished for in: the book, and its recording once the server knows it exists. */
     val wishableFormats: List<ReleaseFormat>
     /** The edition the reader awaits already in `format`, when they do. */
@@ -35,7 +39,10 @@ interface Discovery {
 @Serializable
 enum class LiteraryAward(val graphQLName: String) {
     HUGO("HUGO"), NEBULA("NEBULA"), LOCUS_SCIENCE_FICTION("LOCUS_SF"), LOCUS_FANTASY("LOCUS_FANTASY"),
-    CLARKE("CLARKE"), WORLD_FANTASY("WORLD_FANTASY"), GONCOURT("GONCOURT");
+    CLARKE("CLARKE"), WORLD_FANTASY("WORLD_FANTASY"), GONCOURT("GONCOURT"),
+
+    /** The vote of Goodreads' readers, which has a rail of its own. */
+    GOODREADS("GOODREADS");
 
     val displayName: String
         get() = when (this) {
@@ -46,6 +53,7 @@ enum class LiteraryAward(val graphQLName: String) {
             CLARKE -> L("Prix Arthur C. Clarke")
             WORLD_FANTASY -> L("World Fantasy Award")
             GONCOURT -> L("Prix Goncourt")
+            GOODREADS -> "Goodreads Choice Awards"
         }
 
     val shortName: String
@@ -56,6 +64,7 @@ enum class LiteraryAward(val graphQLName: String) {
             CLARKE -> "Clarke"
             WORLD_FANTASY -> "World Fantasy"
             GONCOURT -> "Goncourt"
+            GOODREADS -> "Goodreads"
         }
 
     val stripName: String get() = if (this == WORLD_FANTASY) "WFA" else shortName
@@ -66,7 +75,46 @@ enum class LiteraryAward(val graphQLName: String) {
 }
 
 @Serializable
-data class AwardMention(val award: LiteraryAward, val year: Int)
+data class AwardMention(
+    val award: LiteraryAward,
+    val year: Int,
+    /** What the readers' vote crowned it in; null for a jury's prize. */
+    val category: ReadersChoiceCategory? = null,
+)
+
+/**
+ * A category of the Goodreads Choice Awards, spelled as the server spells it, so one it adds is
+ * left unnamed rather than misread.
+ */
+@Serializable
+enum class ReadersChoiceCategory {
+    FICTION, HISTORICAL_FICTION, MYSTERY_THRILLER, ROMANCE, ROMANTASY, FANTASY, SCIENCE_FICTION, HORROR, DEBUT_NOVEL,
+    AUDIOBOOK, YOUNG_ADULT_FANTASY, YOUNG_ADULT_FICTION, NONFICTION, MEMOIR, HISTORY_BIOGRAPHY;
+
+    /** Its name, under the year between the laurels. */
+    val displayName: String
+        get() = when (this) {
+            FICTION -> L("Roman")
+            HISTORICAL_FICTION -> L("Roman historique")
+            MYSTERY_THRILLER -> L("Thriller")
+            ROMANCE -> L("Romance")
+            ROMANTASY -> L("Romantasy")
+            FANTASY -> L("Fantasy")
+            SCIENCE_FICTION -> L("Science-fiction")
+            HORROR -> L("Horreur")
+            DEBUT_NOVEL -> L("Premier roman")
+            AUDIOBOOK -> L("Livre audio")
+            YOUNG_ADULT_FANTASY -> L("Fantasy jeunesse")
+            YOUNG_ADULT_FICTION -> L("Roman jeunesse")
+            NONFICTION -> L("Document")
+            MEMOIR -> L("Mémoires")
+            HISTORY_BIOGRAPHY -> L("Biographie")
+        }
+
+    companion object {
+        fun of(name: String) = entries.firstOrNull { it.name == name }
+    }
+}
 
 /**
  * A novel an award crowned, as its edition stands in one format and the language of the app: out,
@@ -157,13 +205,26 @@ data class AwardWinner(
             AwaitedState.UNANNOUNCED -> SystemTint.GRAY
         }
 
-    val awardsLine: String get() = mentions.joinToString(" · ") { "${it.award.displayName} ${it.year}" }
-    val mentionsLine: String get() = mentions.joinToString(" · ") { "${it.award.shortName} ${it.year}" }
+    /** Every prize it won, named in full, each once: "Prix Hugo 2026 · Prix Locus de la fantasy 2026". */
+    val awardsLine: String get() = mentions.map { "${it.award.displayName} ${it.year}" }.distinct().joinToString(" · ")
+
+    /** Every prize it won, in a line: "Hugo 1990 · Locus 1990". */
+    val mentionsLine: String get() = mentions.map { "${it.award.shortName} ${it.year}" }.distinct().joinToString(" · ")
+
+    /** What it was crowned in: every category of the readers' vote it won, else what its first prize crowns. */
+    val categoriesLine: String
+        get() {
+            val voted = mentions.mapNotNull { it.category?.displayName }
+            return if (voted.isEmpty()) mentions.firstOrNull()?.award?.categoryName ?: "" else voted.joinToString(" · ")
+        }
 
     /** Drawn as the Books tab draws a book: on its tile and on its page alike. */
     val cover: Book get() = release.book("award-$id")
 
     val draft: BookDraft get() = BookDraft(title = originalTitle, authors = authors, format = BookFormat.BOOK, language = originalLanguage)
+
+    /** What awaiting it sends: the cover shown stands until its edition is found. */
+    val awaitedDraft: BookDraft get() = draft.copy(coverURL = coverURL)
 
     val pileDraft: BookDraft
         get() {
@@ -200,13 +261,30 @@ object AwardsApi {
             AwardSection(section.genre.asDomain, section.winners.map { it.awardWinnerFields.asDomain }.latestFirst)
         }
     }
+
+    /** The books Goodreads' readers voted for, in the server's order. */
+    suspend fun readersChoice(format: ReleaseFormat): List<AwardWinner> {
+        if (Showcase.isOn) return emptyList()
+        return GraphQLClient.fetch(ReadersChoiceQuery(format.graphQL)).readersChoice.map { it.awardWinnerFields.asDomain }
+    }
 }
+
+/** What a prize crowns, under its year. */
+val LiteraryAward.categoryName: String
+    get() = when (this) {
+        LiteraryAward.LOCUS_SCIENCE_FICTION -> L("Meilleur roman de SF")
+        LiteraryAward.LOCUS_FANTASY -> L("Meilleur roman de fantasy")
+        else -> L("Meilleur roman")
+    }
+
+/** What a mention stands for under its year: the category voted, else what the prize crowns. */
+val AwardMention.categoryName: String get() = category?.displayName ?: award.categoryName
 
 val AwardWinnerFields.asDomain: AwardWinner
     get() = AwardWinner(
         id = id,
         format = format.asRelease(),
-        mentions = awards.mapNotNull { m -> LiteraryAward.of(m.award.rawValue)?.let { AwardMention(it, m.year) } },
+        mentions = awards.mapNotNull { m -> LiteraryAward.of(m.award.rawValue)?.let { AwardMention(it, m.year, ReadersChoiceCategory.of(m.category.rawValue)) } },
         release = release.releaseFields.asRelease,
         awaitableFormats = awaitableFormats.mapNotNull(ReleaseFormat::of),
         awaitedEditionId = awaitedEditionId,

@@ -46,7 +46,7 @@ class ListeningPositions(private val store: KeyValueStore) {
     private fun write(entries: Map<String, Entry>) = store.set(KEY, json.encodeToString(entries))
 
     companion object {
-        private const val KEY = "audible.positions"
+        private const val KEY = "audible.positions" // not a symbol
         private val json = Json { ignoreUnknownKeys = true }
 
         /**

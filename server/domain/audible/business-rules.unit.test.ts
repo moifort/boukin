@@ -192,8 +192,16 @@ describe('what listeners make of a title', () => {
   test('carries Audible’s rating onto the book, to one decimal', () => {
     const importable = importableFrom(rated(4.6789, 2_140), noneOwned)
 
-    expect(importable?.publicRating).toEqual({ stars: 4.7, count: 2_140 })
-    expect(importable && bookFrom(importable).publicRating).toEqual({ stars: 4.7, count: 2_140 })
+    expect(importable?.publicRating).toEqual({
+      stars: 4.7,
+      count: 2_140,
+      source: 'audible',
+    })
+    expect(importable && bookFrom(importable).publicRating).toEqual({
+      stars: 4.7,
+      count: 2_140,
+      source: 'audible',
+    })
   })
 
   test('leaves a title nobody rated without one', () => {
@@ -222,6 +230,15 @@ describe('who a title is credited to', () => {
     )
 
     expect(importable?.authors.map(String)).toEqual(['Andrzej Sapkowski'])
+  })
+
+  test('drops the writer of an introduction, who is not an author of the book', () => {
+    const importable = importableFrom(
+      anItem({ authors: ['Walter Isaacson - introduction', 'Steve Jobs'] }),
+      noneOwned,
+    )
+
+    expect(importable?.authors.map(String)).toEqual(['Steve Jobs'])
   })
 
   // A title Audible credits to its translator alone would otherwise lose its

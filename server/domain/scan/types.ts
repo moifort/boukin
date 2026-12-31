@@ -70,7 +70,8 @@ export type ScanResult = {
    *  when it was not legible, and on scans cached before it was read. */
   postedBy?: PersonName
   /** The network the screenshot was posted on, read off its interface: what the
-   *  account's page links to. Only beside `postedBy`. */
+   *  account's page links to, and what a wish says it came from. Kept without
+   *  `postedBy` when the account was not legible. */
   postedOn?: SocialPlatform
 }
 

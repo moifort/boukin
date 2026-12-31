@@ -1,6 +1,5 @@
 package com.polyforms.shiori.shared.components.styles
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.polyforms.shiori.PreviewSurface
+import com.polyforms.shiori.shared.components.isAppInDarkTheme
 
 /**
  * The iOS system palette the app is drawn in: Shiori uses Apple's semantic colours and
@@ -171,7 +171,7 @@ private fun materialScheme(colors: ShioriColors): ColorScheme {
 }
 
 @Composable
-fun ShioriTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun ShioriTheme(dark: Boolean = isAppInDarkTheme(), content: @Composable () -> Unit) {
     val colors = if (dark) DarkColors else LightColors
     CompositionLocalProvider(LocalShioriColors provides colors, LocalShioriType provides ShioriType()) {
         MaterialTheme(colorScheme = materialScheme(colors), content = content)

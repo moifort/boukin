@@ -1,5 +1,5 @@
 {
-  "stacks": ["backend", "ios", "android", "ai", "paid", "admin", "e2e", "site"],
+  "stacks": ["backend", "ios", "android", "ai", "paid", "e2e", "site"],
   "placeholders": {
     "AI_DAILY_ALERT": "3 euros",
     "APPLE_TEAM_ID": "46C337T7YN",
@@ -13,6 +13,7 @@
     "CODE_DIR": "/Users/thibaut/Code",
     "GITHUB_OWNER": "moifort",
     "GITHUB_REPO": "moifort/boukin",
+    "OBSERVER_CONFIG": "$HOME/.config/shiori-observer/gcloud",
     "REPO_NAME": "boukin",
     "REVIEW_LANGUAGE": "French",
     "SERVED_LANGUAGES": "English and French",

@@ -119,6 +119,7 @@ struct NewsViewModelTests {
                 yearReleases: UpcomingRelease.previews,
                 narratorNews: [.preview],
                 awards: AwardSection.previews,
+                readersChoice: AwardWinner.readersChoicePreviews,
                 discoveries: MonthlyDiscoveries.preview.suggestions,
                 missingFavorites: .preview
             )
@@ -131,6 +132,7 @@ struct NewsViewModelTests {
         #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.narratorNews.count == 1)
         #expect(viewModel.missingFavorites == .preview)
+        #expect(viewModel.readersChoice == AwardWinner.readersChoicePreviews)
         #expect(viewModel.errorMessage == nil)
     }
 
@@ -296,6 +298,16 @@ struct NewsViewModelTests {
         #expect(viewModel.events.count == FeedEvent.previews.count)
         #expect(viewModel.liked == FeedEvent.likedPreviews)
         #expect(viewModel.releases.count == UpcomingRelease.previews.count)
+        #expect(viewModel.readersChoice == AwardWinner.readersChoicePreviews)
+    }
+
+    @Test func aBookTheReadersCrownedTwiceNamesItsPrizeOnceAndBothCategories() {
+        let twice = AwardWinner.readersChoicePreviews[2]
+        #expect(twice.mentions.count == 2)
+        #expect(twice.mentionsLine == "Goodreads 2026")
+        #expect(twice.awardsLine == "Goodreads Choice Awards 2026")
+        #expect(twice.categoriesLine == twice.mentions.compactMap { $0.category?.name }.joined(separator: " · "))
+        #expect(twice.awaitedDraft.coverURL == twice.coverURL)
     }
 
     @Test func takingABookGreysItOutAtOnce() async {
@@ -388,6 +400,47 @@ struct NewsViewModelTests {
         #expect(stopped.all == ["projet-derniere-chance"])
     }
 
+    /// « Ne pas partager » ticked in a card's "+ Ajouter": hidden by the
+    /// first write.
+    @Test func aCardTakenWithoutSharingIsAddedHidden() async {
+        let sent = Calls()
+        var client = NewsClient.preview
+        client.addReleased = { draft in
+            sent.record("\(draft.status) \(draft.hidden)")
+            return "book-1"
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+
+        await viewModel.add(.suggestion(.preview), .read, as: .book, hidden: true)
+        await viewModel.add(.award(.preview), .toRead, as: .book, hidden: false)
+
+        #expect(sent.all == ["read true", "toRead false"])
+    }
+
+    /// Every kind of card carries the tick, the friend's book through its own
+    /// call.
+    @Test func everyKindOfCardTakenWithoutSharingIsAddedHidden() async {
+        let sent = Calls()
+        var client = NewsClient.preview
+        client.addReleased = { draft in
+            sent.record("released \(draft.hidden)")
+            return "book-1"
+        }
+        client.addFriendBook = { _, _, _, _, hidden in
+            sent.record("friend \(hidden)")
+            return "book-2"
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let release = UpcomingRelease.previews[0]
+
+        await viewModel.add(.friend(FriendMove(lead: FeedEvent.previews[0], others: [])), .toRead, as: .book, hidden: true)
+        await viewModel.add(.released(.release(release, day: .now)), .toRead, as: .book, hidden: true)
+        await viewModel.add(.upcoming(UpcomingRelease.previews[1]), .toRead, as: .book, hidden: true)
+        await viewModel.add(.acclaimed(AcclaimedBook.previews[0]), .read, as: .book, hidden: true)
+
+        #expect(sent.all == ["friend true", "released true", "released true", "released true"])
+    }
+
     @Test func aCardsAddSaysWhatItDidAndASecondTapTakesItBack() async {
         let deleted = Calls()
         var client = NewsClient.preview
@@ -396,7 +449,7 @@ struct NewsViewModelTests {
         let viewModel = NewsViewModel(client: client, caching: false)
         let card = NewsCard.suggestion(.preview)
 
-        await viewModel.add(card, .toRead, as: .audiobook)
+        await viewModel.add(card, .toRead, as: .audiobook, hidden: false)
         #expect(viewModel.wished.state(of: card, isWished: false) == .toRead(isAudio: true))
 
         await viewModel.undo(card, isWished: false)
@@ -445,10 +498,23 @@ struct NewsViewModelTests {
         #expect(viewModel.dismissed.contains(card.key))
     }
 
+    @Test func aCardWhosePageIsPutAwayStaysTakenOnTheNextVisit() async {
+        let viewModel = NewsViewModel(client: .preview, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.wish(card)
+        await viewModel.loadOnAppear(but: { $0 == card.key })
+
+        #expect(viewModel.wished.isTakenHere(card))
+        #expect(!viewModel.dismissed.contains(card.key))
+    }
+
     @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
+        // The server answers when told to: a delay would race a loaded machine.
+        let (answers, answer) = AsyncStream<Void>.makeStream()
         var client = NewsClient.preview
         client.wishFriendBook = { _, _, _ in
-            try await Task.sleep(for: .milliseconds(900))
+            for await _ in answers { break }
             throw Boom()
         }
         let suite = "news-refused-\(UUID().uuidString)"
@@ -460,6 +526,7 @@ struct NewsViewModelTests {
         await eventually { viewModel.wished.isTakenHere(card) }
         viewModel.setHidden(true, card)
         #expect(store.all == [card.key])
+        answer.yield()
         await wish.value
 
         #expect(!viewModel.dismissed.contains(card.key))
@@ -482,7 +549,7 @@ struct NewsViewModelTests {
         let viewModel = NewsViewModel(client: client, caching: false)
         let card = NewsCard.suggestion(.preview)
 
-        let add = Task { await viewModel.add(card, .toRead, as: .book) }
+        let add = Task { await viewModel.add(card, .toRead, as: .book, hidden: false) }
         await eventually { viewModel.wished.isTakenHere(card) }
         let undo = Task { await viewModel.undo(card, isWished: false) }
         await eventually { !viewModel.wished.isTakenHere(card) }

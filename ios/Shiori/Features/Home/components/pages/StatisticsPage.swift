@@ -46,6 +46,7 @@ struct StatisticsPage: View {
                 .animation(reduceMotion ? nil : .smooth, value: years)
                 .foldsEnlargedYearOnTap()
             }
+            .heroBarEdge()
         }
         // The wall runs up under the status bar and the back button's glass.
         .ignoresSafeArea(edges: .top)
@@ -60,7 +61,6 @@ struct StatisticsPage: View {
         .navigationTitle("Statistiques")
         .navigationBarTitleDisplayMode(.inline)
         .immersiveNavigationBar()
-        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             // Said by the hero's own label; the title stays for VoiceOver and
             // the back button's menu.
@@ -247,6 +247,8 @@ private struct CountUp: View {
                 shown = Int((Double(value) * (1 - pow(1 - progress, 2))).rounded())
             }
             try? await Task.sleep(for: .milliseconds(18 + Int(34 * progress)))
+            // The page left: the last value at once, rather than every beat without its pause.
+            if Task.isCancelled { break }
         }
         counted = true
     }

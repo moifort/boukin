@@ -1,6 +1,5 @@
 package com.polyforms.shiori.features.library.components.pages
 
-import com.polyforms.shiori.shared.components.molecules.CoverFoot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,11 +49,14 @@ import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.book.BookContextMenuBox
 import com.polyforms.shiori.shared.book.BookQuickAction
+import com.polyforms.shiori.shared.components.CoverGridSize
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.FilterPill
 import com.polyforms.shiori.shared.components.molecules.FilterPills
 import com.polyforms.shiori.shared.components.organisms.BookCover
+import com.polyforms.shiori.shared.components.organisms.CoverFoot
 import com.polyforms.shiori.shared.components.styles.Shiori
 import com.polyforms.shiori.shared.platform.MenuEntry
 import com.polyforms.shiori.shared.platform.ToolbarFilterMenu
@@ -73,8 +75,8 @@ sealed interface PileBooksAction {
 }
 
 /**
- * The pile's "Livres", as the wish list's: the covers alone, five by row, edge to edge, under the
- * month each was added in. A cover says at its foot where it came from, as a wish does — never a
+ * The pile's "Livres", as the wish list's: the covers alone, as many to a row
+ * ([CoverGridSize]), edge to edge, under the month each was added in. A cover says at its foot where it came from, as a wish does — never a
  * date, which the months already give. The pills narrow it to a genre, the bar's menu
  * ([PileReasonMenu]) to one reason: the pile's sections, "À finir" to "Nouveaux auteurs". The
  * screen's bar draws the title. The iOS `PileBooksPage`.
@@ -94,11 +96,11 @@ fun PileBooksPage(
     }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
-            GridCells.Fixed(5),
+            GridCells.Fixed(LocalCoverGridSize.current.columns),
             Modifier.fillMaxSize().statusBarsPadding(),
             contentPadding = PaddingValues(top = 60.dp, bottom = pageEndRoom()),
-            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(CoverGridSize.SPACING),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(CoverGridSize.SPACING),
         ) {
             if (genres.isNotEmpty()) {
                 fullWidth("pills", contentType = "pills") {
@@ -163,9 +165,9 @@ private fun PileMosaicCell(entry: PileShelfEntry) {
     var width by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
     Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clipToBounds().onSizeChanged { width = with(density) { it.width.toDp() } }) {
-        if (width > 0.dp) BookCover(entry.book, width, showsFormatBadge = false, cornerRadius = 0.dp)
+        if (width > 0.dp) BookCover(entry.book, width, showsAudioTag = false, cornerRadius = 0.dp)
         val caption = entry.footCaption
-        if (caption.isNotEmpty()) CoverFoot(entry.book.coverURL, caption, Modifier.align(Alignment.BottomCenter))
+        if (caption.isNotEmpty()) CoverFoot(entry.book, caption, Modifier.align(Alignment.BottomCenter))
     }
 }
 

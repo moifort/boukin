@@ -70,7 +70,7 @@ struct AuthorDetailPage: View {
             .padding(.bottom, 32)
         }
         // The bar's buttons float over the portrait as it scrolls, as on a book's.
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .ignoresSafeArea(edges: .top)
     }
 

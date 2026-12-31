@@ -526,6 +526,7 @@ struct PlayerPage: View {
     /// scrolls it that way, the faster the closer, and the title rides along.
     private func scrollNearEdges(holding id: String) {
         Task { @MainActor in
+            // never cancelled: nothing holds this task, the end of the drag stops it
             while dragged == id {
                 try? await Task.sleep(for: .milliseconds(16))
                 guard dragged == id, let geometry = listGeometry, listFrame.height > 0 else { continue }

@@ -58,6 +58,7 @@ mock.module('~/domain/suggestion/infrastructure/catalogue', () => ({
 const { BookCommand } = await import('~/domain/book/command')
 const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/primitives')
 const { BookId } = await import('~/domain/book/primitives')
+const { releaseKeyOf } = await import('~/domain/release/business-rules')
 const { SuggestionUseCase } = await import('~/domain/suggestion/use-case')
 
 const reader = 'reader' as UserId
@@ -167,6 +168,33 @@ describe('the month’s discoveries', () => {
     ).toBe(6)
   })
 
+  test('a recording out in French is awaited for an English book, wished for a French one', async () => {
+    const english = { ...suggested('Silo', 'Hugh Howey'), language: 'en' }
+    const french = { ...suggested('Le Cercle', 'Bernard Minier'), language: 'fr' }
+    answering(english, french)
+    for (const { title, author } of [english, french]) {
+      const key = releaseKeyOf(title, author, 'audiobook', 'fr')
+      fake.seed('releases', key, {
+        key,
+        title,
+        author,
+        format: 'audiobook',
+        language: 'fr',
+        checkedAt: new Date('2026-09-01'),
+        found: { title, date: '2024-01-10', asin: 'B0ABCDEFGH' },
+      })
+    }
+
+    const { suggestions } = await look()
+    const offered = (title: string) => {
+      const view = suggestions.find(({ suggestion }) => suggestion.title === title)
+      return { wished: view?.wishableFormats, awaited: view?.awaitableFormats }
+    }
+
+    expect(offered('Silo')).toEqual({ wished: ['book'], awaited: ['book', 'audiobook'] })
+    expect(offered('Le Cercle')).toEqual({ wished: ['book', 'audiobook'], awaited: [] })
+  })
+
   test('a drawn story may be awaited translated, never recorded', async () => {
     answering({ ...suggested('Saga', 'Brian K. Vaughan'), kind: 'comic' })
 
@@ -216,7 +244,20 @@ describe('the month’s discoveries', () => {
         .at(-1)
         ?.map((op) => op.ref.collectionPath)
         .sort(),
-    ).toEqual(['suggestion-dismissals', 'suggestion-queues'])
+    ).toEqual(['suggestion-dismissals', 'suggestion-queues', 'users'])
+  })
+
+  test('a dismissal is seen by a request that had looked for it before', async () => {
+    const repository = await import('~/domain/suggestion/infrastructure/repository')
+    await look()
+    startFakeRequest()
+    expect(await repository.findDismissal(reader, 'silo--hugh-howey')).toBeUndefined()
+
+    await SuggestionUseCase.dismiss(reader, 'silo--hugh-howey', 'not-interested')
+
+    expect((await repository.findDismissal(reader, 'silo--hugh-howey'))?.key).toBe(
+      'silo--hugh-howey',
+    )
   })
 
   test('a look while another is making the selection says it is on its way', async () => {
@@ -297,8 +338,9 @@ describe('the month’s discoveries', () => {
     // what « Populaires » and the prizes turned down are six queries (the
     // library is served from the cross-request cache; Découvrir's other
     // sections share the last four); the queue one get, the watches and
-    // descriptions getAlls.
-    expect(fake.queryReads - before).toBe(6)
+    // Library, opinions, dismissals, wishes and awaited editions all hit their
+    // cross-request caches once warm (validated by `users/{reader}`).
+    expect(fake.queryReads - before).toBe(0)
   })
 
   test('leaves out a book turned down in « Populaires » or the prizes', async () => {
@@ -384,21 +426,26 @@ describe('the month’s discoveries', () => {
       watchKey: 'silo--hugh-howey--book--fr',
       format: 'book',
     })
+    const { clearAwaitedCache } =
+      await import('~/domain/awaited-edition/infrastructure/awaited-cache')
+    clearAwaitedCache()
     startFakeRequest()
 
     expect(titles(await look())).toEqual(['Hypérion', 'Ilium', 'Seveneves', 'Expiration'])
   })
 
   test('a book put on the wishlist leaves the line', async () => {
+    const { WishCommand } = await import('~/domain/wish/command')
     await look()
     startFakeRequest()
-    fake.seed('wishes', 'wish-silo', {
-      id: 'wish-silo',
+    await WishCommand.save({
+      id: 'wish-silo' as never,
       userId: reader,
-      title: 'Silo',
-      authors: ['Hugh Howey'],
+      title: BookTitle('Silo'),
+      authors: [AuthorName('Hugh Howey')],
       format: 'book',
-      origin: 'discovery',
+      language: 'fr',
+      origin: { kind: 'discovery' },
       wishedAt: october,
     })
 
