@@ -32,11 +32,12 @@ export const summedUsage = (
 /** The Google searches Gemini bills free each month. */
 const FREE_GEMINI_SEARCHES = 5000
 
-/** The searches one grounded Gemini call is billed for, measured on the bill: 3,771 for the 900
- *  calls of December 2026 (docs/freemium-economics.md). Gemini's own figure says a fourth of it, so
- *  the bill is read from the calls instead. Set too high, it pays Claude for searches Gemini still
- *  gives; too low, Gemini bills a few calls at about what Claude would have cost. */
-const SEARCHES_PER_GROUNDED_CALL = 4.3
+/** The searches one grounded Gemini call is held to be billed for: a little over the bill, which
+ *  says 3,771 for the 900 calls of December 2026 (docs/freemium-economics.md), so that the switch
+ *  comes at 1,000 calls. Gemini's own figure says a fourth of it, so the bill is read from the
+ *  calls instead. Set too high, it pays Claude for searches Gemini still gives; too low, Gemini
+ *  bills a few calls at about what Claude would have cost. */
+const SEARCHES_PER_GROUNDED_CALL = 4.5
 
 /** How far under the free searches the grounded steps move to Claude: the
  *  ratio is an average, and a shelf scan runs twenty calls in a minute. */

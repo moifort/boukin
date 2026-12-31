@@ -198,7 +198,8 @@ The reader is never refused a book any more; what is capped is what one reader c
   under the 2.07 EUR the yearly plan nets a month; the welcome adds 5 EUR once.
 - The app, the paywall, the site and the store say « Import IA illimité » instead of « 30 scans
   par mois ».
-- `SEARCHES_PER_GROUNDED_CALL` went from 6.3 to the measured 5.
+- `SEARCHES_PER_GROUNDED_CALL` is 4.5, a little over the measured 4.2: the switch to Claude comes at
+  1,000 grounded calls in a month.
 - Not built yet: one grounded search for every book of a shelf photo, which needs Gemini credit
   on the local key to measure.
 

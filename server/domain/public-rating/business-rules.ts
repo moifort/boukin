@@ -116,11 +116,14 @@ export const writtenBy = (
 /** The most rated result of a search that is the book, no boxed set or study
  *  of it: among the results whose title opens on the book's first — so
  *  "Endymion" is never "The Rise of Endymion" — and only when none does, among
- *  those that hold it, as a saga's name before the volume's title. Undefined
- *  when none is. */
+ *  those that hold it, as a saga's name before the volume's title. Any other
+ *  book may hold it too, "Pierre Soulages, trois lumières" for "Les Trois
+ *  Lumières": such a result is the book's when its author is, or, for a store
+ *  that names none, when enough readers rated it. Undefined when none is. */
 export const mostRatedOf = (
   results: readonly SearchedBook[],
   title: string,
+  author?: string,
 ): PublicRating | undefined => {
   const wanted = withoutArticle(searchedTitleOf(title))
   if (!wanted) return undefined
@@ -128,7 +131,13 @@ export const mostRatedOf = (
     .filter((result) => !NOT_THE_BOOK.test(result.title))
     .map((result) => ({ result, slug: withoutArticle(slugify(result.title)) }))
   const opening = books.filter(({ slug }) => opensOn(slug, wanted)).map(({ result }) => result)
-  const holding = books.filter(({ slug }) => slug.includes(wanted)).map(({ result }) => result)
+  const isTheirs = (result: SearchedBook) =>
+    result.author && recognisedBy(author)
+      ? writtenBy([result], author).length > 0
+      : isRatedByEnough(result)
+  const holding = books
+    .filter(({ slug, result }) => slug.includes(wanted) && isTheirs(result))
+    .map(({ result }) => result)
   const best = mostRated(opening.length > 0 ? opening : holding)
   return best && { stars: best.stars, count: best.count }
 }
