@@ -2,6 +2,13 @@
 
 Traduction française de `CHANGELOG.md`, qui fait foi. Les deux fichiers avancent ensemble.
 
+## 1.6 (2026.12.31)
+
+- **iPad** : l'app est maintenant compatible avec l'iPad, en portrait comme en paysage. Vos rayons s'ouvrent à gauche et les couvertures prennent toute la largeur.
+- **Apparence** : clair, sombre ou comme le téléphone, au choix dans les réglages.
+- **Taille des grilles** : de deux à sept couvertures par rangée, à régler selon vos yeux et votre bibliothèque.
+- **Auteurs et narrateurs** : leur page s'ouvre depuis chaque livre, même ceux que vous n'avez pas encore.
+
 ## 1.5 (2026.12.29)
 
 - **Liste d'envies** : rangée selon ce qui est disponible, ce qui va paraître et ce qui n'est pas encore sorti, avec un aperçu sur l'accueil.

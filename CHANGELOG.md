@@ -7,6 +7,13 @@ subtitle has no impact on anyone and stays out.
 Each version heading carries the App Store version and its release date: `## 1.0 (2026.10.01)`.
 Entries are written when an App Store release is cut, never ahead of it.
 
+## 1.6 (2026.12.31)
+
+- **iPad**: the app now works on iPad, in portrait and in landscape. Your shelves open on the left and the covers take the full width.
+- **Appearance**: light, dark or the same as the phone, chosen in the settings.
+- **Grid size**: from two to seven covers a row, to suit your eyes and your library.
+- **Authors and narrators**: their page opens from every book, even the ones you do not have yet.
+
 ## 1.5 (2026.12.29)
 
 - **Wishlist**: sorted by what is available, what is coming soon and what is not out yet, with a preview on the home page.
