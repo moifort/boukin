@@ -87,7 +87,9 @@ describe('migration 108: books caught up on 2026-12-31', () => {
     expect(await migrate()).toEqual({ ok: true, transformed: SHARED - 1 })
 
     expect(fake.data('authors', 'pierre-loti')?.portraitUrl).toBe('https://example.com/chosen.jpg')
-    expect(fake.data('authors', 'lydie-salvayre')?.portraitUrl).toStartWith('https://upload.')
+    expect(fake.data('authors', 'lydie-salvayre')?.portraitUrl).toStartWith(
+      'https://thumb.wikimedia.org/',
+    )
   })
 
   test('gives the rating found to a book without one, and to no other', async () => {

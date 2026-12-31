@@ -72,27 +72,27 @@ export const BOOK_FACTS: Record<string, BookFacts> = {
 export const AUTHOR_PORTRAITS: readonly (readonly [name: string, portraitUrl: string])[] = [
   [
     'Fabrice Arfi',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Fabrice_Arfi.jpg/500px-Fabrice_Arfi.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Fabrice_Arfi.jpg/500px-Fabrice_Arfi.jpg',
   ],
   [
     'Marc-André Selosse',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/5/5d/Marc-Andr%C3%A9_Selosse.jpg/500px-Marc-Andr%C3%A9_Selosse.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Marc-Andr%C3%A9_Selosse.jpg/500px-Marc-Andr%C3%A9_Selosse.jpg',
   ],
   [
     'Marie-Hélène Lafon',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/8/8f/Marie-H%C3%A9l%C3%A8ne_LAFON_-_Festival_international_de_g%C3%A9ographie_2026_par_Micka%C3%ABl_Schauli.jpg/500px-Marie-H%C3%A9l%C3%A8ne_LAFON_-_Festival_international_de_g%C3%A9ographie_2026_par_Micka%C3%ABl_Schauli.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Marie-H%C3%A9l%C3%A8ne_LAFON_-_Festival_international_de_g%C3%A9ographie_2026_par_Micka%C3%ABl_Schauli.jpg/500px-Marie-H%C3%A9l%C3%A8ne_LAFON_-_Festival_international_de_g%C3%A9ographie_2026_par_Micka%C3%ABl_Schauli.jpg',
   ],
   [
     'Gallagher Fenwick',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c8/Gallagher_Fenwick.png/500px-Gallagher_Fenwick.png',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Gallagher_Fenwick.png/500px-Gallagher_Fenwick.png',
   ],
   [
     'Laure Murat',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6f/Laure_murat_LSlaP_159687.jpg/500px-Laure_murat_LSlaP_159687.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Laure_murat_LSlaP_159687.jpg/500px-Laure_murat_LSlaP_159687.jpg',
   ],
   [
     'Adèle Yon',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/2/20/Librairie_Mollat_-_Ad%C3%A8le_Yon_-_Mon_vrai_nom_est_%C3%89lisabeth_-_2025.jpg/500px-Librairie_Mollat_-_Ad%C3%A8le_Yon_-_Mon_vrai_nom_est_%C3%89lisabeth_-_2025.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Librairie_Mollat_-_Ad%C3%A8le_Yon_-_Mon_vrai_nom_est_%C3%89lisabeth_-_2025.jpg/500px-Librairie_Mollat_-_Ad%C3%A8le_Yon_-_Mon_vrai_nom_est_%C3%89lisabeth_-_2025.jpg',
   ],
   [
     'Claudine Monteil',
@@ -100,39 +100,39 @@ export const AUTHOR_PORTRAITS: readonly (readonly [name: string, portraitUrl: st
   ],
   [
     'Akira Mizubayashi',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/32/Akira_mizubayashi_1007471.jpg/500px-Akira_mizubayashi_1007471.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Akira_mizubayashi_1007471.jpg/500px-Akira_mizubayashi_1007471.jpg',
   ],
   [
     'Camille de Peretti',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/Camille_de_Peretti.jpg/500px-Camille_de_Peretti.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Camille_de_Peretti.jpg/500px-Camille_de_Peretti.jpg',
   ],
   [
     'Woody Allen',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7a/Woody-Allen-2015-07-18-by-Adam-Bielawski.jpg/500px-Woody-Allen-2015-07-18-by-Adam-Bielawski.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Woody-Allen-2015-07-18-by-Adam-Bielawski.jpg/500px-Woody-Allen-2015-07-18-by-Adam-Bielawski.jpg',
   ],
   [
     'Antoine Choplin',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6a/Antoine_Choplin_%28born_1962%29_in_the_video_%27Antoine_Choplin_-_La_barque_de_Masao%27.png/500px-Antoine_Choplin_%28born_1962%29_in_the_video_%27Antoine_Choplin_-_La_barque_de_Masao%27.png',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Antoine_Choplin_%28born_1962%29_in_the_video_%27Antoine_Choplin_-_La_barque_de_Masao%27.png/500px-Antoine_Choplin_%28born_1962%29_in_the_video_%27Antoine_Choplin_-_La_barque_de_Masao%27.png',
   ],
   [
     'Yves Coppens',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Yves_Coppens_detail.jpg/500px-Yves_Coppens_detail.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Yves_Coppens_detail.jpg/500px-Yves_Coppens_detail.jpg',
   ],
   [
     'Léonor de Récondo',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e7/L%C3%A9onor_de_R%C3%A9condo_199_photo_par_M%C3%A9lanie_Foucault_2011.jpg/500px-L%C3%A9onor_de_R%C3%A9condo_199_photo_par_M%C3%A9lanie_Foucault_2011.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/L%C3%A9onor_de_R%C3%A9condo_199_photo_par_M%C3%A9lanie_Foucault_2011.jpg/500px-L%C3%A9onor_de_R%C3%A9condo_199_photo_par_M%C3%A9lanie_Foucault_2011.jpg',
   ],
   [
     'David Foenkinos',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6e/David_Foenkinos_Lslap_1550204.jpg/500px-David_Foenkinos_Lslap_1550204.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/David_Foenkinos_Lslap_1550204.jpg/500px-David_Foenkinos_Lslap_1550204.jpg',
   ],
   [
     'Antoine de Saint-Exupéry',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Antoine_de_Saint-Euxpery_%281920%29.jpg/500px-Antoine_de_Saint-Euxpery_%281920%29.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Antoine_de_Saint-Euxpery_%281920%29.jpg/500px-Antoine_de_Saint-Euxpery_%281920%29.jpg',
   ],
   [
     'Pierre Assouline',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9d/Salon_du_livre_de_Paris_2011_-_Pierre_Assouline_-_015.jpg/500px-Salon_du_livre_de_Paris_2011_-_Pierre_Assouline_-_015.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Salon_du_livre_de_Paris_2011_-_Pierre_Assouline_-_015.jpg/500px-Salon_du_livre_de_Paris_2011_-_Pierre_Assouline_-_015.jpg',
   ],
   [
     'Pierre Loti',
@@ -140,23 +140,23 @@ export const AUTHOR_PORTRAITS: readonly (readonly [name: string, portraitUrl: st
   ],
   [
     'Sébastien Lapaque',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/S%C3%A9bastien_Lapaque_-_Salon_du_livre_de_Paris_2015.jpg/500px-S%C3%A9bastien_Lapaque_-_Salon_du_livre_de_Paris_2015.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/S%C3%A9bastien_Lapaque_-_Salon_du_livre_de_Paris_2015.jpg/500px-S%C3%A9bastien_Lapaque_-_Salon_du_livre_de_Paris_2015.jpg',
   ],
   [
     'Christophe Bigot',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Christophe_Bigot.jpg/500px-Christophe_Bigot.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Christophe_Bigot.jpg/500px-Christophe_Bigot.jpg',
   ],
   [
     'Grégoire Bouillier',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/9/96/Gr%C3%A9goire_Bouillier_%28born_1960%29_in_the_video_%27Gr%C3%A9goire_Bouillier_-_Le_syndrome_de_l%27Orangerie%27.png/500px-Gr%C3%A9goire_Bouillier_%28born_1960%29_in_the_video_%27Gr%C3%A9goire_Bouillier_-_Le_syndrome_de_l%27Orangerie%27.png',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Gr%C3%A9goire_Bouillier_%28born_1960%29_in_the_video_%27Gr%C3%A9goire_Bouillier_-_Le_syndrome_de_l%27Orangerie%27.png/500px-Gr%C3%A9goire_Bouillier_%28born_1960%29_in_the_video_%27Gr%C3%A9goire_Bouillier_-_Le_syndrome_de_l%27Orangerie%27.png',
   ],
   [
     'Jonathan Coe',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9a/Jonathan_Coe.jpg/500px-Jonathan_Coe.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Jonathan_Coe.jpg/500px-Jonathan_Coe.jpg',
   ],
   [
     'Arthur Teboul',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4e/Feu_Chatterton.jpg/500px-Feu_Chatterton.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Feu_Chatterton.jpg/500px-Feu_Chatterton.jpg',
   ],
   [
     'Julia Deck',
@@ -164,35 +164,35 @@ export const AUTHOR_PORTRAITS: readonly (readonly [name: string, portraitUrl: st
   ],
   [
     'Daniel Ichbiah',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/1/13/Daniel_Ichbiah.jpg/500px-Daniel_Ichbiah.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Daniel_Ichbiah.jpg/500px-Daniel_Ichbiah.jpg',
   ],
   [
     'André Manoukian',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/Portrait_de_Andr%C3%A9_Manoukian_-_ZEVENT_2026_par_Micka%C3%ABl_Schauli.jpg/500px-Portrait_de_Andr%C3%A9_Manoukian_-_ZEVENT_2026_par_Micka%C3%ABl_Schauli.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Portrait_de_Andr%C3%A9_Manoukian_-_ZEVENT_2026_par_Micka%C3%ABl_Schauli.jpg/500px-Portrait_de_Andr%C3%A9_Manoukian_-_ZEVENT_2026_par_Micka%C3%ABl_Schauli.jpg',
   ],
   [
     'Maylis de Kerangal',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Maylis_de_Kerangal_%2843498209950%29.png/500px-Maylis_de_Kerangal_%2843498209950%29.png',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Maylis_de_Kerangal_%2843498209950%29.png/500px-Maylis_de_Kerangal_%2843498209950%29.png',
   ],
   [
     'Pierre Michon',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b4/Pierre_Michon.jpg/500px-Pierre_Michon.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Pierre_Michon.jpg/500px-Pierre_Michon.jpg',
   ],
   [
     'Becky Chambers',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Becky_Chambers.jpg/500px-Becky_Chambers.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Becky_Chambers.jpg/500px-Becky_Chambers.jpg',
   ],
   [
     'Lydie Salvayre',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/3/36/Lydie_Salvayre-IMG_0253-square.jpeg/500px-Lydie_Salvayre-IMG_0253-square.jpeg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Lydie_Salvayre-IMG_0253-square.jpeg/500px-Lydie_Salvayre-IMG_0253-square.jpeg',
   ],
   [
     'Karen Russell',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/KarenRussell.JPG/500px-KarenRussell.JPG',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/KarenRussell.JPG/500px-KarenRussell.JPG',
   ],
   [
     'Kathleen Vereecken',
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/b/bf/Kathleen_Vereecken.jpg/500px-Kathleen_Vereecken.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Kathleen_Vereecken.jpg/500px-Kathleen_Vereecken.jpg',
   ],
 ]
 
