@@ -102,7 +102,7 @@ type Lookups<T> = {
   /** The lookups asked in this turn, which leave as one read. */
   gathering?: { keys: Set<string>; read: Promise<Map<string, T | undefined>> }
   /** The keys a batch of this request writes. Nothing tells when it commits, so
-   *  what is read of them is never remembered. */
+   *  what is read of them, alone or with the whole collection, is never remembered. */
   enlisted: Set<string>
 }
 
@@ -198,8 +198,10 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
     return readAll(userId)
   }
 
+  // Read on its own once a batch of this request writes one of them: neither kept nor
+  // shared in flight, since it holds the old value until the batch commits.
   const findAllByUser = (userId: T['userId']): Promise<T[]> =>
-    cacheTag
+    cacheTag && lookupsOf(userId).enlisted.size === 0
       ? memoizedPerRequest(allCacheKey(userId), () => readAllCached(userId), {
           shareInFlight: true,
         })
@@ -275,8 +277,10 @@ export const oneDocumentPerUserAndKey = <T extends OwnedDocument>({
       const lookups = lookupsOf(userId)
       if (lookups.enlisted.has(key)) return readOne(userId, key)
       // The collection kept between requests answers for the price of the
-      // reader's document, which this request already holds.
+      // reader's document, which this request already holds. Not once a batch
+      // writes one of them: each lookup would then read the whole collection.
       if (
+        lookups.enlisted.size === 0 &&
         isUserDocInRequestCache(userId as UserId) &&
         peekCachedUserCollection(cacheTag, userId as UserId) !== undefined
       )

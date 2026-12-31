@@ -150,6 +150,27 @@ describe('cross-request user collection cache', () => {
     expect((await SeriesOpinionQuery.all(reader))[0]?.rating).toBe(StarRating(5))
   })
 
+  test('after a batch, the lookups of a list never read the whole collection each', async () => {
+    const sagas = ['saga-1', 'saga-2', 'saga-3'] as SagaKey[]
+    for (const saga of sagas) await SeriesOpinionCommand.rate(reader, saga, StarRating(2))
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    await SeriesOpinionQuery.all(reader)
+
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    await atomically((batch) =>
+      SeriesOpinionCommand.rate(reader, 'saga-1' as SagaKey, StarRating(5), batch),
+    )
+    // Another request keeps the collection again meanwhile, and this one holds the reader's document.
+    storeCachedUserCollection('series-opinions', reader, 'elsewhere', [])
+    await UserQuery.languageOf(reader)
+    const before = fake.queryReads
+    const found = await Promise.all(sagas.map((saga) => SeriesOpinionQuery.of(reader, saga)))
+    expect(found.map((opinion) => opinion?.rating)).toEqual([5, 2, 2].map(StarRating))
+    expect(fake.queryReads).toBe(before)
+  })
+
   test('UserQuery.namesOf shares users/{friendId} with friend series-opinions cache', async () => {
     const friend = 'friend-1' as UserId
     await UserCommand.completeOnboarding(friend, PersonName('Camille'), 'fr')
