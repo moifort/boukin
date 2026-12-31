@@ -234,11 +234,13 @@ const listenedMinutesOf = (heard?: LastPosition) =>
  *  Started is read off where the player last stopped, when the caller asked
  *  for it: the library's own percentage is stale, reporting 0 on a title two
  *  hours in, and is kept only as a second opinion for a title the player never
- *  saved a position for. */
+ *  saved a position for. A sample heard before the purchase gives a percentage
+ *  too: against a position of a minute or two, it starts nothing. */
 export const statusOf = (item: AudibleItem, heard?: LastPosition): ReadingStatus => {
   const listening = item.listeningStatus
   if (listening?.isFinished || heardToTheEnd(item, heard)) return 'read'
-  if ((heard?.positionMs ?? 0) >= STARTED_AFTER_MS) return 'reading'
+  const positionMs = heard?.positionMs ?? 0
+  if (positionMs > 0) return positionMs >= STARTED_AFTER_MS ? 'reading' : 'to-read'
   return (listening?.percentComplete ?? 0) > 0 ? 'reading' : 'to-read'
 }
 
@@ -434,6 +436,9 @@ export const listeningChangesFor = (
     const position = heard.get(book.audibleAsin)
     const status = statusOf(item, position)
     if (status === book.status) return []
+    // A title barely opened starts nothing, and undoes nothing either: a book
+    // taken up, read or dropped never goes back on the pile for it.
+    if (status === 'to-read' && (position?.positionMs ?? 0) > 0) return []
     const at =
       status === 'read'
         ? (item.listeningStatus?.finishedAt ?? position?.lastUpdatedAt)

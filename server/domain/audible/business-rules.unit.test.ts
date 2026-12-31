@@ -349,6 +349,13 @@ describe('where the reader stands in a title', () => {
     expect(statusOf(anItem(), aPosition({ positionMs: 5 * 60 * 1000 }))).toBe('reading')
   })
 
+  // A sample heard before the purchase leaves a percentage on the title bought.
+  test('leaves a title barely opened on the pile, whatever the percent', () => {
+    const started = anItem({ listeningStatus: { percentComplete: 1 } })
+    expect(statusOf(started, aPosition({ positionMs: 60 * 1000 }))).toBe('to-read')
+    expect(statusOf(started, aPosition({ positionMs: 0 }))).toBe('reading')
+  })
+
   // Audible keeps a title "unfinished" when the reader stops during the
   // closing credits. Three minutes from the end is the end.
   test('reads a title the player stopped three minutes from the end as read', () => {
@@ -696,6 +703,18 @@ describe('following the listening', () => {
     expect(listeningChangesFor([linked({ status: 'read' })], [anItem()])).toEqual([
       { bookId: bookId('book-1'), status: 'to-read', at: undefined },
     ])
+  })
+
+  // Two more minutes heard on an Echo are news, but no reason to close a book
+  // the reader opened in the app's player, read or dropped.
+  test('never sends a book back to the pile for a title barely opened', () => {
+    const items = [anItem({ listeningStatus: { percentComplete: 1 } })]
+    const heard = aPosition({ positionMs: 3 * 60 * 1000 })
+    for (const status of ['reading', 'read', 'dropped'] as const) {
+      const book = linked({ status, statusChangedAt: new Date('2026-08-01T00:00:00.000Z') })
+      expect(listeningChangesFor([book], items, [heard])).toEqual([])
+      expect(listeningChangesFor([linked({ status })], items, [heard])).toEqual([])
+    }
   })
 
   test('ignores a book with no ASIN on it', () => {

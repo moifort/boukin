@@ -651,7 +651,8 @@ export const shelfTitleOrder = (left: string, right: string): number =>
  *  A started recording is last read the day the player last moved, which
  *  Audible dates: the one the reader is listening to leads the books under way,
  *  however late another was marked started. A status put right by hand is not a
- *  listening. Without a position, the day it was started.
+ *  listening. Without a position, the day it was started. A sample heard before
+ *  the book was bought shelves it no earlier than the day it was added.
  *
  *  A printed book under way is last read the day its page was last recorded,
  *  or the day it was started when that is later: both are the reader's hand. */
@@ -660,7 +661,9 @@ export const shelfDateOf = (
 ): Date =>
   book.finishedAt ??
   (book.startedAt
-    ? (book.listenedAt ?? lastPageOrStart(book.startedAt, book.currentPageAt))
+    ? book.listenedAt
+      ? laterOf(book.addedAt, book.listenedAt)
+      : laterOf(book.startedAt, book.currentPageAt)
     : undefined) ??
   book.addedAt
 
@@ -703,8 +706,7 @@ export const likedDateOf = (
   heartDateOf({ favoritedAt: book.favoritedAt ?? book.ratedAt, finishedAt: book.finishedAt }) ??
   shelfDateOf(book)
 
-const lastPageOrStart = (startedAt: Date, currentPageAt?: Date): Date =>
-  currentPageAt && currentPageAt > startedAt ? currentPageAt : startedAt
+const laterOf = (date: Date, other?: Date): Date => (other && other > date ? other : date)
 
 /** One page of the shelved list. The cursor is the last book of the previous
  *  page.

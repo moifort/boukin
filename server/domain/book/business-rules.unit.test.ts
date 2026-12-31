@@ -725,12 +725,28 @@ describe('shelvedOf', () => {
       book({
         title: 'Marked started today',
         status: 'reading',
+        addedAt: EARLIER,
         startedAt: LATER,
         listenedAt: EARLIER,
       }),
       book({ title: 'Listened to', status: 'reading', startedAt: EARLIER, listenedAt: NOW }),
     ])
     expect(titles(shelved)).toEqual(['Listened to', 'Marked started today'])
+  })
+
+  // Bought in December, sampled in June: it belongs to December.
+  test('shelves a recording no earlier than its addition, whatever sample was heard', () => {
+    const shelved = shelvedOf([
+      book({
+        title: 'Sampled, then bought',
+        status: 'reading',
+        addedAt: LATER,
+        startedAt: LATER,
+        listenedAt: EARLIER,
+      }),
+      book({ title: 'Middle', addedAt: NOW }),
+    ])
+    expect(titles(shelved)).toEqual(['Sampled, then bought', 'Middle'])
   })
 
   // Recording a page is reading the book that day: it leads the books started
