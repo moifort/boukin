@@ -144,7 +144,7 @@
   // Reveal
   // ---------------------------------------------------------------------------
 
-  const blocks = document.querySelectorAll(".chapter-text, .chapter .phone, .chapter .phones, .offer, .pricing .phone, .faq-list");
+  const blocks = document.querySelectorAll(".chapter-text, .chapter .phone, .chapter .phones, .chapter .tablet, .offer, .pricing .phone, .faq-list");
   if ("IntersectionObserver" in window && !capture) {
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) {

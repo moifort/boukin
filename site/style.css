@@ -205,6 +205,32 @@ img { -webkit-user-drag: none; user-select: none; }
   background: linear-gradient(to bottom, transparent 0 26%, var(--btn) 26% 37%, transparent 37%);
 }
 
+/* An iPad held wide, to scale from --w too: an even border, no island, no button on its face. */
+.tablet {
+  --w: min(980px, 90vw);
+  margin: 0;
+  width: var(--w);
+  padding: calc(var(--w) * 0.02);
+  border-radius: calc(var(--w) * 0.042);
+  background: #050505;
+  box-shadow:
+    0 0 0 calc(var(--w) * 0.0025) #1d1d1f,
+    0 0 0 calc(var(--w) * 0.005) #4a4a4e,
+    0 0 0 calc(var(--w) * 0.006) rgba(255, 255, 255, 0.22),
+    0 40px 90px rgba(0, 0, 0, 0.55);
+  flex: 0 0 auto;
+}
+.tablet img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  border-radius: calc(var(--w) * 0.024);
+  object-fit: cover;
+  object-position: left top;
+  background: #0b0b0b;
+}
+
 .phones { position: relative; display: flex; align-items: center; justify-content: center; }
 .phones .phone-back {
   --w: min(250px, 56vw);

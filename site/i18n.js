@@ -89,6 +89,9 @@
     "audio.title": "Listen to your Audible books in the app.",
     "audio.text": "Pick up where you left off, with a sleep timer.",
     "alt.audio": "The player: Endymion, chapter 12, the sleep timer",
+    "ipad.title": "On iPad, everything in view.",
+    "ipad.text": "The shelves stay open on the left, the covers take the full width.",
+    "alt.ipad": "Home on iPad: the shelves in the sidebar, this week's release and the books in progress",
 
     "offer.pill": "One subscription, everything included",
     "offer.title": "One month free, then $29.99 a year.",
