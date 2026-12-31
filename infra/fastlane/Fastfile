@@ -2,9 +2,9 @@ default_platform(:ios)
 
 platform :ios do
   # Screenshots are not uploaded from here: `deliver` put every panel on a Vinarium
-  # version twice on 2026-08-07, on a run it reported as successful. They go up from the
-  # Mac with scripts/upload-appstore-panels.ts, which counts what the store holds, and the
-  # release checks they are there before this lane runs.
+  # version twice on 2026-08-07, on a run it reported as successful. The
+  # release workflow uploads them with scripts/upload-appstore-panels.ts, which counts what
+  # the store holds, before this lane runs.
 
   # Attach the already-uploaded build to its App Store version, set the "What's New"
   # notes from CHANGELOG.md, and submit for review with automatic release on approval.
@@ -36,7 +36,7 @@ platform :ios do
         automatic_release: true,
         force: true,                 # no interactive HTML preview
         skip_binary_upload: true,    # the binary was already uploaded by the release job
-        skip_screenshots: true,      # screenshots are managed manually, once
+        skip_screenshots: true,      # uploaded by scripts/upload-appstore-panels.ts
         run_precheck_before_submit: false,
         submission_information: {
           export_compliance_uses_encryption: false,
