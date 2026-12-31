@@ -94,7 +94,7 @@ export namespace PublicRatingUseCase {
           missed = true
           continue
         }
-        const rating = mostRatedOf(results, book.title)
+        const rating = mostRatedOf(results, book.title, book.author)
         if (rating) return { ...rating, source }
       }
       return undefined
