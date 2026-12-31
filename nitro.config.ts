@@ -47,7 +47,6 @@ export default defineNitroConfig({
     // tell which deploy an error comes from and pick the matching source maps.
     sentryRelease: process.env.SENTRY_RELEASE ?? '',
     devUserId: '',
-    scanStub: '',
     // Dev only: the simulator the models' calls go to (`bun run local`).
     aiSimulatorUrl: '',
     appleEnvironment: '',

@@ -47,7 +47,6 @@ import type {
 import { SeriesUseCase } from '~/domain/series/use-case'
 import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import type { UserId } from '~/domain/shared/types'
-import { config } from '~/system/config'
 import { createLogger } from '~/system/logger'
 import { isSubscriptionRequired } from '~/system/subscriber-gate'
 import { openedConnection } from '~/utils/amazon-connection'
@@ -425,7 +424,7 @@ const readingsOf = async (
     const read = known.get(title.asin)
     return read?.amazonTitle !== title.title || read.format === undefined
   })
-  if (unread.length === 0 || (import.meta.dev && config().scanStub)) return known
+  if (unread.length === 0) return known
 
   const batches = Array.from({ length: Math.ceil(unread.length / TITLES_PER_CALL) }, (_, index) =>
     unread.slice(index * TITLES_PER_CALL, (index + 1) * TITLES_PER_CALL),

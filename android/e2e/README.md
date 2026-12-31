@@ -77,11 +77,10 @@ Routine: `e2e-nightly` of the stack lib; task
   alone (`shiori.e2e.a@gmail.com`), through Google's account picker, on the phone. The server knows it by
   email (`TEST_USER_EMAILS`): Premium in the app and left out of the admin metrics and of the nightly
   passes. The permanent production B (`copy-account.ts`) is no longer read by any run.
-- **Cost**: €0. The local server has no key of any model, and refuses A and B every paid call
-  besides (`TEST_USER_EMAILS`, `server/system/subscriber-gate.ts`), as production does: the app is told
-  the AI is unavailable, and the page draws what is already known. A flow therefore only asserts what the
-  seed or the journey itself wrote:
-  - the scan answers Bel-Ami whatever the photo (`NITRO_SCAN_STUB=bel-ami`);
+- **Cost**: €0. The local server's models are simulated (`scripts/local/ai.ts`, those of `bun run local`): the
+  requests, retries and parsing are the real ones, the answer says it is simulated. A flow only asserts
+  what the seed or the journey itself wrote, never a simulated text:
+  - the scan answers Bel-Ami whatever the photo: the simulated models name it for a cover;
   - the authors, the narrator and the series they open are entries of the seed;
   - the series flow works on Zodiac Academy and A Court of Thorns and Roses, both catalogued:
     rating, heart, merge and deletion are A's own and write no shared catalogue. The merged

@@ -168,10 +168,10 @@ offered for pasting.
   form with "Enregistrer".
 - **Book journey**: iOS has no manual form since 2026-12-09 (a book is always added through
   the AI), so `20` starts from the same free Bel-Ami scan as `30` (the newest photo, answered
-  by the local server's stub), shelved with the review's "Ajouter" > "À lire", renamed
+  by the local server's simulated models), shelved with the review's "Ajouter" > "À lire", renamed
   "Bel-Ami E2E" and deleted at the end, so `30` finds it absent again. It needs a reader who
-  does not hold Bel-Ami: a fresh one, as at night. A typed title is never used: no
-  model answers it locally.
+  does not hold Bel-Ami: a fresh one, as at night. A typed title is not used: the
+  production journey could not.
 - **Invitation**: iOS's share sheet copies with "Copier"; the pasted invitation is read by the
   system Paste button ("Coller"), which asks no permission.
 - **Profile guard**: the iOS reader has no Google name; the profile shows its onboarding first
@@ -188,8 +188,7 @@ offered for pasting.
 
 ## Cost
 
-€0. The local server has no key of any model and answers every scan with Bel-Ami
-(`NITRO_SCAN_STUB=bel-ami`). `20-book-journey` and `30-scan` pick Android's cover
+€0. The local server's models are simulated (`scripts/local/ai.ts`) and answer every scan with Bel-Ami. `20-book-journey` and `30-scan` pick Android's cover
 (`android/e2e/assets/cover.jpg`), which `run.sh` adds to the simulator's photo library before every run.
 The production journey opens the home of an empty library and scans nothing; the server refuses the test
 accounts every paid call besides (`server/system/subscriber-gate.ts`). The showcase flows call no server.

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Local end-to-end stack: Firebase Auth + Firestore emulators, seeded with E2E-B and shared
-# catalogue entries (scripts/e2e-seed.ts), plus the Nitro dev server on :3000 with scan stubs.
+# catalogue entries (scripts/e2e-seed.ts), the simulated models of `bun run local`
+# (scripts/local/ai.ts) and the Nitro dev server on :3000.
 # Nothing in this stack reaches production GCP or paid AI APIs.
 #
 # Usage:
@@ -18,6 +19,8 @@ cd "$(dirname "$SELF")/.."
 NITRO_PORT="${E2E_NITRO_PORT:-3000}"
 AUTH_PORT="${E2E_AUTH_PORT:-9099}"
 FIRESTORE_PORT="${E2E_FIRESTORE_PORT:-8080}"
+# Outside the spaces of `bun run local` (3200 to 3209).
+AI_PORT="${E2E_AI_PORT:-3001}"
 COMMAND="${E2E_COMMAND:-}"
 
 port_taken() {
@@ -70,10 +73,13 @@ if [ "${1:-}" = "--inner" ]; then
   NODE_OPTIONS="--require $PWD/scripts/e2e-keep-alive.cjs" PORT="$NITRO_PORT" \
     bun run dev >"$SERVER_LOG" 2>&1 &
   SERVER_PID=$!
+  bun scripts/local/ai.ts "$AI_PORT" >>"$SERVER_LOG" 2>&1 &
+  AI_PID=$!
   set +m
   # shellcheck disable=SC2317
   cleanup() {
     kill -TERM -"$SERVER_PID" 2>/dev/null || kill "$SERVER_PID" 2>/dev/null || true
+    kill -TERM -"$AI_PID" 2>/dev/null || kill "$AI_PID" 2>/dev/null || true
     wait "$SERVER_PID" 2>/dev/null || true
   }
   trap cleanup EXIT
@@ -118,7 +124,7 @@ if [ "${1:-}" = "--inner" ]; then
 fi
 
 # First phase: ensure ports are free, then boot emulators and re-enter `--inner`.
-for port in "$NITRO_PORT" "$AUTH_PORT" "$FIRESTORE_PORT"; do
+for port in "$NITRO_PORT" "$AUTH_PORT" "$FIRESTORE_PORT" "$AI_PORT"; do
   if port_taken "$port"; then
     echo "error: port :$port is already in use — stop whatever holds it and retry." >&2
     exit 1
@@ -131,9 +137,9 @@ export GCLOUD_PROJECT="$PROJECT_ID"
 export GOOGLE_CLOUD_PROJECT="$PROJECT_ID"
 export FIRESTORE_EMULATOR_HOST="127.0.0.1:$FIRESTORE_PORT"
 export FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:$AUTH_PORT"
-export NITRO_SCAN_STUB=bel-ami
-export NITRO_GOOGLE_API_KEY=stub
-export NITRO_ANTHROPIC_API_KEY=
+export NITRO_GOOGLE_API_KEY=simulated
+export NITRO_ANTHROPIC_API_KEY=simulated
+export NITRO_AI_SIMULATOR_URL="http://127.0.0.1:$AI_PORT"
 export NITRO_SENTRY_DSN=
 export NITRO_DEV_USER_ID=
 export NITRO_PUBLIC_BASE_URL="http://127.0.0.1:$NITRO_PORT"

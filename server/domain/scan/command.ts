@@ -52,7 +52,6 @@ import {
   VISION_SCHEMA,
   type VisionOutput,
 } from '~/domain/scan/schemas'
-import { BEL_AMI_SCAN, STUBBED_SCAN, STUBBED_SHELF } from '~/domain/scan/stub'
 import type {
   EditionHints,
   LibraryEdition,
@@ -77,7 +76,6 @@ import type {
   AuthorName as AuthorNameValue,
   BookTitle as BookTitleValue,
 } from '~/domain/shared/types'
-import { config } from '~/system/config'
 import { GEMINI_SHELF_MODEL, GEMINI_VISION_MODEL, generate } from '~/system/gemini'
 import { type AiStepUsage, summedUsage } from '~/system/gemini/usage'
 import { createLogger } from '~/system/logger'
@@ -112,21 +110,6 @@ export namespace ScanCommand {
       const imageHash = hashImage(image)
       const cached = await repository.findBy(imageHash, language)
       if (cached) return { result: cached.result, cacheHit: true, usage: {} }
-
-      // End-to-end runs answer with a fixed book instead of calling Gemini: the
-      // models cost money, take seconds and never answer twice the same, none of
-      // which a release gate can rely on. Counted as a real scan (cacheHit false)
-      // so the quota path stays the one production takes. A seeded cache entry
-      // (such as Bel-Ami in local E2E) wins first when present.
-      //
-      // `import.meta.dev` is compile-time, so this branch is tree-shaken out of a
-      // built bundle: no environment variable can turn the stub on in production.
-      if (import.meta.dev && config().scanStub)
-        return {
-          result: config().scanStubMode === 'bel-ami' ? BEL_AMI_SCAN : STUBBED_SCAN,
-          cacheHit: false,
-          usage: {},
-        }
 
       const { result: seen, usage: vision } = await readCover(image, language)
       // Nothing recognized: skip enrichment (pointless) and skip caching, so a
@@ -169,13 +152,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; cacheHit: boolean; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub)
-        return {
-          result: config().scanStubMode === 'bel-ami' ? BEL_AMI_SCAN : STUBBED_SCAN,
-          cacheHit: false,
-          usage: {},
-        }
-
       const cached = await repository.findBy(hashImage(image), language)
       if (cached) return { result: cached.result, cacheHit: true, usage: {} }
 
@@ -202,7 +178,6 @@ export namespace ScanCommand {
     hints?: EditionHints,
   ): Promise<{ result?: ScanResult; usage?: AiStepUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN }
       const library = await describedFromLibrary(seen, language, hints)
       if (!library.found) return { usage: library.usage }
       const { result: described, regularEdition } = library.found
@@ -223,8 +198,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
-
       const typed = typedQueryOf(title)
       const named: ScanResult = {
         recognized: true,
@@ -258,8 +231,6 @@ export namespace ScanCommand {
     hints?: EditionHints,
   ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
-
       const library = await describedFromLibrary(seen, language, hints)
       const enrichedHints = withCatalogueHints(hints, library.editions)
       const described = library.found ?? (await enrich(seen, language, 'cover', enrichedHints))
@@ -348,8 +319,6 @@ export namespace ScanCommand {
     language: ScanLanguage,
   ): Promise<{ result: ScanResult; usage: ScanUsage }> =>
     withTimeoutsRemembered(async () => {
-      if (import.meta.dev && config().scanStub) return { result: STUBBED_SCAN, usage: {} }
-
       const { result: enriched, regularEdition, usage: enrichment } = await enrich(seen, language)
       const result = await withPublishedCover(enriched, regularEdition, language)
       return { result, usage: { enrichment } }
@@ -380,8 +349,6 @@ export namespace ScanCommand {
     tiles: readonly ShelfTile[],
     language: ScanLanguage,
   ): Promise<{ books: SeenOnShelf[]; usage?: AiStepUsage }> => {
-    if (import.meta.dev && config().scanStub) return { books: STUBBED_SHELF }
-
     const readings = await Promise.all(
       tiles.map(async (tile) => ({
         region: tile.region,
@@ -418,19 +385,6 @@ export namespace ScanCommand {
     title: BookTitleValue,
     language: ScanLanguage,
   ): Promise<{ candidates: TitleCandidate[]; usage?: AiStepUsage }> => {
-    if (import.meta.dev && config().scanStub)
-      return {
-        candidates: [
-          {
-            title: BookTitle(STUBBED_SCAN.title || 'Le Nom du vent'),
-            authors: STUBBED_SCAN.authors,
-            firstPublishedIn: STUBBED_SCAN.firstPublishedIn,
-            seriesName: STUBBED_SCAN.series?.name,
-            volume: STUBBED_SCAN.series?.volume,
-          },
-        ],
-      }
-
     const { value, usage } = await generate<CandidatesOutput>({
       step: 'candidates',
       thinkingLevel: 'MINIMAL',

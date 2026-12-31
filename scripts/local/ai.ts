@@ -9,6 +9,11 @@
  * - down: overloaded, 503
  * - garbled: an answer no JSON can be read from
  * - refused: the spending cap is reached; the server then asks nothing for fifteen minutes
+ *
+ * Alone, for a server started another way (`bun run dev`, scripts/e2e.sh) with
+ * NITRO_AI_SIMULATOR_URL=http://127.0.0.1:<port>:
+ *
+ *   bun scripts/local/ai.ts <port>
  */
 import { answerTo, type Schema, schemaIn } from './ai-answers'
 
@@ -87,4 +92,11 @@ export const startAi = (port: number, startMode: AiMode = 'normal') => {
       return new Response('unknown address\n', { status: 404 })
     },
   })
+}
+
+if (import.meta.main) {
+  const port = Number(process.argv[2])
+  if (!port) throw new Error('usage: bun scripts/local/ai.ts <port>')
+  startAi(port)
+  console.log(`simulated models on http://127.0.0.1:${port}`)
 }
