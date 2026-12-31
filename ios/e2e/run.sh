@@ -268,7 +268,7 @@ fi
 # goes off after. The showcase library: what differs on an iPad is the layout, the journeys above
 # already prove the account, the server and the data.
 tablet_journey() {
-  local ipad others up=0
+  local ipad others appearance up=0
   ipad=$(hub_ipad) || { log "iPad: no iPad mini simulator, or several"; return 1; }
   [ $phone = 1 ] && { xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true; }
   others=$(xcrun simctl list devices booted | grep '(Booted)' | grep -vc "$ipad")
@@ -284,12 +284,14 @@ tablet_journey() {
   xcrun simctl install "$ipad" "$APP" || { log "iPad: install failed"; [ $up = 0 ] && xcrun simctl shutdown "$ipad"; return 1; }
   xcrun simctl privacy "$ipad" grant notifications "$APP_ID" 2>/dev/null || true
   xcrun simctl privacy "$ipad" grant photos "$APP_ID" 2>/dev/null || true
+  appearance=$(xcrun simctl ui "$ipad" appearance 2>/dev/null)
   xcrun simctl ui "$ipad" appearance light 2>/dev/null || true
   log "Maestro (iPad)"
   maestro --device "$ipad" test "$REPO/ios/e2e/flows/tablet" -e APP_ID=$APP_ID \
     --format junit --output "$RUN/junit-tablet.xml" --test-output-dir "$RUN/artifacts" \
     >>"$RUN/maestro.log" 2>&1
   local tablet=$?
+  xcrun simctl ui "$ipad" appearance "${appearance:-light}" 2>/dev/null || true
   [ $up = 0 ] && xcrun simctl shutdown "$ipad" >/dev/null 2>&1
   log "Maestro (iPad) exit $tablet"
   return $tablet
