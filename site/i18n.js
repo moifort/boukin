@@ -108,7 +108,7 @@
     "promise.scan.text": "A cover or a shelf in a photo, as much as you like.",
     "promise.all.title": "And everything else",
     "promise.all.text": "Reading pile, wishlist, authors, narrators, friends, audiobook player.",
-    "offer.note": "Auto-renewing, cancel anytime in your App Store account settings. Prices vary by country. iPhone, iOS 26, in English and French.",
+    "offer.note": "Auto-renewing, cancel anytime in your App Store account settings. Prices vary by country. iPhone and iPad, iOS 26, in English and French.",
 
     "faq.title": "Questions",
     "faq.q1": "Why no free version?",
@@ -126,7 +126,7 @@
     "faq.q7": "Where does my data go?",
     "faq.a7": "Sign in with your Apple account, email hideable. Library stored in Europe, in Frankfurt. The photo of a cover is used to recognise it, then deleted.",
     "faq.q8": "What about Android?",
-    "faq.a8": "Boukin is coming soon to Google Play, with the same subscription. For now, the app is on iPhone, iOS 26.",
+    "faq.a8": "Boukin is coming soon to Google Play, with the same subscription. For now, the app is on iPhone and iPad, iOS 26.",
 
     "stats.title": "Your books read, year by year.",
     "stats.text": "With pages turned and hours listened.",
@@ -166,7 +166,7 @@
     if (text !== undefined) el.setAttribute("aria-label", text);
   }
   document.querySelector("meta[name=description]")?.setAttribute("content",
-    "An alert for every new volume in your series, your books added from a photo or imported from Kindle, Audible and Goodreads. First month free, on iPhone.");
+    "An alert for every new volume in your series, your books added from a photo or imported from Kindle, Audible and Goodreads. First month free, on iPhone and iPad.");
   root.lang = "en";
   root.classList.remove("i18n-pending");
 })();
