@@ -110,6 +110,10 @@ struct ReadingYearsGrid: View {
                 .accessibilityIdentifier("statistics-years-more")
             }
         }
+        // The room the page gives, never what the tiles take: their width is
+        // fixed from this one, and measured on themselves they would hold the
+        // page as wide as it was before a rotation.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onAppear { if let shownEnlarged { enlarged = shownEnlarged } }
         // Between two years, or beside « Voir plus ».

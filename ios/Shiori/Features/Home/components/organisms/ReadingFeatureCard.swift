@@ -48,7 +48,7 @@ struct ReadingFeatureCard: View {
         let card: CGFloat = 440
         let fitting = Int((width + rowSpacing) / (card + rowSpacing))
         guard count > 0, count <= max(fitting, 1) else { return min(card, width) }
-        return (width - rowSpacing * CGFloat(count - 1)) / CGFloat(count)
+        return min((width - rowSpacing * CGFloat(count - 1)) / CGFloat(count), SeriesReleaseCard.maxRailWidth)
     }
 
     var body: some View {

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// « Livres » and « Séries » at the top of the pile and of the wish list on an
-/// iPad: a card each, side by side, on a colour of its own, the covers behind
-/// it fanned at its trailing edge. Alone, a card takes the width.
+/// iPad: a card each, side by side, over the blurred colours of a cover it
+/// holds, its covers fanned at its trailing edge. Alone, a card takes the width.
 struct ShelfEntryCards: View {
     struct Entry {
         /// What the list holds, the first in front.
@@ -24,16 +24,29 @@ struct ShelfEntryCards: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            card(books, title: "Livres", symbol: "book.pages.fill", tint: Self.blue)
+            card(books, title: "Livres", symbol: "book.pages.fill", ground: booksGround, tint: Self.blue)
             if let series {
-                card(series, title: "Séries", symbol: "square.stack.fill", tint: Self.purple)
+                card(series, title: "Séries", symbol: "square.stack.fill", ground: seriesGround, tint: Self.purple)
                     .transition(.opacity)
             }
         }
         .animation(reduceMotion ? nil : .smooth, value: series == nil)
     }
 
-    private func card(_ entry: Entry, title: LocalizedStringKey, symbol: String, tint: Color) -> some View {
+    /// The cover whose colours a card stands on: the front one.
+    private var booksGround: URL? { books.covers.lazy.compactMap(\.coverURL).first }
+
+    /// Not the other card's, when both lists open on the same book: two cards
+    /// of one colour read as one.
+    private var seriesGround: URL? {
+        let covers = (series?.covers ?? []).compactMap(\.coverURL)
+        return covers.first { $0 != booksGround } ?? covers.first
+    }
+
+    /// `tint` stands in for the cover of a list that has none to show.
+    private func card(
+        _ entry: Entry, title: LocalizedStringKey, symbol: String, ground: URL?, tint: Color
+    ) -> some View {
         Button(action: entry.onOpen) {
             VStack(alignment: .leading, spacing: 0) {
                 Image(systemName: symbol)
@@ -58,12 +71,7 @@ struct ShelfEntryCards: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: Self.height)
             .background(alignment: .trailing) { fan(entry.covers, symbol: symbol) }
-            .background {
-                LinearGradient(
-                    colors: [tint.mix(with: .white, by: 0.14), tint, tint.mix(with: .black, by: 0.3)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
-            }
+            .background { CoverBackdrop(url: ground, ground: .clear, tint: tint) }
             .clipShape(.rect(cornerRadius: 22))
             .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(0.14), lineWidth: 1) }
             .contentShape(.rect(cornerRadius: 22))

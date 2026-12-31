@@ -42,13 +42,19 @@ struct SeriesReleaseCard: View {
     /// A card's width in a rail of `count` cards, from the width
     /// `containerRelativeFrame` hands over — the rail's own, its 20 pt content
     /// margins already taken off. Cards that all fit share it; past that, each
-    /// is narrower so the next one peeks in.
+    /// is narrower so the next one peeks in. Never past `maxRailWidth`, whatever
+    /// the screen leaves empty beside it.
     static func railWidth(_ width: CGFloat, count: Int) -> CGFloat {
         let inView = CGFloat(cardsInView(width))
-        return count > cardsInView(width)
+        let share = count > cardsInView(width)
             ? (width - peek) / inView - railSpacing
             : (width - railSpacing * (inView - 1)) / inView
+        return min(share, maxRailWidth)
     }
+
+    /// The widest a rail's large card stands: past it, its words and its button
+    /// sit at one end of a band of colour.
+    static let maxRailWidth: CGFloat = 490
 
     /// How many cards a rail that wide shows whole: one on a phone, more on a
     /// wide screen, where a single card would stretch across the page. Never two

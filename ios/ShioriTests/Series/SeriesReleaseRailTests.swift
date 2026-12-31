@@ -21,6 +21,13 @@ struct SeriesReleaseRailTests {
         #expect(SeriesReleaseCard.railWidth(992, count: 1) == card)
     }
 
+    @Test func noScreenStretchesACardAcrossThePage() {
+        #expect(SeriesReleaseCard.railWidth(1190, count: 1) == SeriesReleaseCard.maxRailWidth)
+        for width in stride(from: CGFloat(640), through: 1400, by: 1) {
+            #expect(SeriesReleaseCard.railWidth(width, count: 2) <= SeriesReleaseCard.maxRailWidth)
+        }
+    }
+
     @Test func pastThatTheNextOnePeeksIn() {
         let card = SeriesReleaseCard.railWidth(992, count: 5)
         #expect((card + SeriesReleaseCard.railSpacing) * 2 < 992)
