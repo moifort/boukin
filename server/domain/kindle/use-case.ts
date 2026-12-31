@@ -45,6 +45,7 @@ import type {
   ReadKindleTitle,
 } from '~/domain/kindle/types'
 import { SeriesUseCase } from '~/domain/series/use-case'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import type { UserId } from '~/domain/shared/types'
 import { config } from '~/system/config'
 import { createLogger } from '~/system/logger'
@@ -436,7 +437,7 @@ const readingsOf = async (
           batch.map((title) => ({
             asin: title.asin,
             title: title.title,
-            author: title.authors[0],
+            author: authorsAmongCredits(title.authors)[0],
           })),
         )
         return value.books ?? []
