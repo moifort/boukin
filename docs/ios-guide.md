@@ -643,11 +643,10 @@ uploads both (`scripts/upload-appstore-panels.ts`), after checking that no folde
 every panel has its size.
 
 - **iPhone**: `bun scripts/appstore-panels.ts [--language en]` captures the phone and lays the panels out.
-- **iPad**: build and install on the « iPad Pro 13-inch » simulator, held upright
-  (`SHIORI_SIMULATOR='iPad Pro 13-inch (M5)' scripts/ios-build.sh sim`), its status bar set to 9:41
-  (`xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100`).
-  `bun scripts/appstore-panels.ts --ipad [--language en]` names each capture it lacks, with the
-  arguments to launch the app with; once they are all there, it lays the panels out.
+- **iPad**: `scripts/ios-build.sh sim`, then `ios-queue run -- bun scripts/ipad-captures.ts` takes the
+  screens in both languages on the « iPad Pro 13-inch » simulator, no other one being up, and the wide home
+  of the landing page (`site/screens/<lang>-ipad.jpg`). `bun scripts/appstore-panels.ts --ipad [--language en]`
+  lays the panels out.
 
 ## Tests
 
