@@ -12,166 +12,25 @@ struct ShowcaseScreen: View {
 
     /// The names this view draws; any other leaves the app on its tabs.
     static let names: Set<String> = Set([
-        "goodreads", "goodreads-explain", "goodreads-reading", "goodreads-books",
-        "goodreads-done", "goodreads-source", "subscription-trial", "subscription-lapsed",
-        "premium", "libraries", "libraries-all", "goodreads-same-book", "goodreads-progress",
-        "goodreads-not-goodreads", "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
-        "kindle-library", "audible-library", "kindle-source", "audible-source", "review",
-        "scan-analyzing", "shelf-detecting", "title-searching",
-        "add-sheet", "scan-no-result", "scan-failed", "shelf-checklist", "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked", "notifications-not-asked", "settings-free", "settings-audible-only", "settings-exporting", "settings-export-failed", "settings-export-empty", "grid-size", "changelog", "profile", "profile-free", "avatar-picker", "premium-spent",
-        "premium-member", "premium-member-store",
-        "book", "book-awaiting", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan", "friend-book", "friend-book-unowned", "author-work", "author-work-recording", "annex-volume", "narrated-recording", "reading-progress", "reading-progress-saving",
-        "recommend-book", "recommend-book-sent", "recommend-sheet", "recommend-sent", "recommend-finished",
-        "data-report", "data-report-other", "data-report-sent",
-        "friend-book-recommended", "book-friend-comments", "friend-book-comments", "book-gift", "gift-sheet", "gift-sheet-filled",
-        "recommendation-sheet", "recommendation-sheet-filled", "awaited-recommendable", "awaited-recommended-words",
-        "site-book", "series", "shelf", "scan-review", "player", "wishlist", "wishlist-books", "wishlist-undated", "wishlist-recommended", "wishlist-series", "wish", "wish-discovery", "pile", "pile-books", "pile-series",
-        "library-share", "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty", "books", "books-loved", "books-pile", "books-genre", "books-genre-empty",
-        "news-full", "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended", "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated", "announced-volume-out", "announced-volume-out-audio", "announced-by-publisher", "announced-by-publisher-long", "announced-by-platform", "statistics", "statistics-first", "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year", "friend-pile", "friend-loved", "friend-liked", "friend-loved-empty", "friend-series-empty", "series-empty", "set-aside-empty", "authors-empty", "wishlist-series-empty", "friend-wishlist", "friend-wish", "friends-one", "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
-        "genres", "genres-first", "genre", "genre-popular", "genre-pile",
-        "onboarding-audible", "onboarding-kindle", "onboarding-goodreads",
-        "onboarding-audible-connected", "onboarding-audible-failed", "onboarding-amazon",
-        "author", "author-empty", "narrator", "influencer", "influencer-edit", "influencer-pending", "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty", "search", "search-empty", "search-results", "search-none",
-        "placeholder-covers", "shelf-checklist-hard",
+        "goodreads", "goodreads-explain", "goodreads-reading", "goodreads-books", "goodreads-done",
+        "goodreads-source", "subscription-trial", "subscription-lapsed", "premium", "libraries",
+        "libraries-all", "goodreads-same-book", "goodreads-progress", "goodreads-not-goodreads",
+        "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
+        "kindle-library", "audible-library", "kindle-source", "audible-source", "review", "scan-no-result",
+        "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked",
+        "notifications-not-asked", "settings-free", "settings-audible-only", "settings-exporting",
+        "settings-export-failed", "settings-export-empty", "premium-spent", "premium-member",
+        "premium-member-store", "demo-book", "demo-series", "demo-sync", "demo-sync-done", "demo-scan",
+        "reading-progress-saving", "recommend-sheet", "recommend-sent", "awaited-recommendable",
+        "awaited-recommended-words", "series", "shelf", "scan-review", "player", "books", "news-full",
+        "news-no-favorites", "news-series-headline", "suggestion", "awaited-series", "awaited-recommended",
+        "awaited-unsold", "awaited-on-sale", "awaited-preorder", "series-not-heard", "series-undated",
+        "announced-volume-out", "announced-volume-out-audio", "announced-by-publisher",
+        "announced-by-publisher-long", "announced-by-platform", "statistics", "friends-one",
+        "friends-between", "friends-empty", "friends-many", "friends-five", "friends-nine", "friends-ten",
+        "onboarding-audible", "onboarding-kindle", "onboarding-goodreads", "onboarding-audible-connected",
+        "onboarding-audible-failed", "onboarding-amazon", "placeholder-covers", "shelf-checklist-hard",
     ]).union(ShowcaseTips.names)
-
-    /// A sample of the books behind the genre preview's figures, as when
-    /// the years snapshot holds only part of the shelf.
-    private static let genreBooks: [Book] = {
-        let covers: [(BookGenre, BookFormat, [String])] = [
-            (.fantasy, .book, ["fourth-wing", "nom-du-vent", "sorceleur-01", "peur-du-sage", "dcc-01"]),
-            (.scienceFiction, .book, ["hyperion", "dune", "fondation", "projet-derniere-chance"]),
-            (.crime, .book, ["dernier-meurtre", "maison-vide"]),
-            (.thriller, .book, ["shibumi", "silo"]),
-            (.historicalFiction, .book, ["notre-dame", "germinal"]),
-            (.essay, .book, ["sapiens"]),
-            (.adventure, .manga, ["one-piece-01", "one-piece-02"]),
-            (.horror, .book, ["buffalo-hunter"]),
-            (.literaryFiction, .book, ["etranger"]),
-            (.historicalFiction, .bandeDessinee, ["chateau-animaux-01"]),
-        ]
-        return covers.flatMap { genre, format, slugs in
-            slugs.map { slug in
-                Book(
-                    id: slug, title: genre.label, authors: [], format: format, genre: genre,
-                    coverURL: Showcase.cover(slug), status: .read
-                )
-            }
-        }
-    }()
-
-    /// A genre's page on the showcase's covers.
-    private static func genreContent(_ genre: BookGenre) -> GenreContent {
-        func waiting(_ slug: String, _ title: String, _ author: String, days: Double) -> Book {
-            var book = Book(
-                id: slug, title: title, authors: [author], genre: genre, coverURL: Showcase.cover(slug), status: .toRead
-            )
-            book.shelvedAt = Showcase.daysAgo(days)
-            return book
-        }
-        func popular(_ slug: String, _ title: String, _ author: String, _ stars: Double, _ count: Int) -> AcclaimedBook {
-            AcclaimedBook(
-                id: slug, key: slug, format: .book, genre: genre, stars: stars, ratingsCount: count,
-                release: Release(
-                    key: slug, title: title, authors: [author], releaseFormat: .book, language: Showcase.local(.fr, .en),
-                    state: .available, watched: false, coverURL: Showcase.cover(slug)
-                )
-            )
-        }
-        switch genre {
-        case .scienceFiction:
-            var winner = AwardWinner.preview
-            winner.release.coverURL = Showcase.cover("buffalo-hunter")
-            return GenreContent(
-                pile: [
-                    waiting("hyperion", Showcase.local("Hypérion", "Hyperion"), "Dan Simmons", days: 1),
-                    waiting("ubik", "Ubik", "Philip K. Dick", days: 3),
-                    waiting("murderbot", Showcase.local("Journal d'un AssaSynth", "The Murderbot Diaries"), "Martha Wells", days: 15),
-                ],
-                offers: GenreOffers(winners: [winner], popular: [
-                    popular("fondation", Showcase.local("Fondation", "Foundation"), "Isaac Asimov", 4.9, 124),
-                    popular("dune", "Dune", "Frank Herbert", 4.7, 1224),
-                    popular("nuit-des-temps", Showcase.local("La Nuit des temps", "The Ice People"), "René Barjavel", 4.6, 361),
-                    popular("silo", "Silo", "Hugh Howey", 4.6, 540),
-                    popular("seul-sur-mars", Showcase.local("Seul sur Mars", "The Martian"), "Andy Weir", 4.6, 893),
-                ])
-            )
-        case .fantasy:
-            return GenreContent(offers: GenreOffers(popular: [
-                popular("fourth-wing", "Fourth Wing", "Rebecca Yarros", 4.8, 721),
-                popular("nom-du-vent", Showcase.local("Le Nom du vent", "The Name of the Wind"), "Patrick Rothfuss", 4.7, 512),
-                popular("horde-du-contrevent", "La Horde du Contrevent", "Alain Damasio", 4.6, 407),
-                popular("sorceleur-01", Showcase.local("Le Dernier Vœu", "The Last Wish"), "Andrzej Sapkowski", 4.6, 314),
-            ]))
-        default:
-            return GenreContent(
-                pile: [waiting(
-                    "vingt-mille-lieues", Showcase.local("Vingt mille lieues sous les mers", "Twenty Thousand Leagues Under the Seas"),
-                    "Jules Verne", days: 1
-                )],
-                offers: GenreOffers()
-            )
-        }
-    }
-
-    /// A friend's shelf that holds no book.
-    private static let emptyFriendShelf: FriendsClient = {
-        var client = FriendsClient.preview
-        client.libraryPage = { _, _, _, _ in ([], false) }
-        client.sagaPage = { _, _, _, _ in ([], false) }
-        return client
-    }()
-
-    /// The reader's own series shelf, with no saga.
-    private static let emptySeriesShelf: SeriesClient = {
-        var client = SeriesClient.preview
-        client.page = { _, _ in CursorPage(items: [], hasMore: false, endCursor: nil) }
-        return client
-    }()
-
-    /// A friend's wishlist: the showcase wishes, without whom they came from.
-    /// The previews' client, the work described as the server would describe it.
-    /// The narrator's page with what they recorded, drawn with real covers.
-    private static var narratorPage: NarratorPage {
-        var page = NarratorPage.preview
-        page.recordingsNotHeld = [
-            AuthorWork(
-                title: "Dune", publishedIn: 2021, coverURL: Showcase.cover("dune"),
-                language: .fr,
-                series: SeriesMembership(id: "dune--frank-herbert--audio~fr", name: "Dune", volume: 1, kind: .main),
-                author: "Frank Herbert", format: .audiobook
-            ),
-            AuthorWork(
-                title: "Fahrenheit 451", publishedIn: 2021, coverURL: Showcase.cover("fahrenheit-451"),
-                language: .fr, author: "Ray Bradbury", format: .audiobook
-            ),
-            AuthorWork(
-                title: "L'Étranger", publishedIn: 2019, coverURL: Showcase.cover("etranger"),
-                language: .fr, author: "Albert Camus", format: .audiobook
-            ),
-        ]
-        return page
-    }
-
-    private static var authorWorkClient: DiscoverClient {
-        var client = DiscoverClient.preview
-        client.describe = { Showcase.release(of: $0) ?? .preview }
-        return client
-    }
-
-    private static var friendWishesClient: FriendsClient {
-        var client = FriendsClient.preview
-        let wishes = wishlist.wishes.map { wish in
-            Wish(
-                id: wish.id, title: wish.title, authors: wish.authors, format: wish.format,
-                language: wish.language, seriesName: wish.seriesName, volume: wish.volume,
-                coverURL: wish.coverURL, isbn13: wish.isbn13, genre: wish.genre, origin: wish.origin,
-                originLabel: nil, friendId: nil, wishedAt: wish.wishedAt
-            )
-        }
-        client.wishes = { _ in wishes }
-        return client
-    }
 
     /// The friend the friends' pages open on.
     private static var camille: Friend {
@@ -383,83 +242,6 @@ struct ShowcaseScreen: View {
         )
     }
 
-    /// A wishlist full enough to read as one, on the showcase's own covers.
-    private static let wishlist: Wishlist = {
-        // What the list's genre pills offer.
-        let genres: [String: BookGenre] = [
-            "hyperion": .scienceFiction, "nom-du-vent": .fantasy, "horde-du-contrevent": .fantasy,
-            "murderbot": .scienceFiction, "foret-sombre": .scienceFiction, "leviathan": .scienceFiction,
-            "main-gauche-nuit": .scienceFiction, "depossedes": .scienceFiction, "fondation": .scienceFiction,
-            "rama": .scienceFiction, "ender": .scienceFiction, "one-piece-114": .adventure,
-            "frieren-15": .fantasy, "golden-son": .scienceFiction, "morning-star": .scienceFiction,
-            "mort-immortelle": .scienceFiction, "dcc-06": .fantasy, "projet-derniere-chance": .scienceFiction,
-            "station-eleven": .literaryFiction, "silo": .scienceFiction,
-        ]
-        func wish(
-            _ slug: String, _ title: String, _ author: String, _ origin: Wish.Origin,
-            _ label: String? = nil, days: Double
-        ) -> Wish {
-            var wish = Wish(
-                id: slug, title: title, authors: [author], format: .book, language: Showcase.language,
-                seriesName: nil, volume: nil, coverURL: Showcase.cover(slug), isbn13: nil,
-                origin: origin, originLabel: label, friendId: label, wishedAt: Showcase.daysAgo(days)
-            )
-            wish.genre = genres[slug]
-            // Two screenshots shared from TikTok, and a page from anywhere else.
-            if origin == .scan { wish.sharedOn = label == nil ? .other : .tiktok }
-            return wish
-        }
-        func awaited(
-            _ slug: String, _ title: String, _ author: String, _ format: ReleaseFormat,
-            _ state: AwaitedState, _ date: String?, seen: Double? = nil, scanned: Bool = false,
-            friend: String? = nil, origin: Wish.Origin? = nil, added: Double = 40
-        ) -> AwaitedEdition {
-            var edition = AwaitedEdition(
-                id: slug, format: format, state: state, title: title, originalTitle: title,
-                originalLanguage: .en, authors: [author], date: date, coverURL: Showcase.cover(slug),
-                storeURL: nil, awaitedAt: Showcase.daysAgo(added), bookId: scanned ? nil : slug, ownerId: "me"
-            )
-            edition.recommendedBy = friend
-            edition.seenAt = seen.map(Showcase.daysAgo)
-            if state == .available { edition.availableSince = seen.map(Showcase.daysAgo) ?? edition.awaitedAt }
-            edition.origin = origin
-            edition.release.genre = genres[slug]
-            return edition
-        }
-        func local(_ french: String, _ english: String) -> String { Showcase.local(french, english) }
-        return Wishlist(
-            wishes: [
-                wish("hyperion", local("Hypérion", "Hyperion"), "Dan Simmons", .friend, local("Camille", "Chloe"), days: 1),
-                wish("nom-du-vent", local("Le Nom du vent", "The Name of the Wind"), "Patrick Rothfuss", .friend, local("Hugo", "Jack"), days: 2),
-                wish("horde-du-contrevent", local("La Horde du Contrevent", "The Wind Chasers"), "Alain Damasio", .friend, local("Léa", "Emma"), days: 3),
-                wish("murderbot", local("Journal d'un AssaSynth", "All Systems Red"), "Martha Wells", .friend, local("Camille", "Chloe"), days: 4),
-                wish("foret-sombre", local("La Forêt sombre", "The Dark Forest"), "Liu Cixin", .discovery, days: 5),
-                wish("leviathan", local("L'Éveil du Léviathan", "Leviathan Wakes"), "James S. A. Corey", .award, "Hugo 2012", days: 6),
-                wish("main-gauche-nuit", local("La Main gauche de la nuit", "The Left Hand of Darkness"), "Ursula K. Le Guin", .award, "Nebula 1970", days: 7),
-                wish("depossedes", local("Les Dépossédés", "The Dispossessed"), "Ursula K. Le Guin", .author, days: 8),
-                wish("fondation", local("Fondation", "Foundation"), "Isaac Asimov", .scan, "@lecturesdelea", days: 1.5),
-                wish("rama", local("Rendez-vous avec Rama", "Rendezvous with Rama"), "Arthur C. Clarke", .scan, "@lecturesdelea", days: 10),
-                wish("ender", local("La Stratégie Ender", "Ender's Game"), "Orson Scott Card", .scan, days: 11),
-                wish("silo", "Silo", "Hugh Howey", .goodreads, days: 12),
-            ],
-            awaited: [
-                awaited("one-piece-114", local("One Piece, tome 114", "One Piece, Vol. 114"), "Eiichiro Oda", .book, .announced, dayFromNow(9)),
-                awaited("frieren-15", local("Frieren, tome 15", "Frieren, Vol. 15"), "Kanehito Yamada", .book, .announced, dayFromNow(23)),
-                awaited("golden-son", "Golden Son", "Pierce Brown", .audiobook, .available, dayFromNow(-6), seen: 0.5),
-                awaited("morning-star", "Morning Star", "Pierce Brown", .audiobook, .available, dayFromNow(-20), seen: 20),
-                awaited("mort-immortelle", local("La Mort immortelle", "Death's End"), "Liu Cixin", .audiobook, .unannounced, nil, scanned: true, origin: .discovery, added: 0.1),
-                awaited("dcc-06", local("Dungeon Crawler Carl, tome 6", "The Butcher's Masquerade"), "Matt Dinniman", .audiobook, .unannounced, nil, added: 3.5),
-                awaited("projet-derniere-chance", local("Projet Dernière Chance", "Project Hail Mary"), "Andy Weir", .audiobook, .unannounced, nil, scanned: true),
-                awaited("station-eleven", "Station Eleven", "Emily St. John Mandel", .audiobook, .unannounced, nil, friend: local("Camille", "Chloe")),
-            ]
-        )
-    }()
-
-    private static func dayFromNow(_ days: Int) -> String {
-        let date = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
-        return date.formatted(.iso8601.year().month().day())
-    }
-
     private static let shelfBooks: [DetectedBook] = {
         let fr = Showcase.language == .fr
         let rows: [(String?, [String], String?, Int?, Bool)] = [
@@ -534,31 +316,6 @@ struct ShowcaseScreen: View {
             alreadyInLibrary: true
         ),
     ]
-
-    /// A friend's hearted book, held by the reader or not, their avatar a hero's.
-    private static func friendBook(owned: Bool) -> FriendBook {
-        var entry = FriendBook.preview
-        entry.book.coverURL = Showcase.cover("nom-du-vent")
-        entry.inLibrary = owned
-        entry.ownerAvatarHero = AvatarHero.alice.graphQLName
-        return entry
-    }
-
-    /// The saga of the friend's book: its catalogue, with the book and the
-    /// showcase's own later volumes of it in place.
-    private static func friendSaga(of book: Book) -> [SeriesStripItem] {
-        let held = [book] + Showcase.shelved.filter { volume in
-            volume.authors == book.authors && (volume.series?.volume ?? 1) > (book.series?.volume ?? 1)
-        }
-        .sorted { ($0.series?.volume ?? 0) < ($1.series?.volume ?? 0) }
-        return FriendBookViewModel.sagaRow(
-            of: book,
-            in: FriendSagaShelf(
-                volumes: held,
-                spine: book.series.flatMap { Showcase.seriesScreen(id: $0.id).series?.spine } ?? FriendBook.previewSpine
-            )
-        )
-    }
 
     @ViewBuilder private var page: some View {
         switch name {
@@ -692,28 +449,6 @@ struct ShowcaseScreen: View {
                     appVersion: "1.4", buildNumber: "212"
                 ) { if case let .setAppearance(choice) = $0 { appearance = choice } }
             }
-        case "grid-size":
-            // `-- -cover-grid-size small|large|extraLarge` draws any screen at another size.
-            NavigationStack { CoverGridSizeScreen(client: .preview) }
-        case "changelog":
-            // Réglages → Version et nouveautés, from the preview notes.
-            NavigationStack {
-                ChangelogPage(entries: ChangelogEntry.previews, isLoading: false, errorMessage: nil) {}
-            }
-        case "avatar-picker":
-            Color.clear.sheet(isPresented: .constant(true)) {
-                AvatarPickerSheet(current: .hero(.carl), firstName: "Thibaut") { _ in }
-            }
-        case "profile", "profile-free":
-            // The account page, its subscription row a subscriber's or, for
-            // `profile-free`, a lapsed reader's.
-            NavigationStack {
-                ProfileSettingsPage(
-                    firstName: "Thibaut", avatar: .hero(.carl), isSavingAvatar: false,
-                    isPremium: name != "profile-free", displayName: "Thibaut Mottet",
-                    shortUid: "a1b2c3d4", isDeletingAccount: false, errorMessage: nil
-                ) { _ in }
-            }
         case "notifications", "notifications-blocked", "notifications-not-asked":
             // The notifications page, every alert on, once the phone has
             // refused them, or before iOS ever asked.
@@ -834,41 +569,6 @@ struct ShowcaseScreen: View {
             inTab(.library) { NavigationStack { BookScreen(bookId: "dungeon-crawler-carl-5") } }
         case "demo-series":
             inTab(.library) { NavigationStack { SeriesScreen(seriesId: "dungeon-crawler-carl") } }
-        case "book":
-            NavigationStack { BookPage(previewing: Showcase.book(id: "dungeon-crawler-carl-1") ?? .preview) }
-        // "Partager avec un ami": the paper plane on a book read, the picker,
-        // the send said, and the friends under the stars of a reading done.
-        case "recommend-book", "recommend-book-sent":
-            inTab(.library) { NavigationStack {
-                BookPage(previewing: Showcase.featured, recommends: true, hasRecommended: name == "recommend-book-sent")
-            } }
-        // What friends said of a book the reader keeps, at the foot of its
-        // page: open it with -showcase-anchor bottom.
-        case "book-friend-comments":
-            inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured, friendOpinions: .preview) } }
-        // A book given to the reader: the gift among the comments, and its sheet.
-        case "book-gift", "gift-sheet", "gift-sheet-filled":
-            let gift = BookGift(giverName: "Camille", message: "Joyeux anniversaire ! Tu me diras si la fin te plaît.")
-            let book = {
-                var book = Showcase.featured
-                book.gift = gift
-                return book
-            }()
-            inTab(.library) { NavigationStack { BookPage(previewing: book) } }
-                .sheet(isPresented: .constant(name != "book-gift")) {
-                    GiftSheet(current: name == "gift-sheet-filled" ? gift : nil) { _ in nil }
-                        // A batch goes from one to the other: a new form each time.
-                        .id(name)
-                }
-        // Who recommended a book, asked with the people already named under the field.
-        case "recommendation-sheet", "recommendation-sheet-filled":
-            let recommendation = BookRecommendation(recommenderName: "Camille", comment: "Lis-le cet été, d'une traite.")
-            inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured) } }
-                .sheet(isPresented: .constant(true)) {
-                    RecommendationSheet(current: name == "recommendation-sheet-filled" ? recommendation : nil) { _ in nil }
-                        // A batch goes from one to the other: a new form each time.
-                        .id(name)
-                }
         case "recommend-sheet", "recommend-sent":
             inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured, recommends: true) } }
                 .sheet(isPresented: .constant(true)) {
@@ -881,111 +581,6 @@ struct ShowcaseScreen: View {
                         shownPicked: Array(friends.prefix(1).map(\.id))
                     )
                 }
-        case "data-report", "data-report-other", "data-report-sent":
-            // « Signaler une erreur » over the book page it was asked from.
-            inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured) } }
-                .sheet(isPresented: .constant(true)) {
-                    DataReportSheet(
-                        shownProblem: name == "data-report-other" ? .other : .missingSeries,
-                        shownSent: name == "data-report-sent"
-                    ) { _, _ in }
-                    // A new state each screen: a link switching screens keeps the sheet.
-                    .id(name)
-                }
-        case "recommend-finished":
-            inTab(.home) { Color(.systemGroupedBackground) }
-                .sheet(isPresented: .constant(true)) {
-                    FinishedBookSheet(
-                        book: Showcase.featured, loadFriends: { Showcase.friendsWithAvatars },
-                        onDone: { _, _ in }, onCancel: {}
-                    )
-                }
-        case "friend-book-recommended":
-            inTab(.home) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendBookPage(
-                        entry: Self.friendBook(owned: false), friendId: "camille",
-                        friendName: Showcase.local("Camille", "Chloe"), added: nil, awaited: [],
-                        formats: [.book, .audiobook], isRecommended: true
-                    ) { _ in }
-                }
-            } }
-        case "friend-book-comments":
-            // A friend's book with the conversation at its foot: open it with
-            // -showcase-anchor bottom.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendBookPage(
-                        entry: Self.friendBook(owned: true), friendId: "camille",
-                        friendName: Showcase.local("Camille", "Chloe"), added: nil, awaited: [],
-                        formats: [.book, .audiobook], opinions: .friendBookPreview
-                    ) { _ in }
-                }
-            } }
-        case "friend-book", "friend-book-unowned":
-            // Pushed over the Amis tab, as the app opens it: a back button.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    let entry = Self.friendBook(owned: name == "friend-book")
-                    FriendBookPage(
-                        entry: entry, friendId: "camille",
-                        friendName: Showcase.local("Camille", "Chloe"), added: nil, awaited: [],
-                        formats: [.book, .audiobook],
-                        sagaVolumes: Self.friendSaga(of: entry.book)
-                    ) { _ in }
-                }
-            } }
-        case "author-work":
-            // Pushed over the author's page, as the app opens it: a back button.
-            inTab(.library) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    AuthorWorkScreen(
-                        work: AuthorWork(
-                            title: AuthorWork.preview.title, publishedIn: 2021,
-                            coverURL: Showcase.cover("diable-eau-sombre"), language: .fr
-                        ),
-                        item: .authorWork(authorKey: "stuart-turton", title: AuthorWork.preview.title),
-                        author: "Stuart Turton",
-                        client: Self.authorWorkClient,
-                        coverClient: .preview
-                    )
-                    .environment(\.detailClosing, .pushed)
-                }
-            } }
-        case "author-work-recording":
-            // As Accueil opens it: a recording to come, preordered from Audible.
-            inTab(.home) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    AuthorWorkScreen(
-                        work: .recordingPreview,
-                        item: .authorWork(
-                            authorKey: "dan-simmons", title: AuthorWork.recordingPreview.title, format: .audiobook
-                        ),
-                        author: "Dan Simmons",
-                        client: Self.authorWorkClient,
-                        coverClient: .preview
-                    )
-                    .environment(\.detailClosing, .pushed)
-                }
-            } }
-        case "annex-volume":
-            NavigationStack {
-                AnnexVolumePage(
-                    annex: AnnexVolume(
-                        volume: Volume(number: nil, title: "Le Fils de l'aube", publishedIn: 2023, kind: .prequel),
-                        title: "Le Fils de l'aube", coverURL: nil, author: "Pierce Brown",
-                        format: .book
-                    )
-                ) { _, _, _ in }
-            }
-        case "narrated-recording":
-            NavigationStack {
-                NarratedRecordingPage(card: .released(.narrator(.preview, day: .now)), news: .preview) { _ in }
-            }
-        case "reading-progress":
-            Color.clear.sheet(isPresented: .constant(true)) {
-                ReadingProgressSheet(current: 214, pageCount: 662) { _, _ in nil }
-            }
         // The save never answers: a key then « Enregistrer » shows the
         // working ring in the bar.
         case "reading-progress-saving":
@@ -995,28 +590,8 @@ struct ShowcaseScreen: View {
                     return nil
                 }
             }
-        // The add sheet behind the tab bar's scan button, over a black page.
-        case "add-sheet":
-            Color.black.ignoresSafeArea().sheet(isPresented: .constant(true)) {
-                AddBookSheet(searchTitle: { _ in [] }) { _ in }
-            }
-        case "title-searching":
-            Color.black.ignoresSafeArea().sheet(isPresented: .constant(true)) {
-                AddBookSheet.previewSearching(for: "Dune")
-            }
-        case "scan-analyzing", "shelf-detecting":
-            NavigationStack {
-                ScanAnalyzingPage(subject: name == "scan-analyzing" ? .cover : .shelf)
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) {}
-                        }
-                    }
-            }
         case "scan-no-result":
             ScanNoResultPage(onRetake: {}, onTypeTitle: {})
-        case "scan-failed":
-            ScanFailedPage(reason: "La requête a expiré.", onRetry: {}, onRetake: {})
         case "placeholder-covers":
             ShowcasePlaceholderCovers()
         case "shelf-checklist-hard":
@@ -1026,24 +601,6 @@ struct ShowcaseScreen: View {
                     ticked: ShelfImportFixtures.ticked, sharesNothing: false, crop: ShelfImportFixtures.crop(of:)
                 ) { _ in }
             }
-        case "shelf-checklist":
-            NavigationStack {
-                ShelfChecklistPage(
-                    photo: ShelfImportFixtures.photo, books: ShelfImportFixtures.books,
-                    ticked: ShelfImportFixtures.ticked, sharesNothing: false, crop: ShelfImportFixtures.crop(of:)
-                ) { _ in }
-            }
-        // A shelf book the AI import has not described yet.
-        case "book-awaiting":
-            NavigationStack {
-                BookPage(previewing: Book(
-                    id: "showcase-awaiting", title: "Morning Star", authors: ["Pierce Brown"],
-                    series: SeriesMembership(id: "", name: "Red Rising", volume: 3, kind: .main),
-                    status: .toRead, awaitingDescription: true
-                ), completion: .describing)
-            }
-        case "site-book":
-            inTab(.library) { NavigationStack { BookPage(previewing: Showcase.featured) } }
         case "series":
             let screen = SeriesFixtures.screen
             inTab(.library) { NavigationStack {
@@ -1161,235 +718,9 @@ struct ShowcaseScreen: View {
         // "Livres", whole or opened from the pile.
         case "books":
             inTab(.library) { NavigationStack { BookShelfScreen(client: .preview) } }
-        case "books-loved":
-            inTab(.library) { NavigationStack { BookShelfScreen(shelf: .loved, client: .preview) } }
-        // The library's foot, "À partager", then its sheet on each list.
-        case "library-share":
-            inTab(.library) { NavigationStack {
-                LibraryShelvesPage(
-                    shelves: Showcase.libraryShelves(view: ShelvesView()),
-                    formats: Showcase.libraryShelves(view: ShelvesView()).formats,
-                    selectedFormat: nil, isLoading: false, errorMessage: nil
-                ) { _ in }
-                .modifier(ShowcaseGenreEnd())
-            } }
-        case "share-lists", "share-lists-loved", "share-lists-year", "share-lists-empty":
-            inTab(.library) { LibraryShelvesScreen(client: .preview) }
-                .sheet(isPresented: .constant(true)) {
-                    ShareListScreen(
-                        list: name == "share-lists-loved" ? .loved : name == "share-lists-year" ? .readLastYear : .wishlist,
-                        client: ShareListClient(
-                            library: .preview,
-                            wishlist: name == "share-lists-empty" ? .previewEmpty : .preview
-                        )
-                    )
-                }
-        case "books-pile":
-            inTab(.library) { NavigationStack {
-                BookShelfScreen(status: .toRead, client: .preview)
-            } }
-        // "Livres" as a genre tile opens it, and a genre with no book under a status.
-        case "books-genre":
-            inTab(.library) { NavigationStack {
-                BookShelfScreen(view: ShelvesView(genre: .scienceFiction), client: .preview)
-            } }
-        case "books-genre-empty":
-            inTab(.library) { NavigationStack {
-                BookShelfScreen(view: ShelvesView(genre: .scienceFiction), status: .dropped, client: .preview)
-            } }
-        case "wishlist-books", "wishlist-undated", "wishlist-recommended":
-            inTab(.library) { NavigationStack {
-                ShowcaseWishlistBooks(
-                    wishlist: Self.wishlist, order: name == "wishlist-recommended" ? .recommender : .added,
-                    // Opened from "Pas encore sortis", its chip leading the pills.
-                    availability: name == "wishlist-undated" ? .undated : nil
-                )
-            } }
-        case "wish", "wish-discovery":
-            // A cover of "Liste d'envies" opened: recommended by a friend, who
-            // speaks under "Commentaires", or found in Découvrir.
-            if let wish = Wish.previews.first(where: { ($0.recommendedBy == nil) == (name == "wish-discovery") }) {
-                inTab(.library) { NavigationStack {
-                    WishPage(
-                        wish: wish, shown: wish.release.book(id: wish.id), store: nil, isDescribing: false,
-                        showsClose: false, onAdd: { _, _ in }, onRemove: {}, recommenderAvatar: Self.camille.avatar
-                    )
-                } }
-            }
-        case "wishlist-series":
-            inTab(.library) { NavigationStack {
-                WishlistSeriesPage(
-                    series: Self.wishlist.series, genres: Self.wishlist.genres,
-                    formats: Self.wishlist.formats
-                ) { _ in }
-                // The bar `WishlistSeriesScreen` draws.
-                .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Liste d'envies"))
-            } }
-        case "wishlist":
-            inTab(.library) { NavigationStack {
-                WishlistPage(
-                    wishlist: Self.wishlist, genres: Self.wishlist.genres, isLoading: false,
-                    errorMessage: nil, sharesGiftIdeas: true
-                ) { _ in }
-                // The bar `WishlistScreen` draws, not the system's.
-                .scrollAwayBar(String(localized: "Liste d'envies"))
-            } }
         case "statistics":
             inTab(.home) { NavigationStack {
                 StatisticsPage(dashboard: Showcase.dashboard, years: Showcase.readingYears) { _ in }
-            } }
-        case "genres", "genres-first":
-            inTab(.home) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    GenreInsightsPage(
-                        insights: name == "genres" ? .preview : .firstBook,
-                        books: name == "genres" ? Self.genreBooks : []
-                    ) { _ in }
-                    .modifier(ShowcaseGenreEnd())
-                    .navigationTitle("Genres lus")
-                    .scrollAwayBar(String(localized: "Genres lus"))
-                    // Dark in both schemes: the bar over a page always dark.
-                    .environment(\.colorScheme, .dark)
-                    .immersiveNavigationBar()
-                }
-            } }
-        case "genre", "genre-popular", "genre-pile":
-            // Pushed from « Genres lus », as a genre to explore opens it:
-            // everything, the popular books alone, a genre with no chart.
-            inTab(.home) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    let genre: BookGenre = switch name {
-                    case "genre": .scienceFiction
-                    case "genre-popular": .fantasy
-                    default: .adventure
-                    }
-                    GenrePage(genre: genre, content: Self.genreContent(genre), isLoading: false, errorMessage: nil) { _ in }
-                        .scrollAwayBar(genre.label)
-                        .modifier(ShowcaseGenreEnd())
-                }
-            } }
-        case "friend-page", "friend-page-invite", "friend-page-invited", "friend-page-resend", "friend-page-year":
-            // Pushed over the Amis tab, as the avatar's "Voir la fiche" opens it;
-            // `friend-page-invite` asks to invite Margaux, `friend-page-invited`
-            // shows her invited, `friend-page-resend` asks to send it to her
-            // again, `friend-page-year` enlarges their last year (all with
-            // -showcase-anchor bottom).
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    let people = FriendOfFriend.previews.map { person in
-                        var person = person
-                        if name == "friend-page-invited" || name == "friend-page-resend", person.id == "margaux" {
-                            person.invited = true
-                        }
-                        return person
-                    }
-                    FriendDetailPage(
-                        name: Self.camille.displayName, avatar: Self.camille.avatar, friend: Self.camille,
-                        backdropURL: Showcase.readingYears.lazy.flatMap(\.books).compactMap(\.coverURL).first,
-                        statistics: FriendStatistics(dashboard: Showcase.dashboard, years: Showcase.readingYears),
-                        isLoading: false, errorMessage: nil, friendsOfFriend: people,
-                        shownInviting: name == "friend-page-invite" || name == "friend-page-resend"
-                            ? people.first { $0.id == "margaux" } : nil,
-                        shownEnlargedYear: name == "friend-page-year" ? Showcase.readingYears.first?.year : nil
-                    ) { _ in }
-                }
-            } }
-        case "friend-pile":
-            // Pushed over the Amis tab, as the friend's "Pile à lire" row opens it.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .status(.toRead), opensPile: true)
-                }
-            } }
-        case "friend-liked":
-            // Pushed over the Amis tab, as the title of "Camille a aimé" opens it.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .liked)
-                }
-            } }
-        case "friend-loved":
-            // Pushed over the Amis tab, as the friend's "Coups de cœur" row opens it.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendLibraryScreen(friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .loved)
-                }
-            } }
-        case "friend-loved-empty":
-            // A friend's "Coups de cœur" with no book: the empty state.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendLibraryScreen(
-                        friendId: Self.camille.userId, friendName: Self.camille.displayName, filter: .loved,
-                        client: Self.emptyFriendShelf
-                    )
-                }
-            } }
-        case "friend-series-empty":
-            // A friend's "Séries" with no saga: the empty state.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendSeriesListScreen(friendId: "empty", friendName: Self.camille.displayName, client: Self.emptyFriendShelf)
-                }
-            } }
-        case "series-empty":
-            // The reader's own "Séries" with no saga: the empty state.
-            inTab(.library) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    SeriesShelfScreen(client: Self.emptySeriesShelf)
-                }
-            } }
-        case "set-aside-empty":
-            inTab(.library) { NavigationStack {
-                SetAsideSeriesPage(series: [], isLoading: false, onOpen: { _ in }, onFollow: { _ in })
-            } }
-        case "authors-empty":
-            inTab(.library) { NavigationStack {
-                PersonShelfPage<FollowedAuthor>(
-                    title: "Auteurs",
-                    failureTitle: "Auteurs indisponibles",
-                    noFavoritesTitle: "Aucun auteur préféré",
-                    noFavoritesMessage: "Touchez le cœur sur la page d’un auteur pour le retrouver ici.",
-                    rowIdentifier: "author-row",
-                    people: [],
-                    order: .recent,
-                    isLoading: false,
-                    errorMessage: nil,
-                    hasMore: false,
-                    loadMoreFailed: false
-                ) { _ in }
-            } }
-        case "wishlist-series-empty":
-            inTab(.library) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    WishlistSeriesPage(series: []) { _ in }
-                        .scrollAwayBar(String(localized: "Séries"), subtitle: String(localized: "Liste d'envies"))
-                }
-            } }
-        case "friend-wishlist":
-            // Pushed over the Amis tab, as the friend's "Liste d'envies" row opens it:
-            // the showcase wishes, by kind of origin alone, as the server sends them.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    FriendWishlistScreen(
-                        friendId: Self.camille.userId, friendName: Self.camille.displayName,
-                        friendAvatar: Self.camille.avatar,
-                        client: Self.friendWishesClient
-                    )
-                }
-            } }
-        case "friend-wish":
-            // A cover of the friend's "Liste d'envies" opened: the book's page, to take it.
-            inTab(.friends) { NavigationStack(path: .constant([0])) {
-                Color.clear.navigationDestination(for: Int.self) { _ in
-                    if let wish = Wish.previews.first {
-                        FriendWishScreen(
-                            wish: wish, friendId: Self.camille.userId, friendName: Self.camille.displayName,
-                            friendAvatar: Self.camille.avatar
-                        )
-                            .closesAsPushed()
-                    }
-                }
             } }
         case "friends-one":
             // The Amis tab narrowed to Camille: the row of her page, then her rails.
@@ -1439,27 +770,6 @@ struct ShowcaseScreen: View {
         case "friends-ten":
             // Ten friends, every one shown: the first count on two rows.
             inTab(.friends) { NavigationStack { ShowcaseFriends(count: 10, picked: nil) } }
-        case "statistics-first":
-            inTab(.home) { NavigationStack {
-                StatisticsPage(dashboard: .firstBook, years: []) { _ in }
-            } }
-        // The pile's two lists, opened from its rows.
-        case "pile-books":
-            inTab(.library) { NavigationStack { PileBooksScreen(view: ShelvesView(), client: .preview) } }
-        case "pile-series":
-            inTab(.library) { NavigationStack { PileSeriesScreen(client: .preview) } }
-        case "pile":
-            let pile = Showcase.pile(view: ShelvesView())
-            inTab(.library) { NavigationStack {
-                PilePage(
-                    pile: pile,
-                    upNext: Showcase.seriesPage(limit: 200, after: nil, mode: .all, state: nil)
-                        .items.filter { !$0.isSetAside }.upNext,
-                    genres: pile.genres, isLoading: false, errorMessage: nil
-                ) { _ in }
-                // The bar `PileScreen` draws.
-                .scrollAwayBar(BookShelf.toRead.title)
-            } }
         case "awaited-series", "awaited-recommended":
             // An edition awaited from a scan, with no copy on the shelf: the
             // saga's row still comes, from the saga the server names on it.
@@ -1516,57 +826,6 @@ struct ShowcaseScreen: View {
                     showsClose: false
                 ) { _ in }
             } }
-        case "author", "author-empty":
-            inTab(.library) { NavigationStack {
-                AuthorDetailPage(
-                    name: "Robin Hobb", page: name == "author" ? .preview : nil,
-                    isLoading: false, errorMessage: nil
-                ) { _ in }
-            } }
-        case "influencer":
-            // Connected on the preview client: the bar's heart and menu drawn.
-            inTab(.library) { NavigationStack {
-                InfluencerScreen(name: "@lecturesdelea", client: .preview)
-            } }
-        case "influencer-edit":
-            InfluencerEditSheet(biography: InfluencerPage.preview.biography, accounts: InfluencerPage.preview.accounts) { _ in nil }
-        case "influencer-pending":
-            inTab(.library) { NavigationStack {
-                InfluencerDetailPage(name: "@lecturesdelea", page: .previewUnknown, isLoading: false, errorMessage: nil) { _ in }
-                    .generatingPill(true)
-            } }
-        case "influencers", "influencers-az", "influencers-loved", "influencers-loved-empty":
-            let order: AuthorListOrder = switch name {
-            case "influencers-az": .name
-            case "influencers": .recent
-            default: .loved
-            }
-            let accounts = FollowedInfluencer.previews(order: order)
-            inTab(.library) { NavigationStack {
-                InfluencerShelfPage(
-                    influencers: name == "influencers-loved-empty" ? [] : order == .loved ? accounts.filter(\.favorite) : accounts,
-                    order: order,
-                    isLoading: false,
-                    errorMessage: nil
-                ) { _ in }
-            } }
-        case "narrator":
-            inTab(.library) { NavigationStack {
-                NarratorDetailPage(name: "Bernard Gabay", page: Self.narratorPage, isLoading: false, errorMessage: nil) { _ in }
-            } }
-        case "search", "search-empty", "search-results", "search-none":
-            inTab(.home) {
-                switch name {
-                case "search-results": LibrarySearchPreview(query: "dungeon crawler card")
-                case "search-none": LibrarySearchPreview(query: "dungeon", filter: SearchFilter(favorites: true))
-                case "search-empty": LibrarySearchPreview(query: "")
-                default:
-                    LibrarySearchPreview(
-                        query: "", recents: ["sanderson", "frieren"],
-                        viewed: Array(SearchFixtures.library.prefix(8))
-                    )
-                }
-            }
         case "suggestion":
             if let suggestion = Showcase.monthlyDiscoveries.suggestions.first {
                 inTab(.home) { NavigationStack {
@@ -1883,50 +1142,4 @@ private struct ShowcaseFriends: View {
     }
 }
 
-/// The pushed page gets its tab and navigation insets after its initial
-/// scroll anchor. Scroll again once both are known to see the last genres.
-private struct ShowcaseGenreEnd: ViewModifier {
-    @State private var position = ScrollPosition()
-
-    func body(content: Content) -> some View {
-        if ShowcaseDevice.anchor == "bottom" {
-            content
-                .scrollPosition($position)
-                .onScrollGeometryChange(for: EdgeInsets.self) { $0.contentInsets } action: { _, insets in
-                    if insets.top > 0, insets.bottom > 0 {
-                        position.scrollTo(edge: .bottom)
-                    }
-                }
-        } else {
-            content
-        }
-    }
-}
-
-/// The wishlist's "Livres" with its pills live, so "Disponibles" and a genre
-/// can be tried on the showcase's list.
-private struct ShowcaseWishlistBooks: View {
-    let wishlist: Wishlist
-    @State var order: WishlistOrder = .added
-    @State var availability: WishlistAvailability?
-    @State private var genre: BookGenre?
-
-    var body: some View {
-        let shown = wishlist.narrowed(availability: availability)
-        WishlistBooksPage(
-            title: String(localized: "Livres"), months: shown.narrowed(format: nil, genre: genre).sections(by: order),
-            genres: shown.genres, selectedGenre: genre, sources: wishlist.sources,
-            orders: WishlistOrder.allCases, selectedOrder: order, availability: availability, offersAvailable: true,
-            sharesGiftIdeas: wishlist.hasGiftIdeas
-        ) { action in
-            switch action {
-            case let .selectOrder(picked): withAnimation(.smooth) { order = picked }
-            case let .selectAvailability(picked): withAnimation(.smooth) { availability = picked }
-            case let .selectGenre(picked): withAnimation(.smooth) { genre = picked }
-            default: break
-            }
-        }
-        .scrollAwayBar(String(localized: "Livres"), subtitle: String(localized: "Liste d'envies"))
-    }
-}
 #endif

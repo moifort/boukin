@@ -53,7 +53,7 @@ SwiftUI and the board are always in sync.
   turn, the changed screens side by side; after any further edit, a new one. Never ask « Valider ? »
   over a capture that predates the last edit, or with none.
 - **Outside the prototyping zone** (`Zone-Prototypage.dc.html`, page "App"): the change goes all
-  the way to iOS in the same task — board edit, capture, SwiftUI, iPhone capture, commit.
+  the way to iOS in the same task — board edit, capture, SwiftUI, capture on the local server, commit.
 - **Inside the prototyping zone**: board-only exploration until the user says to build it.
 - A change that lands in code by another route (a fix, a refactor) is mirrored on the board in
   the same task.
@@ -100,8 +100,8 @@ same task:
   other session turns it off after each publish (`ArtifactComments` `watch`, `on: false`, or
   `unwatch` of the claude-artifacts server).
 - **What « up to date » means.** Every screen shipped on `main` has a production artboard on
-  the page "App", drawn from its SwiftUI source and a real capture (iPhone first, simulator or
-  preview otherwise), showing what the app shows today: same elements, same copy, same order. The
+  the page "App", drawn from its SwiftUI source and a real capture (the local server first, the
+  fixtures otherwise), showing what the app shows today: same elements, same copy, same order. The
   prototyping zone and the archived variants are exempt; a component sheet's production states
   are not.
 - **A UI ticket is not closed until the board shows what was merged.** The session's report

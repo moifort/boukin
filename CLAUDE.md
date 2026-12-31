@@ -82,12 +82,23 @@ cut, from the commits since the previous one, under that release's version and d
 | Android tests | `cd android && ./gradlew :app:testDebugUnitTest` |
 | Android lint | `cd android && ./gradlew :app:lintDebug` (report in `app/build/reports/lint-results-debug.txt`) |
 | Local server | `bun run local` (accounts, a real library, simulated models; [guide](docs/local-server.md)) |
+| The app on it | `scripts/local-app.sh` (simulator, signed in; what a screen is checked and captured on) |
 | Dev server | `bun run dev` |
 | Build | `bun run build` |
 
 Runtime: always `bun` / `bunx`, never `npm` / `npx`.
 
 ## Workflow
+
+**A session starts on the latest `main`.** Before reading the code, answering about it or changing
+it, at the start of a session and again when it resumes after a pause: `git fetch origin`, then
+`git rev-list --count HEAD..origin/main`. Behind, the checkout is brought up to date: `git merge
+--ff-only origin/main`, or, when commits wait there and no tracked file is modified, `git rebase
+origin/main`. Never `--autostash` nor a stash: the modified files may be another session's, at work
+on them. When one of these commands refuses, nothing is forced, the code is read from `origin/main`
+(`git show origin/main:<file>`), and the user is told. A build slot starts its branch from a `main`
+brought up to date this way in the main checkout. Other sessions and the scheduled tasks merge
+all day: a checkout a day old describes a project that no longer exists.
 
 1. **Verify before committing.** `bun run typecheck` (`nitro prepare`
    first when routes changed), `bun run test`, `bun run lint`, and `bun run schema:check` when
@@ -137,8 +148,9 @@ Runtime: always `bun` / `bunx`, never `npm` / `npx`.
    again. On their yes a standby frees itself ([docs/reserve-brief.md](docs/reserve-brief.md)).
 8. **A UI change is validated twice, board then iOS.** The board comes first: the updated
    board, a capture, the user's validation. Only then the app, a capture of the changed screen
-   on the iPhone (`scripts/device-capture.sh`; the simulator when the iPhone is absent or
-   busy), and a second validation. A change in the prototyping zone stops after the board.
+   on the local server (`scripts/local-app.sh`; the fixtures only for what it cannot show,
+   [ios-guide](docs/ios-guide.md#captures-the-simulator-on-the-local-server)), and a second
+   validation. A change in the prototyping zone stops after the board.
 9. **One session on `main`, the others in a build slot.** As soon as more than one session
    changes code, only the first stays in the main checkout. The others work in one of up to
    four slots, `build/wt-1` to `build/wt-4`, named in their brief. A slot is created the first
@@ -291,7 +303,8 @@ never restore the whole database over live writes.
 
 `bun run dev` serves on port 3000. `.env` (gitignored, see `.env.example`) needs
 `NITRO_DEV_USER_ID` for the dev auth bypass that lets Apollo Sandbox work without a Firebase
-token, and `NITRO_SCAN_STUB=1` to answer scans with a fixed book instead of calling Gemini.
+token, and `NITRO_AI_SIMULATOR_URL` to have Gemini and Claude played by the simulated models
+(`bun scripts/local/ai.ts 3001`, then `http://127.0.0.1:3001`) instead of paying for them.
 Both are `import.meta.dev` gated and tree-shaken out of a production bundle.
 
 `/admin/*` admits only a Google ID token minted for one of `NITRO_ADMIN_CALLERS` (the

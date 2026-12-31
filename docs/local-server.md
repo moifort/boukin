@@ -19,7 +19,10 @@ How it is kept that fast: Bun compiles the server in place of Rollup (`scripts/l
 emulators are started without the Firebase CLI (`scripts/local/emulators.ts`), everything starts at once,
 and the compiled server, the emulators and the day's data are kept in `~/.cache/boukin-local`.
 
-It runs on pi6, natively, without Docker. Elsewhere it needs `bun` and a JDK 21, and has no real library.
+It runs natively, without Docker, on pi6 and on the Mac: `bun` and a JDK are all it needs. The real library
+is an anonymised copy kept outside the repository, `~/.claude/taches-donnees/shiori-e2e-android/owner-library.json.gz`,
+made on pi6 and copied to the Mac (mode 600, never committed). Without it, account c has no library.
+A first start of the day takes about 17 seconds on the Mac.
 
 ## Using it
 
@@ -59,8 +62,8 @@ curl -X POST http://127.0.0.1:<ai port>/mode/slow     # normal, slow, down, garb
 `refused` is a spending cap reached: the server then asks nothing for fifteen minutes, as in production.
 A new step needs nothing here unless its answer must be more than the shape's: `ai-answers.ts`.
 
-The simulator's address and the browser's sign-in are kept by `scripts/local/build.ts` alone, never by a
-setting of the production build. The free catalogues (BnF, Open Library, Amazon's covers) are the real
+The simulator's address and the browser's sign-in exist only in a development build, the one of
+`scripts/local/build.ts` and `bun run dev`: a production build has neither. The free catalogues (BnF, Open Library, Amazon's covers) are the real
 ones.
 
 ## What a change is tried on
@@ -69,7 +72,10 @@ ones.
 2. **A change to the server**: `bun run local 'bun scripts/e2e-check.ts shiori.e2e.c@gmail.com --pages'`
    before the commit. Every query of the apps and every page of a real library answer, or it says which do
    not. A migration is run there first. On a host without the library, the same as `shiori.e2e.b@gmail.com`.
-3. **A change to a screen that needs a server not deployed yet**: the app pointed at the space.
+3. **A change to a screen**: `scripts/local-app.sh` opens the app on the simulator, signed in on the
+   checkout's own server, and that is what is checked and captured, a query not deployed yet included
+   ([ios-guide.md](ios-guide.md#captures-the-simulator-on-the-local-server)). It leaves the server up, two
+   hours at most: `bun run local --rebuild` puts a change of `server/` in it.
 4. The night's end-to-end suites start their own stack on ports 3000, 8080 and 9099, which no space takes.
 
 ## The permanent site

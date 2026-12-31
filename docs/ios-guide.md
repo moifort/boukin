@@ -414,17 +414,37 @@ English; the copy inside is French like the app's.
 - **A view that resists previewing is a design smell**: pull the pure part out (as
   `FriendBookPage` was out of `FriendBookView`) rather than skip the preview. The one accepted
   exception is a view built on a StoreKit `Product`, which has no public initializer.
-- To screenshot a screen with data, launch with `-showcase` (the App Store fixtures, no
-  sign-in), on the iPhone first ([Captures](#captures-the-iphone-first-the-simulator-as-fallback)),
-  or feed its page the committed fixtures through a temporary launch-argument harness in
-  `ShioriApp.swift`. Revert the harness; keep the fixtures and previews.
+- Fixtures serve previews, unit tests, the App Store's and the site's images, and the few states
+  the local server cannot give. A screen is checked and captured on the
+  [local server](#captures-the-simulator-on-the-local-server), never on a fixture written for it.
 
-## Captures: the iPhone first, the simulator as fallback
+## Captures: the simulator on the local server
 
-A capture for a validation is taken on the reader's iPhone ("TiPhone junior", plugged in by
-USB): it costs the Mac no simulator, no gigabytes of RAM and no CPU, and shows the real
-device. The simulator is the fallback, when the iPhone is not plugged in or another session
-holds it.
+A screen is checked and captured in the real app, on the simulator, signed in on the
+[local server](local-server.md): a real library, the real queries, the real navigation. It shows
+what a fixture hides: a field the server does not send, a long title, an empty rail, a slow answer.
+
+```bash
+scripts/local-app.sh                          # the server, the build, the install, the app open on the real library
+scripts/local-app.sh --account a              # the onboarding; b: a small library; d: no subscription
+scripts/local-app.sh --appearance dark --language en --no-build
+scripts/local-app.sh --shot build/captures/book.png
+```
+
+- **The page is reached as a reader reaches it**, by taps, with the session's simulator tool. In a
+  session that has T3's device tools, `--no-launch` prints the launch arguments, and the tool opens
+  the app, taps and captures.
+- **A state is made, not faked**: a book is added, a friend invited, a scan sent. The space is thrown
+  away at the end, and `curl -X POST …/mode/slow` (or `down`, `refused`) gives the waits and the failures.
+- One simulator at a time on the Mac: the one already up is used, else the shared iPhone 17.
+- **A state the local server cannot give** comes from the fixtures, on the iPhone, below: a connection
+  to Audible, Kindle or Goodreads, blocked notifications, a release on a given day, the Premium of the
+  App Store, first-time bubbles. A page the local server shows gets no entry in `ShowcaseScreen.swift`.
+
+### The iPhone, for the fixtures
+
+`scripts/device-capture.sh` draws those states on the reader's iPhone ("TiPhone junior", plugged in by
+USB), with no simulator and on the real device.
 
 Both `device-capture.sh` and `install-device.sh` first run `scripts/require-current-main.sh`,
 which refuses a checkout that lacks a commit of `origin/main`: the phone keeps the last build
@@ -439,7 +459,7 @@ SKIP_BUILD=1 scripts/device-capture.sh news out.png   # the build already on the
 ```
 
 Several screens in one run: `scripts/device-capture.sh --batch build/captures home library:dark
-news@bottom book:dark`. The app launches once. Each later screen comes from a showcase link,
+news@bottom statistics:dark`. The app launches once. Each later screen comes from a showcase link,
 `shiori://showcase?screen=<name>&appearance=light|dark&anchor=center|bottom|<0-1>`
 (`ShowcaseSwitch`, Debug-only), which replaces the per-screen launch arguments and redraws the
 signed-in root from the start. A capture is kept once two in a row agree. Files are named
@@ -480,7 +500,8 @@ What the iPhone cannot do, and the way round:
   Android's `preview` extras, e.g. `scripts/device-capture.sh goodreads-books dark out.png`;
   `-- -showcase-anchor center|bottom` opens a long page scrolled, so three captures stitch into
   a full-length board artboard);
-  any other screen deeper than a tab goes through a UI test: `ShioriUITests/DeviceScreenTest` (or a test of its own
+  any other screen deeper than a tab is captured on the local server, or, when it must be the
+  iPhone, through a UI test: `ShioriUITests/DeviceScreenTest` (or a test of its own
   that taps its way there) with
   `TEST_RUNNER_SHIORI_SCREEN=news TEST_RUNNER_SHIORI_APPEARANCE=dark xcodebuild test
   -destination 'id=00008130-000A2068029A001C' -only-testing:ShioriUITests/DeviceScreenTest
@@ -490,7 +511,7 @@ What the iPhone cannot do, and the way round:
 - **Light and dark.** The phone's setting is the reader's: `-showcase-appearance` forces one
   in the app alone.
 - **Several sessions at once.** One iPhone, one lock: sessions take turns. A session that
-  cannot wait uses the simulator.
+  cannot wait draws the same screen on the simulator (`-showcase`, same arguments).
 - **A locked phone.** Installing works locked, launching does not: the script stops and says
   to unlock it. Auto-Lock set to Never keeps it ready while plugged in.
 - **Unit tests** run on the iPhone too, with no simulator, once per batch at the push

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Captures one showcase screen on the physical iPhone "TiPhone junior", in
+# Captures one showcase screen (fixtures) on the physical iPhone "TiPhone junior", in
 # place of the simulator: builds if needed, installs if the build changed,
 # opens the screen from the showcase fixtures (no server, no account), writes
 # the PNG, and closes the app again.
@@ -16,38 +16,11 @@
 #              premium-member and premium-member-store, whose Premium state the
 #              app reads at launch, get a launch of their own within the run.
 #
-#   <screen>   home | library | news | friends — the tab the app opens on;
-#              or a page drawn alone from its fixtures, named as Android's
-#              preview extras: goodreads | goodreads-explain | goodreads-reading
-#              | goodreads-books | goodreads-done | goodreads-source
-#              | subscription-trial | subscription-lapsed | premium
-#              | libraries | libraries-all (the onboarding's libraries step)
-#              | goodreads-same-book | goodreads-progress | goodreads-not-goodreads
-#              | goodreads-empty | player-sleep | player-queue | settings | preparation | kindle | audible
-#              | kindle-library | audible-library | kindle-source | audible-source
-#              | scan-analyzing | shelf-detecting | title-searching
-#              | review | add-sheet | scan-no-result | scan-failed | shelf-checklist
-#              | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-audible-only | settings-exporting | settings-export-failed | settings-export-empty | grid-size | changelog | profile | profile-free | avatar-picker | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress
-#              onboarding steps: onboarding-audible | onboarding-kindle | onboarding-goodreads
-#              | onboarding-audible-connected | onboarding-audible-failed | onboarding-amazon
-#              site extras: site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | wish | wish-discovery
-#              | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion | awaited-series | awaited-recommended | awaited-recommendable | awaited-recommended-words | awaited-unsold | awaited-on-sale | awaited-preorder | series-undated
-#              | announced-volume-out | announced-volume-out-audio
-#              | announced-by-publisher | announced-by-publisher-long | announced-by-platform
-#              | statistics | statistics-first | genres | genres-first | genre | genre-popular | genre-pile | friend-page | friend-page-invite | friend-page-invited | friend-page-year | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many
-#              | friends-five | friends-nine | friends-ten
-#              reporting a wrong page: data-report | data-report-other | data-report-sent
-#              recommending to a friend: recommend-book | recommend-book-sent | recommend-sheet
-#              | recommend-sent | recommend-finished | friend-book-recommended
-#              lists to send: library-share (with -- -showcase-anchor bottom), share-lists, share-lists-loved, share-lists-year, share-lists-empty
-#              "Livres": books | books-loved | books-pile | books-genre | books-genre-empty
-#              friends' comments on a book: book-friend-comments, friend-book-comments (with -- -showcase-anchor bottom)
-#              a book given: book-gift (with -- -showcase-anchor bottom), gift-sheet, gift-sheet-filled
-#              who recommended a book: recommendation-sheet, recommendation-sheet-filled
-#              first-time bubbles: tip-author, tip-narrator, tip-series, tip-series-allowed, tip-listen,
-#              tip-long-press, tip-statistics, tip-await-audio-add, tip-await-audio, tip-await-translation,
-#              tip-hide-scan, tip-hide-shelf, tip-hide-kindle, tip-hide-audible, tip-hide-goodreads
-#              covers with no photo, hard titles at every size: placeholder-covers, shelf-checklist-hard
+#   <screen>   home | library | news | friends: the tab the app opens on; or a page drawn
+#              alone from its fixtures, named in screen_flag() below. Only what the local
+#              server cannot give is there: connections to Audible, Kindle and Goodreads,
+#              blocked notifications, dated releases, the App Store's and the site's scenes.
+#              Every other page is captured on the local server, scripts/local-app.sh.
 #   -- -showcase-anchor center|bottom  opens a long page scrolled, for a stitched capture
 #   [light|dark]  the appearance, whatever the phone is set to (default: the phone's)
 #   -- …       more launch arguments for the app, e.g. -- -showcase-prompts audible
@@ -70,7 +43,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '8,43p' "$0" >&2
+  sed -n '8,42p' "$0" >&2
   exit 2
 }
 
@@ -78,22 +51,26 @@ usage() {
 screen_flag() {
   case "$1" in
     home | library | news | friends) echo -showcase-tab ;;
-    goodreads | goodreads-explain | goodreads-reading | goodreads-books | goodreads-done | goodreads-source \
-      | subscription-trial | subscription-lapsed | premium | libraries | libraries-all \
-      | goodreads-same-book | goodreads-progress | goodreads-not-goodreads | goodreads-empty | player-sleep | player-queue \
-      | settings | preparation | kindle | audible | kindle-library | audible-library | kindle-source \
-      | scan-analyzing | shelf-detecting | title-searching \
-      | audible-source | review | add-sheet | scan-no-result | scan-failed | shelf-checklist | settings-blocked | settings-not-asked | notifications | notifications-blocked | notifications-not-asked | settings-free | settings-audible-only | settings-exporting | settings-export-failed | settings-export-empty | grid-size | changelog | profile | profile-free | avatar-picker \
-      | premium-spent | premium-member | premium-member-store | book | friend-book | friend-book-unowned | author | author-empty | narrator | author-work | author-work-recording | annex-volume | narrated-recording | reading-progress | reading-progress-saving \
-      | onboarding-audible | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
-      | onboarding-audible-failed | onboarding-amazon \
-      | site-book | series | shelf | scan-review | player | wishlist | wishlist-books | wishlist-undated | wishlist-recommended | wish | wish-discovery | influencer | influencer-pending | influencers | influencers-az | influencers-loved | influencers-loved-empty | wishlist-series | pile | pile-books | pile-series | agenda | news-full | news-no-favorites | news-series-headline | suggestion \
-      | awaited-series | awaited-recommended | awaited-recommendable | awaited-recommended-words | awaited-unsold | awaited-on-sale | awaited-preorder | series-not-heard | series-undated | announced-volume-out | announced-volume-out-audio | announced-by-publisher | announced-by-publisher-long | announced-by-platform | statistics | statistics-first | genres | genres-first | genre | genre-popular | genre-pile | friend-page | friend-page-invite | friend-page-invited | friend-page-year | friend-pile | friend-loved | friend-liked | friend-loved-empty | friend-series-empty | series-empty | set-aside-empty | authors-empty | wishlist-series-empty | friend-wishlist | friend-wish | friends-one | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
-      | recommend-book | recommend-book-sent | recommend-sheet | recommend-sent | recommend-finished \
-      | data-report | data-report-other | data-report-sent \
-      | friend-book-recommended | book-friend-comments | friend-book-comments | book-gift | gift-sheet | gift-sheet-filled | recommendation-sheet | recommendation-sheet-filled | library-share | share-lists | share-lists-loved | share-lists-year | share-lists-empty | books | books-loved | books-pile | books-genre | books-genre-empty \
-      | demo-book | demo-series | demo-sync | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard \
-      | tip-author | tip-narrator | tip-series | tip-series-allowed | tip-listen | tip-long-press | tip-statistics \
+    goodreads | goodreads-explain | goodreads-reading | goodreads-books | goodreads-done \
+      | goodreads-source | subscription-trial | subscription-lapsed | premium | libraries \
+      | libraries-all | goodreads-same-book | goodreads-progress | goodreads-not-goodreads \
+      | goodreads-empty | player-sleep | player-queue | settings | preparation | kindle | audible \
+      | kindle-library | audible-library | kindle-source | audible-source | review \
+      | scan-no-result | settings-blocked | settings-not-asked | notifications \
+      | notifications-blocked | notifications-not-asked | settings-free | settings-audible-only \
+      | settings-exporting | settings-export-failed | settings-export-empty | premium-spent \
+      | premium-member | premium-member-store | reading-progress-saving | onboarding-audible \
+      | onboarding-kindle | onboarding-goodreads | onboarding-audible-connected \
+      | onboarding-audible-failed | onboarding-amazon | series | shelf | scan-review | player \
+      | news-full | news-no-favorites | news-series-headline | suggestion | awaited-series \
+      | awaited-recommended | awaited-recommendable | awaited-recommended-words | awaited-unsold \
+      | awaited-on-sale | awaited-preorder | series-not-heard | series-undated \
+      | announced-volume-out | announced-volume-out-audio | announced-by-publisher \
+      | announced-by-publisher-long | announced-by-platform | statistics | friends-one \
+      | friends-between | friends-empty | friends-many | friends-five | friends-nine | friends-ten \
+      | recommend-sheet | recommend-sent | books | demo-book | demo-series | demo-sync \
+      | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard | tip-statistics \
+      | tip-author | tip-narrator | tip-series | tip-series-allowed | tip-listen | tip-long-press \
       | tip-await-audio-add | tip-await-audio | tip-await-translation \
       | tip-hide-scan | tip-hide-shelf | tip-hide-kindle | tip-hide-audible | tip-hide-goodreads)
       echo -showcase-screen ;;
@@ -101,9 +78,9 @@ screen_flag() {
   esac
 }
 
-# The picker sheet inherits the launch appearance. Reopen it for each scheme.
+# The Premium state is read at launch: these screens each get their own.
 needs_own_launch() {
-  case "$1" in avatar-picker | premium-member | premium-member-store) return 0 ;; *) return 1 ;; esac
+  case "$1" in premium-member | premium-member-store) return 0 ;; *) return 1 ;; esac
 }
 
 BATCH_DIR=""
