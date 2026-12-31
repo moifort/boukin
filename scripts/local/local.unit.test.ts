@@ -29,6 +29,7 @@ import { answerShape } from '~/system/gemini/json-answer'
 import { answerTo, askedIn, type Schema, schemaIn } from './ai-answers'
 import { buildServer } from './build'
 import { keptAt, localDay, pruneOldEntries, serverBuildKey, snapshotKey } from './cache'
+import { javaVersionIn } from './emulators'
 import { portsOf } from './space'
 
 const today = new Date('2027-01-01T12:00:00Z')
@@ -64,6 +65,15 @@ const misfits = (value: unknown, schema: Schema, at = ''): string[] => {
   const expected = { integer: 'number', number: 'number', boolean: 'boolean', string: 'string' }
   const type = expected[schema.type as keyof typeof expected]
   return typeof value === type ? [] : [`${at}: ${typeof value}`]
+}
+
+const inFolder = async (play: (dir: string) => Promise<void> | void) => {
+  const dir = mkdtempSync(join(tmpdir(), 'local-test-'))
+  try {
+    await play(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 }
 
 describe('the simulated models', () => {
@@ -191,6 +201,30 @@ describe('the local caches', () => {
     }
   })
 
+  test('let two starts make the same thing at once', () =>
+    inFolder(async (dir) => {
+      const both = Promise.withResolvers<void>()
+      let making = 0
+      const make = async (staging: string) => {
+        making += 1
+        if (making === 2) both.resolve()
+        await both.promise
+        writeFileSync(join(staging, 'f'), 'whole')
+      }
+      const start = () => keptAt(join(dir, 'a'), 2, make)
+      expect(await Promise.all([start(), start()])).toEqual([false, false])
+      expect(readdirSync(dir)).toEqual(['a'])
+      expect(readFileSync(join(dir, 'a/f'), 'utf8')).toBe('whole')
+    }))
+
+  test('leave what another start is making, and drop what a killed one left', () =>
+    inFolder((dir) => {
+      for (const name of ['a.tmp-now', 'a.tmp-old']) mkdirSync(join(dir, name))
+      utimesSync(join(dir, 'a.tmp-old'), 1_000, 1_000)
+      pruneOldEntries(dir, 0)
+      expect(readdirSync(dir)).toEqual(['a.tmp-now'])
+    }))
+
   test('prune old cache folders while keeping the newest and excluded ones', () => {
     const dir = mkdtempSync(join(tmpdir(), 'boukin-cache-test-'))
     try {
@@ -213,5 +247,14 @@ describe('the local caches', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('Java', () => {
+  test('is told by its major version, as old ones write it too', () => {
+    expect(javaVersionIn('openjdk version "21.0.13" 2026-10-20 LTS')).toBe(21)
+    expect(javaVersionIn('openjdk version "26" 2026-03-17')).toBe(26)
+    expect(javaVersionIn('java version "1.8.0_431"')).toBe(8)
+    expect(javaVersionIn('Unable to locate a Java Runtime.')).toBe(0)
   })
 })

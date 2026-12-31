@@ -45,6 +45,7 @@ export const serverBuildKey = (root: string): string => {
     (rel) => rel.endsWith('.test.ts') || rel === 'server/system/changelog-content.ts',
     files,
   )
+  walk(root, join(root, 'public'), () => false, files)
   files.push(
     'CHANGELOG.md',
     'CHANGELOG.fr.md',
@@ -95,15 +96,18 @@ export const snapshotKey = ({
 export const pruneOldEntries = (dir: string, keep: number, exclude?: string) => {
   if (!existsSync(dir)) return
   const entries = readdirSync(dir)
-    .filter((name) => !name.includes('.tmp-'))
-    .map((name) => {
+    .flatMap((name) => {
       const full = join(dir, name)
-      return { name, full, mtimeMs: statSync(full).mtimeMs }
+      // Another start may drop it meanwhile.
+      const mtimeMs = statSync(full, { throwIfNoEntry: false })?.mtimeMs
+      return mtimeMs === undefined ? [] : [{ name, full, mtimeMs }]
     })
+    // One being made is left alone; one left by a start that was killed goes after an hour.
+    .filter(({ name, mtimeMs }) => !name.includes('.tmp-') || Date.now() - mtimeMs > 3_600_000)
     .sort((a, b) => b.mtimeMs - a.mtimeMs)
   let kept = 0
   for (const entry of entries) {
-    if (entry.name === exclude || kept < keep) {
+    if (!entry.name.includes('.tmp-') && (entry.name === exclude || kept < keep)) {
       kept += 1
       continue
     }
@@ -124,7 +128,12 @@ export const keptAt = async (
   const staging = mkdtempSync(`${folder}.tmp-`)
   try {
     await make(staging)
-    if (!existsSync(folder)) renameSync(staging, folder)
+    try {
+      renameSync(staging, folder)
+    } catch (error) {
+      // Another start made the same one first: it is as good.
+      if (!existsSync(folder)) throw error
+    }
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }

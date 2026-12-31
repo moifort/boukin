@@ -5,7 +5,7 @@
  * into one file, the Firestore one downloaded.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { OnResolveArgs } from 'bun'
 import { keptAt } from './cache'
 import { type Ports, SPACES } from './space'
@@ -19,6 +19,39 @@ const { createApp } = require('firebase-tools/lib/emulator/auth/server.js')
 const [project, port] = process.argv.slice(2)
 createApp(project, 0).then((app) => app.listen(Number(port), '0.0.0.0'))
 `
+
+const OLDEST_JAVA = 21
+
+/** The version `java -version` says, `21.0.13` or the `1.8.0` of before. */
+export const javaVersionIn = (said: string): number =>
+  Number(said.match(/version "(?:1\.)?(\d+)/)?.[1] ?? 0)
+
+/** Where a recent enough Java is. macOS ships a `java` that only prints an error, and `JAVA_HOME` may
+ *  name an older one, kept for another tool. */
+export const javaFolder = (): string => {
+  const inPath = Bun.which('java')
+  const folders = [
+    ...(process.env.JAVA_HOME ? [join(process.env.JAVA_HOME, 'bin')] : []),
+    ...(inPath ? [dirname(inPath)] : []),
+    // Where the home server keeps its own, as its containers and as itself.
+    '/opt/outils/jre21/bin',
+    '/srv/appdata/t3/outils/jre21/bin',
+    ...['/opt/homebrew/opt', '/usr/local/opt'].flatMap((brew) =>
+      [`openjdk@${OLDEST_JAVA}`, 'openjdk'].map((name) => join(brew, name, 'bin')),
+    ),
+  ]
+  const found = folders.find((folder) => {
+    const java = join(folder, 'java')
+    if (!existsSync(java)) return false
+    const { stderr } = Bun.spawnSync([java, '-version'], { stdio: ['ignore', 'ignore', 'pipe'] })
+    return javaVersionIn(stderr.toString()) >= OLDEST_JAVA
+  })
+  if (!found)
+    throw new Error(
+      `the Firestore emulator needs Java ${OLDEST_JAVA} or later: brew install openjdk`,
+    )
+  return found
+}
 
 const run = (command: string[], cwd: string) => {
   const { success, stdout, stderr } = Bun.spawnSync(command, {
@@ -70,9 +103,12 @@ const prepareTools = async (staging: string) => {
     ),
   ) as { downloadPath: string; opts: { remoteUrl: string; expectedChecksumSHA256: string } }
   // The night's suites have it already where they run.
-  const jar = await (
-    existsSync(downloadPath) ? Bun.file(downloadPath) : await fetch(opts.remoteUrl)
-  ).bytes()
+  const downloaded = async () => {
+    const response = await fetch(opts.remoteUrl, { signal: AbortSignal.timeout(300_000) })
+    if (!response.ok) throw new Error(`${opts.remoteUrl}: ${response.status}`)
+    return response.bytes()
+  }
+  const jar = existsSync(downloadPath) ? await Bun.file(downloadPath).bytes() : await downloaded()
   if (new Bun.SHA256().update(jar).digest('hex') !== opts.expectedChecksumSHA256)
     throw new Error('the Firestore emulator is not the one firebase-tools expects')
   writeFileSync(join(staging, 'firestore.jar'), jar)
@@ -91,9 +127,10 @@ export const emulatorCommands = async (ports: Ports, snapshot: string | undefine
     firestore: [
       'java',
       // Its classes as a previous run left them in memory: 2 seconds to start instead of 5. The
-      // first run writes the archive when it stops; another Java writes it again.
+      // first run writes the archive when it stops, one per space: two that stop together would write over
+      // each other.
       '-XX:+AutoCreateSharedArchive',
-      `-XX:SharedArchiveFile=${join(folder, 'firestore.jsa')}`,
+      `-XX:SharedArchiveFile=${join(folder, `firestore-${ports.firestore}.jsa`)}`,
       '-XX:+UseSerialGC',
       '-XX:TieredStopAtLevel=1',
       '-Duser.language=en',
@@ -115,6 +152,7 @@ const asOwner = async (url: string, body?: string) => {
     method: body ? 'POST' : 'GET',
     headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
     body,
+    signal: AbortSignal.timeout(120_000),
   })
   if (!response.ok) throw new Error(`${url}: ${response.status} ${await response.text()}`)
   return response.text()

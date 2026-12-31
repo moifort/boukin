@@ -13,6 +13,7 @@
  *   bun run local --site               # the permanent site of `main`, on the fixed ports
  */
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   openSync,
@@ -31,6 +32,7 @@ import { keptAt, snapshotKey } from './local/cache'
 import {
   emulatorCommands,
   exportTo,
+  javaFolder,
   loadAccounts,
   loadDocuments,
   PROJECT_ID,
@@ -50,12 +52,18 @@ const { values, positionals } = parseArgs({
 const [command] = positionals
 const mode = values.ai
 if (!isAiMode(mode)) throw new Error(`--ai: ${AI_MODES.join(', ')}`)
+const hours = Number(values.hours)
+if (!(hours > 0 && hours <= 24)) throw new Error('--hours: up to 24')
 
 const ROOT = join(import.meta.dir, '..')
 
 const answers = async (url: string) =>
-  (await fetch(url, { headers: { 'apollo-require-preflight': 'true' } }).catch(() => undefined))
-    ?.ok === true
+  (
+    await fetch(url, {
+      headers: { 'apollo-require-preflight': 'true' },
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => undefined)
+  )?.ok === true
 /** Asked rather than `/app-config` alone: the whole server is loaded, and the first reader waits for
  *  nothing. */
 const graphql = (port: number) => `http://127.0.0.1:${port}/graphql?query=%7B__typename%7D`
@@ -66,6 +74,8 @@ const rebuild = async () => {
   const running = spaceOf(ROOT)
   if (running === undefined)
     throw new Error('no local server runs from this checkout: bun run local')
+  if (!existsSync(readyFile(running)))
+    throw new Error('the local server of this checkout is still starting')
   const folder = join(SPACES, String(running))
   const server = join(folder, 'server')
   await buildServer(ROOT, `${server}.next`)
@@ -99,12 +109,17 @@ if (availableMb() < NEEDED_MB)
     `${Math.round(availableMb())} MB free, ${NEEDED_MB} needed: stop another local server first (pgrep -af scripts/local.ts)`,
   )
 
-const isFree = (port: number) =>
+const isFreeOn = (address: string, port: number) =>
   new Promise<boolean>((resolve) => {
     const probe = createServer()
     probe.once('error', () => resolve(false))
-    probe.listen(port, '0.0.0.0', () => probe.close(() => resolve(true)))
+    probe.listen(port, address, () => probe.close(() => resolve(true)))
   })
+/** On both: macOS gives every address of a port whose loopback alone is held. */
+const isFree = async (port: number) =>
+  (await isFreeOn('127.0.0.1', port)) && (await isFreeOn('0.0.0.0', port))
+
+const java = javaFolder()
 
 /** The first space whose ports are all free. Its simulator is started at once: the port it takes is
  *  what tells the next `bun run local`, started a second later, that the space is held. */
@@ -142,20 +157,12 @@ const host =
     .find((address) => address?.family === 'IPv4' && address.address.startsWith('192.168.'))
     ?.address ?? '127.0.0.1'
 
-// macOS ships a `java` that only prints an error.
-const JAVAS = [
-  '/opt/outils/jre21/bin',
-  '/srv/appdata/t3/outils/jre21/bin',
-  '/opt/homebrew/opt/openjdk@21/bin',
-  '/opt/homebrew/opt/openjdk/bin',
-  '/usr/local/opt/openjdk/bin',
-].filter((path) => existsSync(join(path, 'java')))
-
-// None of the server's settings come from the shell nor from a `.env`: the same server for everyone,
-// and never a production key.
+// Nothing else of the shell nor of a `.env` reaches the server, the seed or the emulators: the same
+// server for everyone, and never a real key, whatever its name.
+const KEPT = ['HOME', 'USER', 'LANG', 'LC_ALL', 'TZ', 'TERM']
 const env = {
-  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('NITRO_'))),
-  PATH: [...JAVAS, process.env.PATH].join(':'),
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => KEPT.includes(name))),
+  PATH: [java, process.env.PATH].filter(Boolean).join(':'),
   TMPDIR: folder,
   GCLOUD_PROJECT: PROJECT_ID,
   GOOGLE_CLOUD_PROJECT: PROJECT_ID,
@@ -183,7 +190,12 @@ const processes = new Set<Bun.Subprocess>()
 const end = Promise.withResolvers<number>()
 let isStopping = false
 /** Each in a group of its own, ended whole by `stop`, and by the system should this script be killed. */
-const start = (command: string[], options: { log?: string; env?: Record<string, string> } = {}) => {
+const start = (
+  command: string[],
+  options: { log?: string; env?: Record<string, string | undefined> } = {},
+) => {
+  // What is still being prepared when the stack stops starts nothing that nobody would end.
+  if (isStopping) throw new Error('stopped')
   const out = options.log ? openSync(join(folder, `${options.log}.log`), 'a') : 'inherit'
   const child = Bun.spawn(
     [...(Bun.which('setpriv') ? ['setpriv', '--pdeathsig', 'TERM'] : []), ...command],
@@ -194,6 +206,7 @@ const start = (command: string[], options: { log?: string; env?: Record<string, 
       stdio: ['ignore', out, out],
     },
   )
+  if (typeof out === 'number') closeSync(out)
   processes.add(child)
   void child.exited.then(() => processes.delete(child))
   return child
@@ -221,7 +234,6 @@ const answering = async (name: string, url: string) => {
 }
 /** One step of the first start of the day. */
 const step = async (...script: string[]) => {
-  if (isStopping) return
   if ((await start(['bun', '--no-env-file', ...script]).exited) !== 0 && !isStopping)
     throw new Error(`${script[0]} failed`)
 }
@@ -266,19 +278,19 @@ const startServer = async () => {
         env: serverEnv,
       })
       writeFileSync(`${server}.pid`, String(child.pid))
-      if (isStopping) return
       await child.exited
     } while (existsSync(`${server}.restart`) && !isStopping)
     if (isStopping) return
     console.error(`error: the server ended: see ${join(folder, 'server.log')}`)
     stop(1)
   }
-  void serve()
-  await answering('server', `http://127.0.0.1:${ports.server}/app-config`)
+  const serving = serve()
+  await Promise.race([answering('server', `http://127.0.0.1:${ports.server}/app-config`), serving])
   // Refused, but the schema and Firebase are loaded while the emulators still start.
-  await fetch(graphql(ports.server), { headers: { authorization: 'Bearer none' } }).catch(
-    () => undefined,
-  )
+  await fetch(graphql(ports.server), {
+    headers: { authorization: 'Bearer none' },
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => undefined)
 }
 
 const up = async () => {
@@ -294,17 +306,17 @@ const up = async () => {
       hasLibrary: Boolean(library),
     }),
   )
-  if (command) return stop(await start(['bash', '-c', command]).exited)
+  // The person's own command has the whole of their shell.
+  if (command)
+    return stop(await start(['bash', '-c', command], { env: { ...process.env, ...env } }).exited)
   if (!values.site)
-    setTimeout(
-      () => {
-        console.log(`stopped after ${values.hours} h (--hours for longer)`)
-        stop(0)
-      },
-      Number(values.hours) * 3_600_000,
-    )
+    setTimeout(() => {
+      console.log(`stopped after ${hours} h (--hours for longer)`)
+      stop(0)
+    }, hours * 3_600_000)
 }
-up().catch((error: unknown) => {
+const starting = up().catch((error: unknown) => {
+  if (isStopping) return
   console.error(`error: ${error instanceof Error ? error.message : error}`)
   stop(1)
 })
@@ -321,7 +333,11 @@ const signalAll = (signal: 'SIGTERM' | 'SIGKILL') => {
     }
 }
 signalAll('SIGTERM')
-await Promise.race([Promise.all([...processes].map(({ exited }) => exited)), Bun.sleep(10_000)])
+// What was being made is ended by its own code, which leaves nothing half written behind.
+await Promise.race([
+  Promise.all([starting, ...[...processes].map(({ exited }) => exited)]),
+  Bun.sleep(10_000),
+])
 signalAll('SIGKILL')
 await ai.stop(true)
 process.exit(status)

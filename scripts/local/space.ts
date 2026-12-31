@@ -47,6 +47,8 @@ Log       ${serverLog}
 export const SPACES = join(homedir(), '.cache', 'boukin-local')
 
 const isAlive = (pid: number) => {
+  // 0, what an empty file reads as, would ask about this very process.
+  if (!(pid > 0)) return false
   try {
     return process.kill(pid, 0)
   } catch {

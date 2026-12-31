@@ -103,7 +103,7 @@ state=$(server)
 if [ -z "$state" ]; then
   step "Starting the local server (log: $server_log)"
   mkdir -p "$WORKTREE/build"
-  nohup bun scripts/local.ts >"$server_log" 2>&1 </dev/null &
+  nohup bun --no-env-file scripts/local.ts >"$server_log" 2>&1 </dev/null &
   server_pid=$!
   disown
   # A run that fails before the app opens leaves no server behind.
