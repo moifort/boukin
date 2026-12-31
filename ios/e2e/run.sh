@@ -209,7 +209,14 @@ clear_local_defaults() {
   xcrun simctl spawn "$udid" defaults delete "$APP_ID" serverURL >/dev/null 2>&1 || true
   xcrun simctl spawn "$udid" defaults delete "$APP_ID" uiTestAuthEmulator >/dev/null 2>&1 || true
 }
+# The iPad this run started goes off whatever ends it: a failure, a time limit, an interruption.
+ipad_to_shut=''
+shut_ipad() {
+  [ -z "$ipad_to_shut" ] || xcrun simctl shutdown "$ipad_to_shut" >/dev/null 2>&1 || true
+  ipad_to_shut=''
+}
 cleanup_ios() {
+  shut_ipad
   clear_local_defaults
   rm -rf "$LOCK"
 }
@@ -280,8 +287,9 @@ tablet_journey() {
     sleep 3
     xcrun simctl boot "$ipad" 2>>"$RUN/run.log" || { log "iPad: $ipad does not boot"; return 1; }
   fi
-  xcrun simctl bootstatus "$ipad" -b >/dev/null 2>&1
-  xcrun simctl install "$ipad" "$APP" || { log "iPad: install failed"; [ $up = 0 ] && xcrun simctl shutdown "$ipad"; return 1; }
+  [ $up = 1 ] || ipad_to_shut=$ipad
+  xcrun simctl bootstatus "$ipad" -b >/dev/null 2>&1 || { log "iPad: $ipad never finished booting"; return 1; }
+  xcrun simctl install "$ipad" "$APP" || { log "iPad: install failed"; return 1; }
   xcrun simctl privacy "$ipad" grant notifications "$APP_ID" 2>/dev/null || true
   xcrun simctl privacy "$ipad" grant photos "$APP_ID" 2>/dev/null || true
   appearance=$(xcrun simctl ui "$ipad" appearance 2>/dev/null)
@@ -292,7 +300,7 @@ tablet_journey() {
     >>"$RUN/maestro.log" 2>&1
   local tablet=$?
   xcrun simctl ui "$ipad" appearance "${appearance:-light}" 2>/dev/null || true
-  [ $up = 0 ] && xcrun simctl shutdown "$ipad" >/dev/null 2>&1
+  shut_ipad
   log "Maestro (iPad) exit $tablet"
   return $tablet
 }
