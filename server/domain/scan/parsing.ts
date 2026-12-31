@@ -35,6 +35,7 @@ import type {
 } from '~/domain/scan/types'
 import { seriesKeyOf, SeriesName, VolumeKindValue, VolumeNumber } from '~/domain/series/primitives'
 import type { Volume } from '~/domain/series/types'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import { AuthorName, BookTitle, PersonName, Year } from '~/domain/shared/primitives'
 import { bareTitleOf } from '~/domain/shared/saga-title'
 import { isPresent, optionally as optional } from '~/utils/input'
@@ -270,7 +271,9 @@ export const seriesFrom = (
 
 /** The authors a model named, those that are not one dropped. */
 export const authorsFrom = (raw: string[] | undefined): ScanResult['authors'] =>
-  (raw ?? []).map((author) => optional(author, AuthorName)).filter(isPresent)
+  authorsAmongCredits((raw ?? []).filter((author) => typeof author === 'string'))
+    .map((author) => optional(author, AuthorName))
+    .filter(isPresent)
 
 /** The subgenres a model named, those that are not one dropped. */
 const subgenresFrom = (named: readonly (string | null)[] | null | undefined) =>

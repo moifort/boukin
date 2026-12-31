@@ -615,3 +615,14 @@ describe('readersDueForSync', () => {
     expect(readers).toEqual([UserId('never'), UserId('older'), UserId('recent')])
   })
 })
+
+describe('who a Kindle title is credited to', () => {
+  test('drops a contributor Amazon credits with their role', () => {
+    const importable = importableFrom(
+      aTitle({ authors: ['Fiodor Dostoïevski', 'André Markowicz (Traduction)'] }),
+      new Map(),
+    )
+
+    expect(importable?.authors.map(String)).toEqual(['Fiodor Dostoïevski'])
+  })
+})
