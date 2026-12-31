@@ -1,11 +1,12 @@
 #!/usr/bin/env bun
 /**
- * Uploads the App Store panels of docs/screenshots/appstore/<lang>/ to the editable
- * version of the app, one language at a time. The release workflow runs it before the
- * submission: a version in review refuses new screenshots. APP_VERSION names the version
- * to open when the store has no editable one.
+ * Uploads the App Store panels to the editable version of the app, the iPhone's from
+ * docs/screenshots/appstore/<lang>/ and the iPad's from docs/screenshots/appstore/ipad/<lang>/,
+ * one language at a time. The release workflow runs it before the submission: a version
+ * in review refuses new screenshots, and an app that runs on the iPad is refused without
+ * the 13" ones. APP_VERSION names the version to open when the store has no editable one.
  *
- * It replaces rather than adds: the 6.9" set of each locale is emptied first, the
+ * It replaces rather than adds: each set of each locale is emptied first, the
  * panels go up in filename order, and the run ends by counting what the store
  * actually holds. That counting is the point — `fastlane deliver` once put every
  * Vinarium panel up twice, on a run it reported as green.
@@ -27,36 +28,56 @@ import {
   type UploadOperation,
 } from './appstore/connect'
 
-// The panels are 1320x2868, the 6.9" size; App Store Connect files that size under
-// the 6.7" display type, which covers every large iPhone.
-const DISPLAY_TYPE = 'APP_IPHONE_67'
+/** One set of panels a device family, each in the one size the store scales down from. */
+type Family = { name: string; displayType: string; folder: string; width: number; height: number }
+
+const FAMILIES: Family[] = [
+  // App Store Connect files the 6.9" size under the 6.7" display type, which covers
+  // every large iPhone.
+  { name: 'iPhone', displayType: 'APP_IPHONE_67', folder: '', width: 1320, height: 2868 },
+  // And the 13" size under the 12.9" type of the third generation, for every iPad.
+  { name: 'iPad', displayType: 'APP_IPAD_PRO_3GEN_129', folder: 'ipad', width: 2064, height: 2752 },
+]
 
 /** The App Store locales the listing is written in, by capture language. */
 const LOCALES: Record<string, string> = { fr: 'fr-FR', en: 'en-US' }
 
 type Screenshot = { fileName: string; assetDeliveryState?: { state: string } }
 
-const panelsOf = async (language: string) => {
-  const directory = join(import.meta.dir, '..', 'docs', 'screenshots', 'appstore', language)
+/** The size a PNG declares in its header. */
+const sizeOf = async (path: string) => {
+  const header = Buffer.from(await Bun.file(path).slice(0, 24).arrayBuffer())
+  return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) }
+}
+
+const panelsOf = async (family: Family, language: string) => {
+  const folder = join('docs/screenshots/appstore', family.folder, language)
+  const directory = join(import.meta.dir, '..', folder)
   const panels = (await readdir(directory).catch(() => []))
     .filter((file) => file.endsWith('.png'))
     .sort()
+    .map((panel) => join(directory, panel))
   if (panels.length === 0)
-    throw new Error(
-      `No panels in docs/screenshots/appstore/${language} — run \`bun scripts/appstore-panels.ts\` first`,
-    )
-  return panels.map((panel) => join(directory, panel))
+    throw new Error(`No panels in ${folder}: run \`bun scripts/appstore-panels.ts\` first`)
+  for (const panel of panels) {
+    const { width, height } = await sizeOf(panel)
+    if (width !== family.width || height !== family.height)
+      throw new Error(
+        `${folder}/${basename(panel)} is ${width}x${height}, not ${family.width}x${family.height}`,
+      )
+  }
+  return panels
 }
 
-const screenshotSet = async (localizationId: string, create: boolean) => {
+const screenshotSet = async (localizationId: string, displayType: string, create: boolean) => {
   const sets = await api<Collection<{ screenshotDisplayType: string }>>(
     `/v1/appStoreVersionLocalizations/${localizationId}/appScreenshotSets`,
   )
-  const existing = sets.data.find((s) => s.attributes.screenshotDisplayType === DISPLAY_TYPE)
+  const existing = sets.data.find((s) => s.attributes.screenshotDisplayType === displayType)
   if (existing || !create) return existing?.id
   const created = await post<Single<unknown>>('/v1/appScreenshotSets', {
     type: 'appScreenshotSets',
-    attributes: { screenshotDisplayType: DISPLAY_TYPE },
+    attributes: { screenshotDisplayType: displayType },
     relationships: {
       appStoreVersionLocalization: {
         data: { type: 'appStoreVersionLocalizations', id: localizationId },
@@ -109,6 +130,13 @@ const processed = async (setId: string) => {
   throw new Error('The store has not processed the panels after ten minutes')
 }
 
+// Every panel is read before the store is touched: a missing or misshapen one leaves
+// the version as it was.
+const batches: { family: Family; locale: string; panels: string[] }[] = []
+for (const family of FAMILIES)
+  for (const [language, locale] of Object.entries(LOCALES))
+    batches.push({ family, locale, panels: await panelsOf(family, language) })
+
 const checkOnly = process.argv.includes('--check')
 const version = await editableVersion(checkOnly ? undefined : process.env.APP_VERSION)
 console.log(`Version ${version.attributes.versionString} (${version.attributes.appStoreState})`)
@@ -118,19 +146,19 @@ const localizations = await api<Collection<{ locale: string }>>(
 )
 
 let missing = false
-for (const [language, locale] of Object.entries(LOCALES)) {
-  const panels = await panelsOf(language)
+for (const { family, locale, panels } of batches) {
+  const label = `${family.name} ${locale}`
   const localization = localizations.data.find((l) => l.attributes.locale === locale)
   if (!localization) throw new Error(`The version has no ${locale} localization`)
-  const setId = await screenshotSet(localization.id, !checkOnly)
+  const setId = await screenshotSet(localization.id, family.displayType, !checkOnly)
 
   if (checkOnly) {
     const held = setId ? (await screenshotsIn(setId)).length : 0
-    console.log(`${locale}: ${held} on the store, ${panels.length} in the repository`)
+    console.log(`${label}: ${held} on the store, ${panels.length} in the repository`)
     if (held !== panels.length) missing = true
     continue
   }
-  if (!setId) throw new Error(`No screenshot set for ${locale}`)
+  if (!setId) throw new Error(`No screenshot set for ${label}`)
 
   for (const screenshot of await screenshotsIn(setId))
     await api(`/v1/appScreenshots/${screenshot.id}`, { method: 'DELETE' })
@@ -147,10 +175,10 @@ for (const [language, locale] of Object.entries(LOCALES)) {
   const names = (await screenshotsIn(setId)).map((s) => s.attributes.fileName)
   if (names.length !== panels.length)
     throw new Error(
-      `${locale}: ${names.length} screenshots on the store for ${panels.length} panels`,
+      `${label}: ${names.length} screenshots on the store for ${panels.length} panels`,
     )
   await processed(setId)
-  console.log(`${locale}: ${names.join(' ')}`)
+  console.log(`${label}: ${names.join(' ')}`)
 }
 
 if (missing) {

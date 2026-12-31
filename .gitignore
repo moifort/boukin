@@ -110,4 +110,5 @@ docs/screenshots/preview/
 
 # Raw iPhone captures behind the App Store panels (~95 MB), kept for --compose-only
 docs/screenshots/captures/*/panels/
+docs/screenshots/captures/*/panels-ipad/
 docs/screenshots/captures/*/play/

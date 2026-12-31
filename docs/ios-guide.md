@@ -634,6 +634,21 @@ What the iPhone cannot do, and the way round:
 - **The status bar** shows the phone's real time and battery, not Apple's 9:41: the App Store
   captures stay on the simulator (`scripts/screenshots.sh`).
 
+## The App Store panels
+
+The store asks for one set a device family, and refuses an app that runs on the iPad without the
+13" one: `docs/screenshots/appstore/<lang>/` (iPhone, 1320x2868) and
+`docs/screenshots/appstore/ipad/<lang>/` (iPad, 2064x2752). Both are committed; the release
+uploads both (`scripts/upload-appstore-panels.ts`), after checking that no folder is empty and that
+every panel has its size.
+
+- **iPhone**: `bun scripts/appstore-panels.ts [--language en]` captures the phone and lays the panels out.
+- **iPad**: build and install on the « iPad Pro 13-inch » simulator, held upright
+  (`SHIORI_SIMULATOR='iPad Pro 13-inch (M5)' scripts/ios-build.sh sim`), its status bar set to 9:41
+  (`xcrun simctl status_bar <udid> override --time 9:41 --batteryState charged --batteryLevel 100`).
+  `bun scripts/appstore-panels.ts --ipad [--language en]` names each capture it lacks, with the
+  arguments to launch the app with; once they are all there, it lays the panels out.
+
 ## Tests
 
 Previews check how a view looks; unit tests check what the app decides. They do not overlap.
