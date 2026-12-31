@@ -72,6 +72,20 @@ describe('the most rated result of a search', () => {
     ).toEqual({ stars: 4.3, count: 31 })
   })
 
+  // Amazon names no author beside a title: 4 readers of an art book once rated a comic.
+  test('is not another book whose title holds it, told by too few readers', () => {
+    const soulages = { title: 'Pierre Soulages, trois lumières', stars: 5, count: 4 }
+    expect(mostRatedOf([soulages], 'Les Trois Lumières', 'Jean-Pierre Pécau')).toBeUndefined()
+  })
+
+  test('is told by its author when the store names one, however few rated it', () => {
+    const held = { title: 'Le Sablier Noir - Le Torque de Vezerim', stars: 4, count: 3 }
+    const ofAuthor = (author: string, count = 3) =>
+      mostRatedOf([{ ...held, author, count }], 'Le Torque de Vezerim', 'Anne Martin')
+    expect(ofAuthor('A. Martin')).toEqual({ stars: 4, count: 3 })
+    expect(ofAuthor('Paul Durand', 5_000)).toBeUndefined()
+  })
+
   test('is nothing when no result is the book', () => {
     expect(
       mostRatedOf([{ title: 'Artemis', stars: 4.2, count: 429 }], 'Project Hail Mary'),
