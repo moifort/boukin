@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,7 +87,7 @@ fun MosaicRating(
 private fun MosaicRatingPreview() = PreviewSurface {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         DebugFixtures.reading.take(4).forEach { book ->
-            Box {
+            Box(Modifier.width(70.dp)) {
                 BookCover(book.copy(status = ReadingStatus.READ, rating = 4.0), 70.dp, showsAudioTag = false, cornerRadius = 4.dp)
                 MosaicRating(book.copy(status = ReadingStatus.READ, rating = 4.0), Modifier.align(Alignment.BottomCenter))
             }

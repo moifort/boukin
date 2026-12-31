@@ -362,7 +362,8 @@ private fun YearRow(
                         key(book.id) {
                             // Folded, a tap on a cover is a tap on its year, whose figure is the button TalkBack reads.
                             val tapped = if (isEnlarged) Modifier.plainClickable { onOpen(book) }.semantics { contentDescription = book.title } else Modifier.clearAndSetSemantics {}
-                            Box(Modifier.clip(shape).then(tapped)) {
+                            // As wide as its cover: the foot fills the width it is given, here the whole year's.
+                            Box(Modifier.width(tile).clip(shape).then(tapped)) {
                                 BookCover(book, tile, showsAudioTag = false, cornerRadius = if (isEnlarged) 4.dp else 2.dp)
                                 if (isEnlarged) MosaicRating(book, Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = opening.value })
                             }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -107,7 +108,7 @@ fun CoverFootText(text: String) {
 private fun CoverFootPreview() = PreviewSurface {
     Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DebugFixtures.reading.zip(listOf("68%", "Sortie 12 mars", "Audible")).forEach { (book, text) ->
-            Box {
+            Box(Modifier.width(70.dp)) {
                 BookCover(book, 70.dp, showsAudioTag = false, cornerRadius = 4.dp)
                 CoverFoot(book, text, Modifier.align(Alignment.BottomCenter))
             }
