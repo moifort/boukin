@@ -146,7 +146,8 @@ struct DetailSplit<Item: Identifiable, Page: View, Detail: View>: View {
             } else {
                 NavigationStack {
                     page()
-                        .pushesDetail(item: $item, onClose: onClose, destination: detail)
+                        .leavesPageFootRoom()
+                        .pushesDetail(item: $item, onClose: onClose) { detail($0).leavesPageFootRoom() }
                 }
             }
         }

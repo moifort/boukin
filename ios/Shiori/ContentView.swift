@@ -857,7 +857,7 @@ struct TabPage: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .pageFootRoom(footRoom)
+            .environment(\.pageFootRoom, footRoom)
             .modifier(PlayerCapsuleFloat())
             .tint(.accentColor)
             .environment(\.hostTab, tab)

@@ -1,60 +1,60 @@
 import SwiftUI
 import UIKit
 
+extension EnvironmentValues {
+    /// The room every page of a tab leaves at its foot for what floats over it:
+    /// an iPad's large plus and player. Set once by `TabPage`.
+    @Entry var pageFootRoom: CGFloat = 0
+}
+
 extension View {
-    /// Leaves room at the foot of every page of the navigation stack inside,
-    /// pushed ones included, for what floats over them: a safe area padding set
-    /// around a stack reaches none of its pages.
-    func pageFootRoom(_ height: CGFloat) -> some View {
-        background { PageFootRoom(height: height).allowsHitTesting(false).accessibilityHidden(true) }
+    /// Has the navigation stack this page is in leave `pageFootRoom` at the foot
+    /// of every page: a safe area padding set around a stack reaches none of its
+    /// pages. Set on the root and on every page a stack may open on, since a
+    /// root covered from the start never comes on screen.
+    func leavesPageFootRoom() -> some View {
+        modifier(LeavesPageFootRoom())
     }
 }
 
-private struct PageFootRoom: UIViewControllerRepresentable {
+private struct LeavesPageFootRoom: ViewModifier {
+    @Environment(\.pageFootRoom) private var height
+
+    func body(content: Content) -> some View {
+        // Never switches while the app runs: nothing floats over a phone's pages.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content.background { PageFootRoom(height: height).allowsHitTesting(false).accessibilityHidden(true) }
+        } else {
+            content
+        }
+    }
+}
+
+/// A plain view inside the stack, never a controller beside it: with one more
+/// controller in the tab, the tab chosen again no longer finds the stack to take
+/// back to its root.
+private struct PageFootRoom: UIViewRepresentable {
     let height: CGFloat
 
-    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func makeUIView(context: Context) -> Probe { Probe() }
 
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.height = height
-    }
+    func updateUIView(_ probe: Probe, context: Context) { probe.height = height }
 
-    final class Controller: UIViewController {
+    final class Probe: UIView {
         var height: CGFloat = 0 {
-            didSet { if height != oldValue { apply() } }
+            didSet { apply() }
         }
 
-        override func didMove(toParent parent: UIViewController?) {
-            super.didMove(toParent: parent)
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
             apply()
-        }
-
-        override func viewIsAppearing(_ animated: Bool) {
-            super.viewIsAppearing(animated)
-            apply()
-        }
-
-        /// The stack may join the tab after this view, or be built again.
-        override func viewDidLayoutSubviews() {
-            super.viewDidLayoutSubviews()
-            apply()
-            DispatchQueue.main.async { [weak self] in self?.apply() }
         }
 
         private func apply() {
-            guard let parent else { return }
-            for stack in Self.stacks(under: parent) where stack.additionalSafeAreaInsets.bottom != height {
-                stack.additionalSafeAreaInsets.bottom = height
-            }
-        }
-
-        /// The outermost ones: the room of a stack reaches all it holds. A sheet
-        /// is presented, never a child, and keeps its own foot.
-        private static func stacks(under controller: UIViewController) -> [UINavigationController] {
-            controller.children.flatMap { child in
-                if let stack = child as? UINavigationController { return [stack] }
-                return stacks(under: child)
-            }
+            let responders = sequence(first: self as UIResponder, next: \.next)
+            let page = responders.first { $0 is UIViewController } as? UIViewController
+            guard let stack = page?.navigationController, stack.additionalSafeAreaInsets.bottom != height else { return }
+            stack.additionalSafeAreaInsets.bottom = height
         }
     }
 }
