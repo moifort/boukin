@@ -97,9 +97,10 @@ jobs:
           resolved=ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           spm_hash=$(shasum -a 256 "$resolved" | cut -c1-16)
           xcode=$(basename "$MD_APPLE_SDK_ROOT" .app)
+          week=$(date -u +%G-W%V)
           echo "SPM_HASH=$spm_hash" >> "$GITHUB_ENV"
           echo "SPM_KEY=spm-sim-v2-${spm_hash}" >> "$GITHUB_ENV"
-          echo "CAS_KEY=cas-ios-sim-v2-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
+          echo "CAS_KEY=cas-ios-sim-v3-${xcode}-${spm_hash}-${week}" >> "$GITHUB_ENV"
           echo "CI_CACHE_BUCKET=${{ vars.GCP_PROJECT_ID }}-ci-cache" >> "$GITHUB_ENV"
 
       - name: Authenticate to GCS CI cache
@@ -251,6 +252,7 @@ jobs:
           xcodebuild test-without-building \
             -xctestrun "$xctestrun" \
             -destination "id=$SIMULATOR_UDID" \
+            -parallel-testing-enabled NO \
             -resultBundlePath "$RUNNER_TEMP/unit.xcresult" \
             -only-testing:ShioriTests
           # A scheme that lost its test target succeeds without running one.
@@ -302,9 +304,10 @@ jobs:
           resolved=ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
           spm_hash=$(shasum -a 256 "$resolved" | cut -c1-16)
           xcode=$(basename "$MD_APPLE_SDK_ROOT" .app)
+          week=$(date -u +%G-W%V)
           echo "SPM_HASH=$spm_hash" >> "$GITHUB_ENV"
           echo "SPM_KEY=spm-sim-v2-${spm_hash}" >> "$GITHUB_ENV"
-          echo "CAS_KEY=cas-ios-rel-v2-${xcode}-${spm_hash}" >> "$GITHUB_ENV"
+          echo "CAS_KEY=cas-ios-rel-v3-${xcode}-${spm_hash}-${week}" >> "$GITHUB_ENV"
           echo "CI_CACHE_BUCKET=${{ vars.GCP_PROJECT_ID }}-ci-cache" >> "$GITHUB_ENV"
 
       - name: Authenticate to GCS CI cache
@@ -397,6 +400,7 @@ jobs:
             -showBuildTimingSummary \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
+            SWIFT_COMPILATION_MODE=singlefile \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
             GCC_OPTIMIZATION_LEVEL=0 \
             GCC_GENERATE_DEBUGGING_SYMBOLS=NO \
@@ -414,6 +418,7 @@ jobs:
             scripts/xcode-errors.sh "$RUNNER_TEMP/logs/release.log" --annotate
             exit 1
           }
+          awk '/Build Timing Summary/,0' "$RUNNER_TEMP/logs/release.log" | head -n 25 || true
           echo "Release compile green"
 
       # Written once per Xcode and package versions, on a miss. What a pull request adds is the
