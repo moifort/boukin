@@ -38,6 +38,21 @@ name: Liste d'envies, ajout et guet d'une traduction
     visible: "A Court of Thorns and Roses · Tome 2"
     timeout: 15000
 - tapOn: "Plus d'actions"
+# The row comes with the server's answer, and an open menu never takes it in: opened again until
+# it is there.
+- repeat:
+    times: 10
+    while:
+      notVisible: "Guetter la traduction"
+    commands:
+      - extendedWaitUntil:
+          visible: "Supprimer"
+          timeout: 10000
+      - back
+      - extendedWaitUntil:
+          notVisible: "Supprimer"
+          timeout: 10000
+      - tapOn: "Plus d'actions"
 - tapOn: "Guetter la traduction"
 - extendedWaitUntil:
     visible: "GUETTÉ"
@@ -104,6 +119,21 @@ name: Liste d'envies, ajout et guet d'une traduction
     visible: "GUETTÉ"
     timeout: 15000
 - tapOn: "Plus d'actions"
+# The row comes with the server's answer, and an open menu never takes it in: opened again until
+# it is there.
+- repeat:
+    times: 10
+    while:
+      notVisible: "Ne plus guetter la traduction"
+    commands:
+      - extendedWaitUntil:
+          visible: "Supprimer"
+          timeout: 10000
+      - back
+      - extendedWaitUntil:
+          notVisible: "Supprimer"
+          timeout: 10000
+      - tapOn: "Plus d'actions"
 - tapOn: "Ne plus guetter la traduction"
 - extendedWaitUntil:
     notVisible: "GUETTÉ"

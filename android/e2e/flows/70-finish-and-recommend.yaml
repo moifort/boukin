@@ -32,6 +32,11 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Progression"
     timeout: 10000
+# "Progression" is drawn before the server answers, the date once it did: what follows kills the
+# app, which would lose a write still on its way.
+- extendedWaitUntil:
+    visible: "commencé aujourd'hui.*"
+    timeout: 15000
 # A paper book in progress shows "Progression" on its home card, not "Marquer lu" (as on iOS):
 # the book is finished from the Library's menu, which opens the same "Lecture terminée" sheet.
 # The home was scrolled, which folds the tab bar away: a relaunch brings it back.

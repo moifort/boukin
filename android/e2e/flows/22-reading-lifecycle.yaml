@@ -89,6 +89,10 @@ onFlowComplete:
     notVisible: "Où en êtes-vous ?"
     timeout: 10000
 - assertVisible: "Lu"
+# The day it was read comes with the server's answer: the relaunch below would lose the write.
+- extendedWaitUntil:
+    visible: "lu le .*"
+    timeout: 15000
 - takeScreenshot: screens/fiche-terminee
 
 # The figures: one more book read this year.
@@ -175,6 +179,11 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Progression"
     timeout: 10000
+# "Progression" is drawn before the server answers, the date once it did: what follows is a
+# second write.
+- extendedWaitUntil:
+    visible: "commencé aujourd'hui.*"
+    timeout: 15000
 - tapOn: "Plus d'actions"
 - tapOn: "Abandonner"
 - extendedWaitUntil:
