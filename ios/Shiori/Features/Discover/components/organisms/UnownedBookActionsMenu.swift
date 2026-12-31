@@ -26,6 +26,7 @@ struct UnownedBookActionsMenu<Extra: View>: View {
 
     var body: some View {
         Menu {
+            PutAwayMenuButton()
             extra()
             if let onChooseCover {
                 Button("Couverture", systemImage: "photo", action: onChooseCover)
@@ -45,6 +46,7 @@ struct UnownedBookActionsMenu<Extra: View>: View {
                 Button("Retirer de la liste", systemImage: "bookmark.slash", role: .destructive) {
                     confirmsRemoval = true
                 }
+                .tint(.red)
                 .accessibilityIdentifier("unowned-remove")
             }
         } label: {

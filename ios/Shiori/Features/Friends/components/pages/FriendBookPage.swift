@@ -292,6 +292,7 @@ struct FriendBookPage: View {
                             } label: {
                                 Label("Ne plus guetter", image: "binoculars-slash")
                             }
+                            .tint(.red)
                         }
                         .accessibilityIdentifier("friend-book-awaited-\(edition.format.rawValue)")
                         if edition.id != found.last?.id { Divider().padding(.leading, 14) }

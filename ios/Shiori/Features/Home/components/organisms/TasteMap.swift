@@ -6,6 +6,9 @@ struct TasteMap: View {
     let tastes: [GenreInsights.Taste]
     let averageRating: Double
     let gem: GenreInsights.Taste?
+    /// Off where another section stands beside it: its plot then keeps to its
+    /// own margins.
+    var reachesEdges = true
 
     @State private var selectedID: GenreInsights.Taste.ID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,7 +43,7 @@ struct TasteMap: View {
                     chart(plot, selected: selected)
                 }
                 .frame(height: 260)
-                .padding(.horizontal, -20)
+                .padding(.horizontal, reachesEdges ? -20 : 0)
             }
         }
     }

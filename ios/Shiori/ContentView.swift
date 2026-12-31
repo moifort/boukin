@@ -477,6 +477,7 @@ struct ContentView: View {
                         libraryMode = request
                         selectedTab = .library
                     },
+                    onShowNews: { selectedTab = .news },
                     onScan: { showAddSheet = true },
                     onScanShelf: openShelf
                 )
@@ -749,6 +750,9 @@ private struct SidebarStyle: ViewModifier {
         if UIDevice.current.userInterfaceIdiom == .pad {
             content
                 .tabViewStyle(.sidebarAdaptable)
+                .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: {
+                    placement.isWindowWide = $0
+                }
                 // The selected row is a plate of the tint under white words: the
                 // app's own tint is white in the dark. The pages take it back
                 // (`TabPage`).
@@ -849,9 +853,11 @@ struct TabPage: ViewModifier {
     let tab: TabSelection
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    private var footRoom: CGFloat { TabSelection.addFloats(in: sizeClass) ? FloatingAddButton.clearance + 16 : 0 }
+
     func body(content: Content) -> some View {
         content
-            .safeAreaPadding(.bottom, TabSelection.addFloats(in: sizeClass) ? FloatingAddButton.clearance : 0)
+            .pageFootRoom(footRoom)
             .modifier(PlayerCapsuleFloat())
             .tint(.accentColor)
             .environment(\.hostTab, tab)

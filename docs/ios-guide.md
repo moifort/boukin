@@ -221,8 +221,9 @@ phone's layout once the width is compact.
   keeps its tabs in the middle of the bar, and the item would open a second, blank row.
 - **The tabs open into a sidebar** (`SidebarStyle`, `.sidebarAdaptable`): the four tabs, the library's
   lists under « Rayons » (`SidebarLists`), the account at the foot. The bar keeps the same four tabs
-  whatever is open. Nothing is said twice: the library page draws its lists' rows, and a page its
-  avatar, only where the sidebar does not. Names, symbols and order come from `LibraryList`, what is
+  whatever is open. Nothing is said twice: the library page leaves its lists' rows out while the
+  sidebar stands beside it (`PlayerPillPlacement.isSidebarBeside`), and a page its avatar while the
+  sidebar shows it; both come back once it is closed. Names, symbols and order come from `LibraryList`, what is
   offered from `LibraryShelves.lists`, for the phone's rows and the sidebar alike. A list is a row, never a tab: it opens inside the library, with its Back. As a tab
   of a `TabSection`, the system adds the section to the bar once one is chosen, whatever its default
   visibility. A row of the app's own closes the sidebar itself (`SidebarHandle`). The selected tab is a
@@ -243,6 +244,22 @@ phone's layout once the width is compact.
   floats in that corner, a cover put away, stands above it. Its sheet grows out of the button and
   shrinks back into it; the button leaves while a page's field is typed in. A narrow window has the
   phone's bar back, with its add entry.
+- **A page's foot clears what floats over it** (`pageFootRoom`, set once by `TabPage`): it sets the
+  navigation stack's own additional safe area, since a `safeAreaPadding` around a stack reaches none
+  of its pages. No page adds a margin of its own.
+- **A bar holds two trailing buttons at most, a menu one level.** The tabs take the middle of the bar,
+  and iOS folds a third button into an overflow menu, which puts the page's menu inside another. What
+  does not fit goes into the page's menu, as « Réduire la fiche » does (`PutAwayMenuButton`).
+- **A sheet is as high as what it holds**: `fittedSheet()` on one that scrolls, `fittedToContent()` on
+  the content of one that does not. Both take the phone's height beside them (`fittedSheet([.medium])`,
+  `phoneDetents`), never a `presentationDetents` that the iPad would read too.
+- **Two short sections stand side by side** where the phone stacks them: the tastes and the formats, the
+  records and what is left to explore, a suggestion and why it was chosen (`BookHero.aside`), one card
+  for each measure of the statistics. The year grids stand open, their marks at the covers' feet, and a
+  cover opens its book at once.
+- **A list split into books and series opens on two cards** (`ShelfEntryCards`: the pile, the wishlist),
+  in place of the phone's rows.
+- **The covers put away stand in a row** from the trailing corner (`FloatingCovers`), never stacked.
 - **A tab's own page draws no name**: its tab, in the bar above, already says it. A pushed page's
   name is a large title under the bar (`scrollAwayBar`): the tabs leave it no room in the bar, where
   iOS would send it to an overflow menu.

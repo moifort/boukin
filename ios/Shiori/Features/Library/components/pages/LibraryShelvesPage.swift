@@ -41,9 +41,12 @@ struct LibraryShelvesPage: View {
     let onAction: (LibraryShelvesAction) -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
 
-    /// An iPad's sidebar holds the lists: the page does not say them twice. A
-    /// narrow window has no sidebar, and draws them as a phone does.
-    private var showsLists: Bool { !shelves.isEmpty && !TabSelection.standAtTop(in: sizeClass) }
+    @Environment(\.playerPillPlacement) private var placement
+
+    /// An iPad's sidebar holds the lists: while it stands beside the page, the
+    /// page does not say them twice. Closed, or opened over the page, it leaves
+    /// them to the page.
+    private var showsLists: Bool { !shelves.isEmpty && placement?.isSidebarBeside != true }
 
     var body: some View {
         ScrollView {

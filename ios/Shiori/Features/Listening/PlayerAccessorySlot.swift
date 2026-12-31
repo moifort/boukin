@@ -42,6 +42,10 @@ final class PlayerPillPlacement {
     var frame: CGRect = .zero
     /// Where an iPad's sidebar ends over the page, 0 while it is closed.
     var sidebarEdge: CGFloat = 0
+    /// Whether the window is wider than tall, where the sidebar stands beside
+    /// the page rather than over it.
+    var isWindowWide = false
+    var isSidebarBeside: Bool { sidebarEdge > 0 && isWindowWide }
     /// Whether the player is open over it.
     var isPlayerOpen = false
 

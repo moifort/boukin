@@ -46,15 +46,17 @@ struct SuggestionPage: View {
     let onAction: (SuggestionAction) async -> Void
 
     @State private var isReporting = false
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// Why the book was chosen stands beside it on an iPad, under it elsewhere.
+    private var standsBeside: Bool { TabSelection.standAtTop(in: sizeClass) }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
                 hero
                 VStack(alignment: .leading, spacing: 28) {
-                    SuggestionReasonCard(reason: suggestion.reason, references: suggestion.references) {
-                        act(.openReference($0))
-                    }
+                    if !standsBeside { reasonCard }
                     synopsis
                     saga
                     facts
@@ -90,6 +92,12 @@ struct SuggestionPage: View {
         Task { await onAction(action) }
     }
 
+    private var reasonCard: some View {
+        SuggestionReasonCard(reason: suggestion.reason, references: suggestion.references) {
+            act(.openReference($0))
+        }
+    }
+
     // MARK: - Hero
 
     private var hero: some View {
@@ -99,7 +107,8 @@ struct SuggestionPage: View {
             stateTag: suggestion.watched && suggestion.state == .unannounced ? String(localized: "Pas annoncé") : nil,
             showsLength: false,
             status: choices.isTurnedDown(suggestion) ? .notInterested : nil,
-            isSetAside: choices.isTurnedDown(suggestion)
+            isSetAside: choices.isTurnedDown(suggestion),
+            aside: standsBeside ? AnyView(reasonCard) : nil
         ) {
             HStack(spacing: 12) {
                 DiscoveryButtons(

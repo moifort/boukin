@@ -50,6 +50,7 @@ extension View {
                     Label("Retirer", systemImage: "bookmark.slash")
                         .foregroundStyle(.red)
                 }
+                .tint(.red)
                 .accessibilityIdentifier("wish-not-interested")
             } preview: {
                 BookContextPreview(book: book)
@@ -161,6 +162,7 @@ private struct BookContextMenuItems: View {
                 Label("Supprimer", systemImage: "trash")
                     .foregroundStyle(.red)
             }
+            .tint(.red)
         }
     }
 }

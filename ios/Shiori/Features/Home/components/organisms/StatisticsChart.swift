@@ -9,6 +9,9 @@ import SwiftUI
 /// above; the bars give the shape of the year, so they carry no axis. The
 /// books per year are the exception: the hero already says the year's books,
 /// so each bar carries its own count and nothing stands above them.
+///
+/// An iPad has room for every measure at once: a card for each, side by side,
+/// and no choice to make.
 struct StatisticsChart: View {
     #if DEBUG
     @Environment(\.showcaseDemoOn) private var showcaseDemoOn
@@ -22,6 +25,14 @@ struct StatisticsChart: View {
             case .books: "Livres"
             case .pages: "Pages"
             case .hours: "Heures"
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .books: String(localized: "Livres")
+            case .pages: String(localized: "Pages")
+            case .hours: String(localized: "Heures")
             }
         }
     }
@@ -42,6 +53,7 @@ struct StatisticsChart: View {
     /// relaunch, so a reader who listens finds the hours every time.
     @AppStorage("home.chart.metric") private var storedMetric: String = Metric.books.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// Whether the bars have risen: they grow from nothing, one after the
     /// other, the first time the chart comes into view.
     @State private var risen = false
@@ -69,7 +81,7 @@ struct StatisticsChart: View {
     }
 
     /// The bars of the measure shown: a label under each, the value it stands for.
-    private var bars: [(label: String, value: Int)] {
+    private func bars(of metric: Metric) -> [(label: String, value: Int)] {
         switch metric {
         case .books:
             booksPerYear.map { (String(String($0.year).suffix(2)), $0.count) }
@@ -80,14 +92,46 @@ struct StatisticsChart: View {
         }
     }
 
+    private var standsSideBySide: Bool { metrics.count > 1 && TabSelection.standAtTop(in: sizeClass) }
+
     var body: some View {
+        Group {
+            if standsSideBySide { cards } else { choice }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("statistics-chart")
+    }
+
+    private var cards: some View {
+        HStack(alignment: .top, spacing: 14) {
+            ForEach(metrics) { metric in
+                VStack(spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        figure(label: metric.name, value: total(of: metric))
+                        Spacer(minLength: 0)
+                        if let record = record(of: metric, shortName: true) {
+                            figure(label: record.label, value: record.value, alignment: .trailing)
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                    .padding(.bottom, 16)
+                    barRow(of: metric, counted: false)
+                }
+                .padding(14)
+                .background(.white.opacity(0.08), in: .rect(cornerRadius: 20))
+            }
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private var choice: some View {
         VStack(spacing: 0) {
             if metric != .books {
                 figures
                     .padding(.bottom, 18)
                     .transition(.opacity)
             }
-            barRow
+            barRow(of: metric, counted: metric == .books)
             // One measure alone needs no choice.
             if metrics.count > 1 {
                 picker
@@ -96,17 +140,15 @@ struct StatisticsChart: View {
         }
         .padding(.horizontal, 28)
         .animation(reduceMotion ? nil : .smooth, value: metric)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("statistics-chart")
     }
 
     // MARK: - Figures
 
     private var figures: some View {
         HStack(alignment: .firstTextBaseline) {
-            figure(label: totalLabel, value: total)
+            figure(label: totalLabel, value: total(of: metric))
             Spacer(minLength: 12)
-            if let record {
+            if let record = record(of: metric) {
                 figure(label: record.label, value: record.value, alignment: .trailing)
                     .transition(.opacity)
             }
@@ -117,14 +159,17 @@ struct StatisticsChart: View {
     private func figure(label: String, value: Int, alignment: HorizontalAlignment = .leading) -> some View {
         VStack(alignment: alignment, spacing: 2) {
             Text(label)
-                .font(.caption.weight(.semibold))
+                .font((standsSideBySide ? Font.caption2 : .caption).weight(.semibold))
                 .textCase(.uppercase)
                 .tracking(0.5)
                 .foregroundStyle(.white.opacity(0.7))
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(value, format: .number)
-                .font(.system(.title, design: .rounded, weight: .heavy))
+                .font(.system(standsSideBySide ? .title2 : .title, design: .rounded, weight: .heavy))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .contentTransition(.numericText(value: Double(value)))
         }
         .accessibilityElement(children: .combine)
@@ -138,7 +183,7 @@ struct StatisticsChart: View {
         }
     }
 
-    private var total: Int {
+    private func total(of metric: Metric) -> Int {
         switch metric {
         case .books: booksPerYear.first { $0.year == currentYear }?.count ?? 0
         case .pages: pagesPerMonth.reduce(0) { $0 + $1.pages }
@@ -148,23 +193,24 @@ struct StatisticsChart: View {
 
     /// The best period of the chart, named: a month of this year, or a year.
     /// None until something was read.
-    private var record: (label: String, value: Int, index: Int)? {
+    private func record(of metric: Metric, shortName: Bool = false) -> (label: String, value: Int, index: Int)? {
+        let bars = bars(of: metric)
         guard let best = bars.indices.max(by: { bars[$0].value < bars[$1].value }), bars[best].value > 0
         else { return nil }
         let name: String = switch metric {
         case .books: String(booksPerYear[best].year)
-        case .pages: Self.monthName(pagesPerMonth[best].month)
-        case .hours: Self.monthName(hoursPerMonth[best].month)
+        case .pages: Self.monthName(pagesPerMonth[best].month, short: shortName)
+        case .hours: Self.monthName(hoursPerMonth[best].month, short: shortName)
         }
         return (String(localized: "\(name), record"), bars[best].value, best)
     }
 
     // MARK: - Bars
 
-    private var barRow: some View {
+    private func barRow(of metric: Metric, counted: Bool) -> some View {
+        let bars = bars(of: metric)
         let peak = max(bars.map(\.value).max() ?? 0, 1)
-        let recordIndex = record?.index
-        let counted = metric == .books
+        let recordIndex = record(of: metric)?.index
         return HStack(alignment: .bottom, spacing: 0) {
             ForEach(Array(bars.enumerated()), id: \.offset) { index, bar in
                 VStack(spacing: 8) {
@@ -251,8 +297,9 @@ struct StatisticsChart: View {
         Calendar.current.veryShortStandaloneMonthSymbols[month - 1]
     }
 
-    private static func monthName(_ month: Int) -> String {
-        Calendar.current.standaloneMonthSymbols[month - 1].localizedCapitalized
+    private static func monthName(_ month: Int, short: Bool = false) -> String {
+        let names = short ? Calendar.current.shortStandaloneMonthSymbols : Calendar.current.standaloneMonthSymbols
+        return names[month - 1].localizedCapitalized
     }
 }
 

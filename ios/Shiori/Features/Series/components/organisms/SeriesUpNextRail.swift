@@ -27,6 +27,23 @@ struct SeriesUpNextRail: View {
         .accessibilityIdentifier("series-up-next")
     }
 
+    /// The volume's cover, for a card that stands for these sagas.
+    static func cover(of entry: (series: FollowedSeries, volume: FollowedSeries.NextVolume)) -> Book {
+        switch entry.volume {
+        case let .owned(book): book
+        case let .missing(_, title, _, coverURL):
+            Book(
+                id: "next-\(entry.series.id)",
+                title: title,
+                authors: entry.series.author.map { [$0] } ?? [],
+                format: entry.series.isAudio ? .audiobook : .book,
+                language: entry.series.language,
+                coverURL: coverURL,
+                status: .toRead
+            )
+        }
+    }
+
     private func item(_ entry: (series: FollowedSeries, volume: FollowedSeries.NextVolume)) -> PosterRow.Item {
         let open = { onOpen(entry.series.target(of: entry.volume)) }
         switch entry.volume {
@@ -37,18 +54,9 @@ struct SeriesUpNextRail: View {
                 label: PosterLabel(caption: caption, marksReading: book.status == .reading),
                 open: open
             )
-        case let .missing(number, title, _, coverURL):
-            let book = Book(
-                id: "next-\(entry.series.id)",
-                title: title,
-                authors: entry.series.author.map { [$0] } ?? [],
-                format: entry.series.isAudio ? .audiobook : .book,
-                language: entry.series.language,
-                coverURL: coverURL,
-                status: .toRead
-            )
+        case let .missing(number, title, _, _):
             return PosterRow.Item(
-                book: book,
+                book: Self.cover(of: entry),
                 caption: number.map { String(localized: "Tome \($0)") } ?? title,
                 open: open
             )

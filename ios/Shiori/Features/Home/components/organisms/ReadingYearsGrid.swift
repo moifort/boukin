@@ -15,6 +15,9 @@ import SwiftUI
 /// too small to aim at before, they open their book only then. Its figure folds them back, and so does a tap outside
 /// the year (`foldsEnlargedYearOnTap`). One year at a time.
 ///
+/// On an iPad every year stands a little larger, its hearts and stars at the
+/// covers' feet, and a cover opens its book at once: nothing to enlarge.
+///
 /// Plain thumbnails, decoded at the size they are drawn: a few dozen of them
 /// cost no more to scroll than a library row.
 struct ReadingYearsGrid: View {
@@ -69,6 +72,11 @@ struct ReadingYearsGrid: View {
         }
         return years.count
     }
+
+    /// An iPad's years: large enough to aim at and to carry their marks.
+    private var standsOpen: Bool { TabSelection.standAtTop(in: sizeClass) }
+    /// The narrowest a cover gets there.
+    private static let openMinimum: CGFloat = 84
 
     private func tileWidth(columns: Int, in width: CGFloat) -> CGFloat {
         max(0, (width - Self.spacing * CGFloat(columns - 1)) / CGFloat(columns))
@@ -152,7 +160,7 @@ struct ReadingYearsGrid: View {
 
     private func row(_ year: ReadingYear) -> some View {
         let isCurrent = year.year == currentYear
-        let isEnlarged = enlarged == year.year
+        let isEnlarged = !standsOpen && enlarged == year.year
         // The figure beside the covers, or over them once they take the width.
         let layout = isEnlarged
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
@@ -160,15 +168,15 @@ struct ReadingYearsGrid: View {
         return layout {
             header(year, isCurrent: isCurrent, isEnlarged: isEnlarged)
             covers(year, isEnlarged: isEnlarged)
-                .opacity(isCurrent || isEnlarged ? 1 : 0.8)
+                .opacity(isCurrent || isEnlarged || standsOpen ? 1 : 0.8)
                 // Folded, a tap on a cover is a tap on its year.
-                .allowsHitTesting(isEnlarged)
-                .accessibilityHidden(!isEnlarged)
+                .allowsHitTesting(isEnlarged || standsOpen)
+                .accessibilityHidden(!isEnlarged && !standsOpen)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
         // The figure is the year's button; this widens it to the covers.
-        .onTapGesture { if !isEnlarged, isTap { toggle(year.year) } }
+        .onTapGesture { if !standsOpen, !isEnlarged, isTap { toggle(year.year) } }
         .padding(.bottom, isEnlarged ? 10 : 0)
     }
 
@@ -186,10 +194,12 @@ struct ReadingYearsGrid: View {
                     Text(String(year.year))
                         .font((isEnlarged ? Font.subheadline : .caption).weight(.semibold))
                         .tracking(0.5)
-                    Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.bold))
-                        .rotationEffect(.degrees(isEnlarged ? 180 : 0))
-                        .accessibilityHidden(true)
+                    if !standsOpen {
+                        Image(systemName: "chevron.down")
+                            .font(.caption2.weight(.bold))
+                            .rotationEffect(.degrees(isEnlarged ? 180 : 0))
+                            .accessibilityHidden(true)
+                    }
                 }
                 .foregroundStyle(.white.opacity(0.7))
             }
@@ -201,6 +211,7 @@ struct ReadingYearsGrid: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(!standsOpen)
         .id(Self.headerID(year.year))
         .onGeometryChange(for: Bool.self) { proxy in
             // The page runs up under the status bar and the floating buttons.
@@ -210,16 +221,23 @@ struct ReadingYearsGrid: View {
             if isVisible { headersOnScreen.insert(year.year) } else { headersOnScreen.remove(year.year) }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(isEnlarged ? Text("Réduit les couvertures de l’année") : Text("Agrandit les couvertures de l’année"))
+        .accessibilityRemoveTraits(standsOpen ? .isButton : [])
+        .accessibilityHint(
+            standsOpen ? Text(verbatim: "")
+                : isEnlarged ? Text("Réduit les couvertures de l’année") : Text("Agrandit les couvertures de l’année")
+        )
         .accessibilityIdentifier("statistics-year-\(year.year)")
     }
 
     private func covers(_ year: ReadingYear, isEnlarged: Bool) -> some View {
-        let columns = isEnlarged
+        let showsMarks = isEnlarged || standsOpen
+        let beside = max(0, width - 72)
+        let columns = standsOpen
+            ? max(Self.columns - 2, Int((beside + Self.spacing) / (Self.openMinimum + Self.spacing)))
+            : isEnlarged
             ? gridSize.columns(in: width, spacing: Self.spacing, isWide: sizeClass == .regular)
             : Self.columns
-        let tile = tileWidth(columns: columns, in: isEnlarged ? width : width - 72)
+        let tile = tileWidth(columns: columns, in: isEnlarged ? width : beside)
         // Not before the width is known: tiles of no size would all fit on the
         // screen, and a big year would load every cover at once.
         return Group {
@@ -232,23 +250,26 @@ struct ReadingYearsGrid: View {
                     ForEach(year.books) { book in
                         Button { if isTap { onOpen(book) } } label: {
                             BookCover(
-                                book: book, width: tile, showsAudioTag: false, cornerRadius: isEnlarged ? 4 : 2
+                                book: book, width: tile, showsAudioTag: false, cornerRadius: showsMarks ? 4 : 2
                             )
                             .overlay(alignment: .bottom) {
-                                if isEnlarged {
+                                if showsMarks {
                                     MosaicRating(book: book)
                                         .transition(.opacity)
                                 }
                             }
-                            .clipShape(.rect(cornerRadius: isEnlarged ? 4 : 2))
+                            .clipShape(.rect(cornerRadius: showsMarks ? 4 : 2))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(book.title)
-                        .accessibilityValue((isEnlarged ? LibraryMosaicFoot(book)?.spoken : nil) ?? Text(verbatim: ""))
+                        .accessibilityValue((showsMarks ? LibraryMosaicFoot(book)?.spoken : nil) ?? Text(verbatim: ""))
                     }
                 }
             }
         }
+        // Their marks at the size of an iPad's smallest covers, whatever the
+        // reader's grids are set to.
+        .transformEnvironment(\.coverGridSize) { if standsOpen { $0 = .small } }
         // Small thumbnails while folded; enlarged, the size they are drawn at.
         .environment(\.coverMaxPixelSize, isEnlarged ? nil : sizeClass == .regular ? 300 : 120)
     }

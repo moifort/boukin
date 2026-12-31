@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Everything the home screen can ask for: each row opens what it shows.
 enum HomeAction {
+    /// The Découvrir tab, from « Prochaines sorties ».
+    case showNews
     /// A row's header: the Library tab on the books it lists.
     case showLibrary(LibraryRequest)
     /// "Séries en cours"'s header: the Series tab on the sagas in progress.
@@ -568,7 +570,9 @@ struct HomePage: View {
         let tiles = newsTiles
         if !tiles.isEmpty, !dashboard.libraryIsEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                RowHeader(title: "Prochaines sorties", style: headerStyle)
+                RowHeader(title: "Prochaines sorties", detail: String(localized: "tout voir"), style: headerStyle) {
+                    onAction(.showNews)
+                }
                 // A phone shelves them as the pile, the day in a calendar leaf
                 // on each cover; the open Duo keeps its tiles.
                 if isCompact {

@@ -16,14 +16,17 @@ struct StatisticsWall<Content: View>: View {
     let covers: [URL]
     @ViewBuilder let content: () -> Content
 
-    static var height: CGFloat { 560 }
+    /// Lower on an iPad, whose bar already names the page: the figures sit
+    /// close under it.
+    private var height: CGFloat { TabSelection.standAtTop(in: sizeClass) ? 340 : 560 }
 
     @State private var rendered: CoverWallRender.Images?
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         GeometryReader { proxy in
-            let size = CGSize(width: proxy.size.width, height: Self.height)
+            let size = CGSize(width: proxy.size.width, height: height)
             let key = CoverWallRender.key(covers, size: size, scale: displayScale)
             // The wall drawn last time stands from the first frame when it is
             // in memory: the home reads it from disk ahead of the first
@@ -69,7 +72,7 @@ struct StatisticsWall<Content: View>: View {
                 if let images { rendered = images }
             }
         }
-        .frame(height: Self.height)
+        .frame(height: height)
     }
 }
 
@@ -341,8 +344,10 @@ enum CoverWallRender {
             .cropped(to: canvas)
         // Core Image counts from the foot.
         let fade = CIFilter.smoothLinearGradient()
-        fade.point0 = CGPoint(x: 0, y: size.height * (1 - 0.38))
-        fade.point1 = CGPoint(x: 0, y: size.height * (1 - 0.76))
+        // A low wall is mostly figures: its blur starts at once.
+        let (start, end) = size.height < 400 ? (0.12, 0.5) : (0.38, 0.76)
+        fade.point0 = CGPoint(x: 0, y: size.height * (1 - start))
+        fade.point1 = CGPoint(x: 0, y: size.height * (1 - end))
         fade.color0 = CIColor.clear
         fade.color1 = CIColor.white
         guard let mask = fade.outputImage?.cropped(to: canvas) else { return nil }

@@ -40,26 +40,48 @@ struct WishlistPage: View {
 
     /// Whose face goes on the covers of "Conseillés".
     @Environment(KnownPeople.self) private var known: KnownPeople?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// One cover a saga, for the card that opens « Séries ».
+    private var seriesCovers: [Book] {
+        var seen: Set<String> = []
+        return wishlist.entries.filter { entry in
+            guard let name = entry.seriesName else { return false }
+            return seen.insert(name).inserted
+        }.map(\.cover)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 if !wishlist.isEmpty || selectedGenre != nil {
                     // As the library and a friend's page open their lists.
-                    LinkRowGrid {
-                        LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
-                            onAction(.openBooks(nil))
-                        }
-                        .accessibilityIdentifier("wishlist-books")
-                        if hasSeries {
-                            LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) {
+                    if TabSelection.standAtTop(in: sizeClass) {
+                        ShelfEntryCards(
+                            books: .init(covers: wishlist.entries.map(\.cover), identifier: "wishlist-books") {
+                                onAction(.openBooks(nil))
+                            },
+                            series: hasSeries ? .init(covers: seriesCovers, identifier: "wishlist-series") {
                                 onAction(.openSeries)
+                            } : nil
+                        )
+                        .padding(.horizontal, 20)
+                    } else {
+                        LinkRowGrid {
+                            LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
+                                onAction(.openBooks(nil))
                             }
-                            .accessibilityIdentifier("wishlist-series")
+                            .accessibilityIdentifier("wishlist-books")
+                            if hasSeries {
+                                LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) {
+                                    onAction(.openSeries)
+                                }
+                                .accessibilityIdentifier("wishlist-series")
+                            }
                         }
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, -12)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, -12)
                 }
                 if !genres.isEmpty {
                     FilterPills(

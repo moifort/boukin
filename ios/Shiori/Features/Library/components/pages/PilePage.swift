@@ -38,6 +38,8 @@ struct PilePage: View {
     let errorMessage: String?
     let onAction: (PileAction) -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 28) {
@@ -95,21 +97,36 @@ struct PilePage: View {
     /// while a saga is to continue.
     @ViewBuilder private var linkRows: some View {
         if !sections.isEmpty || !upNext.isEmpty || selectedGenre != nil {
-            LinkRowGrid {
-                LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
-                    onAction(.openBooks(nil))
-                }
-                .accessibilityIdentifier("pile-books")
-                if !upNext.isEmpty {
-                    LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) {
-                        onAction(.openSeriesShelf)
+            if TabSelection.standAtTop(in: sizeClass) {
+                ShelfEntryCards(
+                    books: .init(covers: bookCovers, identifier: "pile-books") { onAction(.openBooks(nil)) },
+                    series: upNext.isEmpty ? nil : .init(
+                        covers: upNext.map { SeriesUpNextRail.cover(of: $0) }, identifier: "pile-series"
+                    ) { onAction(.openSeriesShelf) }
+                )
+                .padding(.horizontal, 20)
+            } else {
+                LinkRowGrid {
+                    LibraryLinkRow(symbol: "book.pages", title: String(localized: "Livres")) {
+                        onAction(.openBooks(nil))
                     }
-                    .accessibilityIdentifier("pile-series")
+                    .accessibilityIdentifier("pile-books")
+                    if !upNext.isEmpty {
+                        LibraryLinkRow(symbol: "square.stack", title: String(localized: "Séries")) {
+                            onAction(.openSeriesShelf)
+                        }
+                        .accessibilityIdentifier("pile-series")
+                    }
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, -12)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, -12)
         }
+    }
+
+    private var bookCovers: [Book] {
+        let kept = sections.first { $0.kind == .recentlyAdded } ?? sections.first
+        return kept?.picks.map(\.book) ?? []
     }
 
     @ViewBuilder private var pills: some View {

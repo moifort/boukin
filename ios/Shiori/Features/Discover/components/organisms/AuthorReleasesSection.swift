@@ -99,6 +99,7 @@ struct AuthorReleasesSection: View {
                     } label: {
                         Label("Ne plus guetter", image: "binoculars-slash")
                     }
+                    .tint(.red)
                 }
                 .edgeToEdgeSeparator()
                 .accessibilityIdentifier("author-awaited")

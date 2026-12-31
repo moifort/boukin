@@ -59,6 +59,9 @@ struct BookHero<Actions: View>: View {
     /// player itself never says so, and nothing tells a title still on its
     /// way.
     var isDownloaded = false
+    /// Drawn beside the hero, over the same colours: an iPad's discovery page
+    /// sets there why the book was chosen.
+    var aside: AnyView? = nil
     @ViewBuilder var actions: Actions
 
     /// The text's height and the cover's, to tell whether the text climbs
@@ -82,6 +85,32 @@ struct BookHero<Actions: View>: View {
     private static var fadeOverhang: CGFloat { 170 }
 
     var body: some View {
+        Group {
+            if let aside {
+                HStack(alignment: .top, spacing: 24) {
+                    column.frame(maxWidth: .infinity, alignment: .leading)
+                    aside.frame(maxWidth: .infinity)
+                }
+            } else {
+                column
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 28)
+        .background {
+            CoverBackdrop(url: book.coverURL, fadeHeight: Self.fadeHeight, tint: book.coverGround)
+                .saturation(isSetAside ? 0 : 1)
+                .animation(.setAside, value: isSetAside)
+                // Up under the bars, the toolbar's glass floating over it,
+                // and on under the first block, which draws over it.
+                .padding(.top, -400)
+                .padding(.bottom, -Self.fadeOverhang)
+        }
+    }
+
+    private var column: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .bottom, spacing: 16) {
                 // No format badge: the outlined tags over the saga say it.
@@ -103,20 +132,6 @@ struct BookHero<Actions: View>: View {
                 }
             }
             actions
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
-        .padding(.bottom, 28)
-        
-        .background {
-            CoverBackdrop(url: book.coverURL, fadeHeight: Self.fadeHeight, tint: book.coverGround)
-                .saturation(isSetAside ? 0 : 1)
-                .animation(.setAside, value: isSetAside)
-                // Up under the bars, the toolbar's glass floating over it,
-                // and on under the first block, which draws over it.
-                .padding(.top, -400)
-                .padding(.bottom, -Self.fadeOverhang)
         }
     }
 

@@ -43,6 +43,7 @@ struct SeriesActionsMenu: View {
             Button("Supprimer", systemImage: "trash", role: .destructive) {
                 confirmDelete = true
             }
+            .tint(.red)
             .accessibilityIdentifier("series-delete")
         } label: {
             Image(systemName: "ellipsis")

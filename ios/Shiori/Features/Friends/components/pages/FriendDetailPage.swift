@@ -41,6 +41,8 @@ struct FriendDetailPage: View {
     var shownEnlargedYear: Int?
     let onAction: (FriendAction) async -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     private static let portraitSize: CGFloat = 160
 
     var body: some View {
@@ -91,7 +93,7 @@ struct FriendDetailPage: View {
     private var portrait: some View {
         AccountAvatarView(avatar: avatar, firstName: name, size: Self.portraitSize)
             .shadow(color: .black.opacity(0.4), radius: 18, y: 10)
-            .padding(.top, 128)
+            .padding(.top, TabSelection.standAtTop(in: sizeClass) ? 84 : 128)
     }
 
     private func content(_ friend: Friend) -> some View {
@@ -141,7 +143,8 @@ struct FriendDetailPage: View {
             dashboard: statistics.dashboard,
             years: statistics.years,
             onOpenBook: { send(.openBook($0)) },
-            booksOnly: true,
+            // An iPad has room for the pages and the hours beside them.
+            booksOnly: !TabSelection.standAtTop(in: sizeClass),
             parts: parts,
             // Their last four years, « Voir plus » unfolds the rest.
             firstYears: 4,

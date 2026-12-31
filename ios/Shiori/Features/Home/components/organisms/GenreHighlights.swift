@@ -9,6 +9,7 @@ struct GenreHighlights: View {
 
     @State private var selection: BookGenre?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var selected: Int { shares.firstIndex { $0.genre == selection } ?? 0 }
 
@@ -46,7 +47,8 @@ struct GenreHighlights: View {
                     fadeHeight: shares.count > 1 ? 180 : 90,
                     ground: .black, tint: current.genre.tint.opacity(0.55)
                 )
-                .padding(.top, -160)
+                // Up under the bars, which an iPad's large title makes deeper.
+                .padding(.top, TabSelection.standAtTop(in: sizeClass) ? -260 : -160)
                 .id(current.genre)
             }
         }

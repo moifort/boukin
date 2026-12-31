@@ -189,6 +189,7 @@ struct SeriesShelfPage: View {
                                 Button("Ne plus suivre", systemImage: "bell", role: .destructive) {
                                     onAction(.unfollow(saga))
                                 }
+                                .tint(.red)
                             }
                         }
                         .transition(.homeCard)

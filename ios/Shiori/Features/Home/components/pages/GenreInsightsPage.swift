@@ -11,6 +11,7 @@ struct GenreInsightsPage: View {
 
     @State private var percentages = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     init(insights: GenreInsights, books: [Book] = [], onExplore: @escaping (BookGenre) -> Void) {
         self.insights = insights
@@ -33,17 +34,21 @@ struct GenreInsightsPage: View {
                     GenreHighlights(shares: insights.shares, books: byGenre, figures: figures)
                 }
 
-                if insights.tastes.count >= 3, let average = insights.averageRating {
+                pair(showsTastes, !insights.formats.isEmpty) {
                     section("Goûts") {
-                        TasteMap(tastes: insights.tastes, averageRating: average, gem: insights.gem)
+                        if let average = insights.averageRating {
+                            TasteMap(
+                                tastes: insights.tastes, averageRating: average, gem: insights.gem,
+                                reachesEdges: !(standsInColumns && !insights.formats.isEmpty)
+                            )
+                        }
                     }
-                }
-                if !insights.formats.isEmpty {
+                } trailing: {
                     section("Formats") {
                         FormatsCard(formats: insights.formats, books: byFormat, figures: figures)
                     }
                 }
-                if insights.longest != nil || insights.fastest != nil || insights.mostDropped != nil {
+                pair(showsRecords, !insights.unexplored.isEmpty) {
                     section("Records") {
                         GenreRecordsCard(
                             longest: insights.longest,
@@ -51,8 +56,7 @@ struct GenreInsightsPage: View {
                             mostDropped: insights.mostDropped
                         )
                     }
-                }
-                if !insights.unexplored.isEmpty {
+                } trailing: {
                     section("À explorer") {
                         UnexploredGenresCard(unexplored: insights.unexplored, onOpen: onExplore)
                     }
@@ -88,6 +92,29 @@ struct GenreInsightsPage: View {
             }
         }
         .transaction { if reduceMotion { $0.animation = nil } }
+    }
+
+    private var showsTastes: Bool { insights.tastes.count >= 3 && insights.averageRating != nil }
+    private var showsRecords: Bool {
+        insights.longest != nil || insights.fastest != nil || insights.mostDropped != nil
+    }
+
+    /// Two sections beside each other on an iPad; one alone takes the width.
+    private var standsInColumns: Bool { TabSelection.standAtTop(in: sizeClass) }
+
+    @ViewBuilder private func pair(
+        _ showsLeading: Bool, _ showsTrailing: Bool,
+        @ViewBuilder leading: () -> some View, @ViewBuilder trailing: () -> some View
+    ) -> some View {
+        if standsInColumns, showsLeading, showsTrailing {
+            HStack(alignment: .top, spacing: -12) {
+                leading().frame(maxWidth: .infinity, alignment: .leading)
+                trailing().frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            if showsLeading { leading() }
+            if showsTrailing { trailing() }
+        }
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Covers floating in the bottom trailing corner of the whole app as a picture
 /// in picture does: a review put away, a book being looked up, one just added.
-/// Several stack, the first in front. Swiped towards the edge, one leaves.
+/// Several stack, the first in front; on an iPad they stand in a row from the
+/// corner, larger, each within reach. Swiped towards the edge, one leaves.
 struct FloatingCovers: View {
     struct Item: Identifiable, Equatable {
         /// What the cover says over the book.
@@ -34,13 +35,31 @@ struct FloatingCovers: View {
     let onTap: (Item.ID) -> Void
     let onDismiss: (Item.ID) -> Void
 
-    static let width: CGFloat = 88
-    /// How many covers show behind one another at most.
+    /// How many covers show behind one another at most, or in a row.
     private static let stacked = 3
+    private static let lined = 4
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        if TabSelection.standAtTop(in: sizeClass) { row } else { stack }
+    }
+
+    private var row: some View {
+        HStack(alignment: .bottom, spacing: 14) {
+            ForEach(items.prefix(Self.lined).reversed()) { item in
+                FloatingCover(
+                    item: item, width: 132, zoom: zoom,
+                    onTap: { onTap(item.id) }, onDismiss: { onDismiss(item.id) }
+                )
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth, value: items)
+    }
+
+    private var stack: some View {
         let shown = Array(items.prefix(Self.stacked))
-        ZStack {
+        return ZStack {
             ForEach(shown) { item in
                 let depth = shown.firstIndex { $0.id == item.id } ?? 0
                 FloatingCover(item: item, zoom: zoom, onTap: { onTap(item.id) }, onDismiss: { onDismiss(item.id) })
@@ -58,6 +77,7 @@ struct FloatingCovers: View {
 
 private struct FloatingCover: View {
     let item: FloatingCovers.Item
+    var width: CGFloat = 88
     let zoom: Namespace.ID?
     let onTap: () -> Void
     let onDismiss: () -> Void
@@ -77,7 +97,7 @@ private struct FloatingCover: View {
                     dimming: item.mark == .none ? 0.12 : 0.4,
                     captionLines: item.mark == .added ? 2 : 1
                 ),
-                width: FloatingCovers.width,
+                width: width,
                 showsEditionTags: false
             )
             .overlay { symbol.foregroundStyle(.white) }

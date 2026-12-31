@@ -150,6 +150,7 @@ struct FriendAvatarPicker: View {
                 } label: {
                     Label("Retirer", systemImage: "person.badge.minus")
                 }
+                .tint(.red)
             }
         }
         .confirmationDialog(

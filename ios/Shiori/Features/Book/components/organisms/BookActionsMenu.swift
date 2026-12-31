@@ -38,6 +38,8 @@ struct BookActionsMenu: View {
 
     var body: some View {
         Menu {
+            PutAwayMenuButton()
+
             Button("Modifier", systemImage: "pencil") {
                 onAction(.edit)
             }
@@ -125,6 +127,7 @@ struct BookActionsMenu: View {
             Button("Supprimer", systemImage: "trash", role: .destructive) {
                 confirmDelete = true
             }
+            .tint(.red)
             .accessibilityIdentifier("book-delete")
         } label: {
             Image(systemName: "ellipsis")

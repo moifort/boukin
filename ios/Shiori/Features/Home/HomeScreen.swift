@@ -13,6 +13,8 @@ struct HomeScreen: View {
     /// dashboard leads to the list it counts — the books being read, the pile,
     /// the rated books, the favourites, the dropped ones, the whole shelf.
     let onShowLibrary: (LibraryRequest) -> Void
+    /// Opens Découvrir, from « Prochaines sorties ».
+    let onShowNews: () -> Void
     let onScan: () -> Void
     /// The empty library's shelf photo, which opens straight on the shelf scan.
     let onScanShelf: () -> Void
@@ -76,6 +78,7 @@ struct HomeScreen: View {
         widgetOwner: String? = nil,
         onShowSeries: @escaping (SeriesRequest) -> Void,
         onShowLibrary: @escaping (LibraryRequest) -> Void,
+        onShowNews: @escaping () -> Void = {},
         onScan: @escaping () -> Void,
         onScanShelf: @escaping () -> Void,
         client: HomeClient = .live,
@@ -84,6 +87,7 @@ struct HomeScreen: View {
         _widgetRoute = widgetRoute
         self.onShowSeries = onShowSeries
         self.onShowLibrary = onShowLibrary
+        self.onShowNews = onShowNews
         self.onScan = onScan
         self.onScanShelf = onScanShelf
         self.friendsClient = friendsClient
@@ -443,6 +447,7 @@ struct HomeScreen: View {
                     switch action {
                     case let .showLibrary(request): onShowLibrary(request)
                     case let .showSeries(request): onShowSeries(request)
+                    case .showNews: onShowNews()
                     case let .openSeries(id, opening): detail = .series(id, opening)
                     case let .openBook(book): detail = .book(book)
                     case let .openWish(wish): detail = .wish(wish)
