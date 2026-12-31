@@ -235,8 +235,10 @@ phone's layout once the width is compact.
 - **The home starts in the bar's place beside the sidebar** (`HomePage.startsInBar`): the tabs and the
   account are in the sidebar, and the bar holds nothing.
 - **The selected row is a plate** of the tint under white words, so the tabs take a grey one in the dark and `TabPage` gives the
-  pages theirs back. A narrow window has no sidebar. Held wide, the sidebar opens beside the page and
-  stays there when a row is chosen; upright, it covers the page and closes.
+  pages theirs back. A narrow window has no sidebar. In a window wide enough, the
+  sidebar opens beside the page and stays there when a row is chosen; in a narrower one it covers the page
+  and closes. The system alone decides which: it is read from where the page starts
+  (`PlayerPillPlacement.pageEdge`), never from the window's shape, which a resized window belies.
 - **The title playing floats in a capsule** (`PlayerCapsule`), centred in what the sidebar leaves of the
   page and level with the plus, never in the system's slot, which spans the screen. `TabPage` floats
   it over each tab.

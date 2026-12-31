@@ -782,7 +782,7 @@ private struct SidebarStyle: ViewModifier {
                 .tabViewSidebarFooter {
                     SidebarLists(lists: lists, selected: selected) {
                         onOpen($0.destination)
-                        sidebar.closeOverPage()
+                        if !placement.isSidebarBeside { sidebar.close() }
                     }
                     .reaches(sidebar, holdsSelection: selected != nil)
                 }
@@ -850,7 +850,10 @@ struct AddCorner: ViewModifier {
             .animation(.smooth, value: isTyping)
             .ignoresSafeArea(.keyboard)
         }
-        .onReceive(Self.typing) { starts in isTyping = starts && !isAdding }
+        .onReceive(Self.typing) { starts in
+            // The button stands on an iPad alone: a phone has nothing to redraw.
+            if UIDevice.current.userInterfaceIdiom == .pad { isTyping = starts && !isAdding }
+        }
     }
 
     /// Whether a field takes or leaves the typing, one line or several. The
@@ -891,8 +894,8 @@ struct TabPage: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.pageFootRoom, footRoom)
             .modifier(PlayerCapsuleFloat())
+            .environment(\.pageFootRoom, footRoom)
             .tint(.accentColor)
             .environment(\.hostTab, tab)
     }

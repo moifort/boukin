@@ -31,7 +31,9 @@ struct PlayerCapsuleFloat: ViewModifier {
     func body(content: Content) -> some View {
         content
             // Its own room where the large plus leaves none.
-            .safeAreaPadding(.bottom, isShown && !TabSelection.addFloats(in: sizeClass) ? PlayerCapsule.height + 16 : 0)
+            .transformEnvironment(\.pageFootRoom) { room in
+                if isShown, room == 0 { room = PlayerCapsule.height + 16 }
+            }
             .overlay(alignment: .bottom) {
                 ZStack {
                     if isShown, let placement {
@@ -54,11 +56,19 @@ struct PlayerCapsuleFloat: ViewModifier {
                 }
                 .frame(maxWidth: .infinity)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { pageEdge = $0 }
+                .onChange(of: pageEdge) { reportPageEdge() }
+                .onChange(of: activeTab, initial: true) { reportPageEdge() }
                 .animation(.smooth, value: isShown)
                 .animation(.smooth, value: covered)
                 .ignoresSafeArea(.keyboard)
             }
-            .onReceive(AddCorner.typing) { isTyping = $0 }
+            .onReceive(AddCorner.typing) { if UIDevice.current.userInterfaceIdiom == .pad { isTyping = $0 } }
+    }
+
+    /// Every tab opened knows where its page starts: only the one in front says it.
+    private func reportPageEdge() {
+        guard hostTab == activeTab, let placement, placement.pageEdge != pageEdge else { return }
+        placement.pageEdge = pageEdge
     }
 }
 

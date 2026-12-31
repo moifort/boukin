@@ -51,7 +51,7 @@ enum LibraryList: CaseIterable, Identifiable {
         switch destination {
         case let .shelf(.all, view, nil, _, _) where view.genre == nil: self = .books
         case .shelf(.toRead, _, nil, _, _): self = .pile
-        case .seriesShelf: self = .series
+        case .seriesShelf(.all): self = .series
         case .authors: self = .authors
         case .narrators: self = .narrators
         case .influencers: self = .influencers

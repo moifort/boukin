@@ -217,7 +217,7 @@ struct PlayerPage: View {
     /// it covers the status bar only for such a cover.
     static func coverFoot(in size: CGSize, hasCover: Bool, sizeClass: UserInterfaceSizeClass?) -> CGFloat? {
         let foot = size.height - QueueRevealLayout.roomUnderHeading
-        guard hasCover, TabSelection.standAtTop(in: sizeClass), foot >= size.width * 0.8 else { return nil }
+        guard hasCover, size.width > 0, TabSelection.standAtTop(in: sizeClass), foot >= size.width * 0.8 else { return nil }
         return foot
     }
 

@@ -9,10 +9,10 @@ import UIKit
 final class SidebarHandle {
     fileprivate weak var view: UIView?
 
-    /// Closes the sidebar where it covers the page; beside a page, held wide,
-    /// it stays, as the system's own does.
-    func closeOverPage() {
-        guard let view, let window = view.window, window.bounds.width < window.bounds.height else { return }
+    /// Closes the sidebar, for one that covers the page: beside it, it stays, as
+    /// the system's own does.
+    func close() {
+        guard let view else { return }
         var responder: UIResponder? = view
         while let next = responder, !(next is UITabBarController) { responder = next.next }
         guard let sidebar = (responder as? UITabBarController)?.sidebar else { return }
@@ -54,7 +54,7 @@ private final class SidebarSelection: UIView {
         didSet { apply() }
     }
     private var taken: IndexPath?
-    private var watch: NSKeyValueObservation?
+    private var watches: [NSKeyValueObservation] = []
 
     private var list: UICollectionView? {
         var view: UIView? = superview
@@ -75,17 +75,22 @@ private final class SidebarSelection: UIView {
     private func apply() {
         guard window != nil, let list else { return }
         if holdsSelection {
+            // Every row: a list opened from another tab has the system select the
+            // library's, after the row it leaves.
+            watches = list.visibleCells.map { row in
+                row.observe(\.isSelected, options: .new) { [weak self] _, change in
+                    guard change.newValue == true else { return }
+                    // Once the system is done selecting it.
+                    DispatchQueue.main.async { self?.apply() }
+                }
+            }
             guard let path = list.indexPathsForSelectedItems?.first else { return }
             taken = path
             list.deselectItem(at: path, animated: false)
-            watch = list.cellForItem(at: path)?.observe(\.isSelected, options: .new) { [weak self] _, change in
-                guard change.newValue == true else { return }
-                // Once the system is done selecting it.
-                DispatchQueue.main.async { self?.apply() }
-            }
-        } else if let path = taken {
+        } else {
+            watches = []
+            guard let path = taken else { return }
             taken = nil
-            watch = nil
             guard list.indexPathsForSelectedItems?.isEmpty != false, path.section < list.numberOfSections,
                   path.item < list.numberOfItems(inSection: path.section) else { return }
             list.selectItem(at: path, animated: false, scrollPosition: [])

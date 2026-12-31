@@ -22,6 +22,7 @@ struct AccountAvatarButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Réglages")
         .opacity(isInSidebar ? 0 : 1)
+        .allowsHitTesting(!isInSidebar)
         .accessibilityHidden(isInSidebar)
         .animation(.smooth, value: isInSidebar)
     }
