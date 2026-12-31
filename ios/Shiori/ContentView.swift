@@ -272,13 +272,13 @@ struct ContentView: View {
                     refreshAfterAbsence()
                 }
             }
-            // An announcement tapped: it is in Découvrir.
+            // An announcement tapped: it is in Découvrir. Taken on appearing
+            // too, for the alert that launched the app.
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenNews)) { _ in
-                pages.putAwayOpen()
-                selectedTab = .news
+                openNewsFromAlert()
             }
-            // A release out tapped: the home's hero turns to it. Taken on
-            // appearing too, for the alert that launched the app.
+            .onAppear(perform: openNewsFromAlert)
+            // A release out tapped: the home's hero turns to it, on appearing too.
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenHome)) { _ in
                 openHomeFromAlert()
             }
@@ -302,6 +302,12 @@ struct ContentView: View {
                 welcomeInShowcase(on: tab)
                 #endif
             }
+    }
+
+    private func openNewsFromAlert() {
+        guard PushRegistrar.shared.takePendingNews() else { return }
+        pages.putAwayOpen()
+        selectedTab = .news
     }
 
     private func openHomeFromAlert() {
