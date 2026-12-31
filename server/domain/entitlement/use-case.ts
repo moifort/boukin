@@ -69,6 +69,9 @@ const recordAndWelcome = async (userId: UserId, transaction: SubscriptionTransac
   return entitlement
 }
 
+// What came of a notification, for our own log: never whose it was, nor its transaction.
+type NotificationOutcome = 'applied' | 'unknown-account' | 'no-subscription'
+
 type PlayGrant = PlaySubscription & { expiresAt: Date; accountToken: string }
 
 const playGrantsTime = (subscription: PlaySubscription): subscription is PlayGrant =>
@@ -130,13 +133,22 @@ export namespace EntitlementUseCase {
     const notification = await Apple.verifyNotification(signedPayload)
     if (notification === 'invalid-signature') return 'invalid-notification'
 
-    const transaction = notification.transaction
-    if (!transaction || !grantsTime(transaction)) return 'ignored'
+    const { type, subtype, transaction } = notification
+    const received = (outcome: NotificationOutcome) =>
+      logger.info('store notification received', { type, subtype, outcome })
+    if (!transaction || !grantsTime(transaction)) {
+      received('no-subscription')
+      return 'ignored'
+    }
 
     const known = await EntitlementQuery.byToken(AppAccountToken(transaction.appAccountToken))
-    if (!known) return 'ignored'
+    if (!known) {
+      received('unknown-account')
+      return 'ignored'
+    }
 
     await recordAndWelcome(known.userId, transaction)
+    received('applied')
     return 'applied'
   }
 

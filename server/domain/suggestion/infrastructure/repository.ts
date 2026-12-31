@@ -84,12 +84,12 @@ export const dismissFromQueue = async (
     stampUserCollectionVersionInTransaction(userId, 'suggestion-dismissals', version, tx)
     return dismissal
   })
-  // Written outside the shared list's own save: the request and cross-request caches forget the list.
+  // Written outside the helper's own save: the request and cross-request caches forget it.
   if (dismissed) {
     noteUserCollectionVersion(userId, 'suggestion-dismissals', version)
     recordLocalUserCollectionWrite('suggestion-dismissals', userId, version)
   }
-  evictFromRequestCache(`suggestion-dismissals:all:${userId}`)
+  dismissals.forget(userId, key)
   return dismissed
 }
 

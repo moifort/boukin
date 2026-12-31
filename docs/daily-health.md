@@ -117,8 +117,10 @@ gcloud logging read --project=shiori-polyforms --freshness=24h --limit=5000 --fo
   `entitlements` whose `expiresAt` is in the future, less the revoked (`revokedAt`) and the
   unpaid (`sandbox`: TestFlight, App Review, license testers), counted by distinct `userId`
   (one document per account and store); the trials among them carry `freeTrial`. The
-  end-to-end test accounts are in these counts: their sign-ins are listed in
-  `TEST_USER_EMAILS`. Compare with the previous report in the session (the routine reuses one
+  end-to-end test accounts are in these counts. Their ids are those of the `premium-grants`
+  documents whose `source` is `test`: the server writes one for each account of
+  `TEST_USER_EMAILS`, so no address is read. `scripts/data-audit.ts` leaves their books out
+  the same way. Compare with the previous report in the session (the routine reuses one
   session every day) and say how many users arrived since; on a first run, give the month's count.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
@@ -280,9 +282,16 @@ Then five sections, each a table followed by its callouts:
 - **Performances** — one row per day over 8 days: requests (E2E left out), p50, p95, p99, 5xx.
   Then a small table, previous 24 h against the last 24 h: cold starts, startup p50, max active
   instances, max memory.
-- **Activité** — one row per day over 8 days: App Store requests, App Store devices, development
-  requests (`Shiori/1`), books added. Then a table of users: total, new since the previous
-  report, new this month, premium, of which in a trial. Close with the trend in one line.
+- **Activité** — two tables, on a quiet day too, never replaced by a sentence:
+  1. accounts, one row per figure: total, new since the previous report, new this month, premium, of
+     which in a trial, active in 24 hours, active in 7 days;
+  2. use, one row per day (`Europe/Paris`) over 8 days: active accounts, App Store requests, App Store
+     devices, mutations, development requests (`Shiori/1`), books added.
+
+  Active accounts are the distinct `userId` of the `operation served` lines, without `debugBuild` and
+  `e2eBuild`: count them, never print one. A figure without a source says « non mesuré », never zero, and
+  a day still running says so. Totals only, the test accounts left out or said to be in. Close with the
+  trend in one line.
 - **Données** — one row per check: today, yesterday, of which in the last 48 h; then the cause
   of any rise.
 - **Monitoring** — a table of the CI workflows (Deploy, its migrations, TestFlight, Release,

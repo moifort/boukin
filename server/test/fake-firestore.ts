@@ -58,6 +58,9 @@ type BatchOp =
   | { type: 'merge'; ref: FakeRef; data: Doc }
   | { type: 'delete'; ref: FakeRef }
 
+// How each write of a batch reads what is stored: an update replaces a named map whole.
+const WRITE_MODE = { set: false, merge: true, update: 'update' } as const
+
 type FakeBatch = {
   ops: BatchOp[]
   commits: number
@@ -174,7 +177,7 @@ export const createFakeFirestore = () => {
       return
     }
     if (value === null || typeof value !== 'object' || value instanceof Date) return
-    if (value instanceof FieldValue) return
+    if (value instanceof FieldValue || value instanceof Timestamp) return
     for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
       rejectUndefined(entry, path ? `${path}.${key}` : key)
     }
@@ -201,6 +204,7 @@ export const createFakeFirestore = () => {
       // create one. A caller racing with a deletion must fail, not resurrect a
       // ghost document holding only the field it wrote.
       update: async (data) => {
+        rejectUndefined(data, `${collection}/${id}`)
         const existing = docsOf(collection).get(id)
         if (existing === undefined) {
           throw new Error(`NOT_FOUND: no document to update at ${collection}/${id}`)
@@ -360,6 +364,33 @@ export const createFakeFirestore = () => {
     count: () => makeQuery(name, { filters: [], orders: [] }).count(),
   })
 
+  // The writes of a batch or a transaction, all or none: each is worked out on
+  // what the ones before it leave, and nothing is stored before the last one is.
+  const applyTogether = (ops: readonly BatchOp[]) => {
+    const staged = new Map<string, { ref: FakeRef; doc: Doc | undefined }>()
+    for (const op of ops) {
+      const { collectionPath, id } = op.ref
+      const path = `${collectionPath}/${id}`
+      const before = staged.get(path)
+      const existing = before ? before.doc : docsOf(collectionPath).get(id)
+      if (op.type === 'update' && existing === undefined)
+        throw new Error(`NOT_FOUND: no document to update at ${path}`)
+      const doc =
+        op.type === 'delete' ? undefined : resolveWrite(existing, op.data, WRITE_MODE[op.type])
+      staged.set(path, { ref: op.ref, doc })
+    }
+    for (const { ref, doc } of staged.values())
+      if (doc) docsOf(ref.collectionPath).set(ref.id, doc)
+      else docsOf(ref.collectionPath).delete(ref.id)
+  }
+
+  // Refused as it is enlisted, as Firestore does: nothing of the batch or of the
+  // transaction is written.
+  const enlistedSet = (ref: FakeRef, data: Doc, options?: { merge?: boolean }): BatchOp => {
+    rejectUndefined(data, `${ref.collectionPath}/${ref.id}`)
+    return { type: options?.merge ? 'merge' : 'set', ref, data }
+  }
+
   const makeBatch = (): FakeBatch => {
     const ops: BatchOp[] = []
     const batch: FakeBatch = {
@@ -368,10 +399,11 @@ export const createFakeFirestore = () => {
       // A merge set is recorded as an update that may create the document, which is
       // what Firestore does with `{ merge: true }`.
       set: (ref, data, options) => {
-        ops.push(options?.merge ? { type: 'merge', ref, data } : { type: 'set', ref, data })
+        ops.push(enlistedSet(ref, data, options))
         return batch
       },
       update: (ref, data) => {
+        rejectUndefined(data, `${ref.collectionPath}/${ref.id}`)
         ops.push({ type: 'update', ref, data })
         return batch
       },
@@ -384,22 +416,7 @@ export const createFakeFirestore = () => {
         // Firestore refuses a batch of more than 500 writes outright.
         if (ops.length > 500)
           throw new Error(`INVALID_ARGUMENT: ${ops.length} writes in one batch, 500 at most`)
-        for (const op of ops) {
-          if (op.type === 'set')
-            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(undefined, op.data, false))
-          else if (op.type === 'merge') {
-            const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
-            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
-          } else if (op.type === 'update') {
-            const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
-            if (existing === undefined) {
-              throw new Error(
-                `NOT_FOUND: no document to update at ${op.ref.collectionPath}/${op.ref.id}`,
-              )
-            }
-            docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, 'update'))
-          } else docsOf(op.ref.collectionPath).delete(op.ref.id)
-        }
+        applyTogether(ops)
         batch.commits += 1
       },
     }
@@ -423,10 +440,11 @@ export const createFakeFirestore = () => {
           return { exists: doc !== undefined, id: ref.id, ref, data: () => doc }
         },
         set: (ref, data, options) => {
-          writes.push(options?.merge ? { type: 'merge', ref, data } : { type: 'set', ref, data })
+          writes.push(enlistedSet(ref, data, options))
           return tx
         },
         update: (ref, data) => {
+          rejectUndefined(data, `${ref.collectionPath}/${ref.id}`)
           writes.push({ type: 'update', ref, data })
           return tx
         },
@@ -437,22 +455,7 @@ export const createFakeFirestore = () => {
       }
       const value = await run(tx)
       // Applied only once the body succeeded — a throw leaves the store untouched.
-      for (const op of writes) {
-        if (op.type === 'set')
-          docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(undefined, op.data, false))
-        else if (op.type === 'merge') {
-          const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
-          docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, true))
-        } else if (op.type === 'update') {
-          const existing = docsOf(op.ref.collectionPath).get(op.ref.id)
-          if (existing === undefined) {
-            throw new Error(
-              `NOT_FOUND: no document to update at ${op.ref.collectionPath}/${op.ref.id}`,
-            )
-          }
-          docsOf(op.ref.collectionPath).set(op.ref.id, resolveWrite(existing, op.data, 'update'))
-        } else docsOf(op.ref.collectionPath).delete(op.ref.id)
-      }
+      applyTogether(writes)
       transactions.push(writes)
       return value
     })

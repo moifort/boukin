@@ -20,6 +20,7 @@ const { WishQuery } = await import('~/domain/wish/query')
 const { UserCommand } = await import('~/domain/user/command')
 const { UserQuery } = await import('~/domain/user/query')
 const { AuthorName, BookTitle, PersonName, StarRating } = await import('~/domain/shared/primitives')
+const { atomically } = await import('~/utils/firestore')
 const { storeCachedUserCollection } = await import('~/system/user-collection-cache')
 
 const reader = 'reader-1' as UserId
@@ -127,6 +128,47 @@ describe('cross-request user collection cache', () => {
     await UserQuery.languageOf(reader)
     const after = await WishQuery.byUser(reader)
     expect(after[0]?.title).toBe(BookTitle('Dune (Édition collector)'))
+  })
+
+  test('a batch filled over a warm collection is read as committed by the next request', async () => {
+    const saga = 'saga-1' as SagaKey
+    await SeriesOpinionCommand.rate(reader, saga, StarRating(2))
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    await SeriesOpinionQuery.all(reader)
+
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    await atomically(async (batch) => {
+      await SeriesOpinionCommand.rate(reader, saga, StarRating(5), batch)
+      // Read before the commit, which warms the collection again with the old rating.
+      expect((await SeriesOpinionQuery.all(reader))[0]?.rating).toBe(StarRating(2))
+    })
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    expect((await SeriesOpinionQuery.of(reader, saga))?.rating).toBe(StarRating(5))
+    expect((await SeriesOpinionQuery.all(reader))[0]?.rating).toBe(StarRating(5))
+  })
+
+  test('after a batch, the lookups of a list never read the whole collection each', async () => {
+    const sagas = ['saga-1', 'saga-2', 'saga-3'] as SagaKey[]
+    for (const saga of sagas) await SeriesOpinionCommand.rate(reader, saga, StarRating(2))
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    await SeriesOpinionQuery.all(reader)
+
+    startFakeRequest()
+    await UserQuery.languageOf(reader)
+    await atomically((batch) =>
+      SeriesOpinionCommand.rate(reader, 'saga-1' as SagaKey, StarRating(5), batch),
+    )
+    // Another request keeps the collection again meanwhile, and this one holds the reader's document.
+    storeCachedUserCollection('series-opinions', reader, 'elsewhere', [])
+    await UserQuery.languageOf(reader)
+    const before = fake.queryReads
+    const found = await Promise.all(sagas.map((saga) => SeriesOpinionQuery.of(reader, saga)))
+    expect(found.map((opinion) => opinion?.rating)).toEqual([5, 2, 2].map(StarRating))
+    expect(fake.queryReads).toBe(before)
   })
 
   test('UserQuery.namesOf shares users/{friendId} with friend series-opinions cache', async () => {

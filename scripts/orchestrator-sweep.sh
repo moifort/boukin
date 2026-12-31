@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # The parent session's mechanical checks, in one command and a few lines: what waits on main,
-# the build slots, stray worktrees and branches, heavy processes and open pull requests.
+# the build slots with who holds them, stray worktrees and branches, heavy processes and open
+# pull requests. Files left uncommitted come with the age of the oldest one: an age tells which
+# session to look for, it never says that the work can go.
 # A line starting with "!" is something to act on; the rest is state.
 #
 #   scripts/orchestrator-sweep.sh           everything
@@ -15,11 +17,28 @@ root=$(pwd)
 local_only=0
 [ "${1:-}" = --local ] && local_only=1
 
+modified_at() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
+
+# ", oldest change 18 h ago" for the tracked files a checkout holds uncommitted. A file deleted
+# has no date left: nothing is said when they all are.
+oldest_change() {
+  local oldest="" at minutes
+  while IFS= read -r -d '' file; do
+    at=$(modified_at "$1/$file") || continue
+    if [ -z "$oldest" ] || [ "$at" -lt "$oldest" ]; then oldest=$at; fi
+  done < <(git -C "$1" diff --name-only -z HEAD 2>/dev/null)
+  [ -n "$oldest" ] || return 0
+  minutes=$((($(date +%s) - oldest) / 60))
+  if [ "$minutes" -lt 120 ]; then echo ", oldest change $minutes min ago"
+  elif [ "$minutes" -lt 2880 ]; then echo ", oldest change $((minutes / 60)) h ago"
+  else echo ", oldest change $((minutes / 1440)) days ago"; fi
+}
+
 # main: what waits for the push, and whether the tree is clean.
 ahead=$(git rev-list --count origin/main..main 2>/dev/null || echo "?")
 dirty=$(git status --porcelain --untracked-files=no | wc -l | tr -d ' ')
 line="main: $ahead commit(s) ahead of origin/main"
-[ "$dirty" -gt 0 ] && line="! $line, $dirty tracked file(s) uncommitted"
+[ "$dirty" -gt 0 ] && line="! $line, $dirty tracked file(s) uncommitted$(oldest_change "$root")"
 echo "$line"
 
 # Worktrees: the build slots stay, anything else is stray.
@@ -29,9 +48,16 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r pat
   branch=$(git -C "$path" branch --show-current 2>/dev/null)
   changes=$(git -C "$path" status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')
   state="${branch:-detached}"
-  [ "$changes" -gt 0 ] && state="$state, $changes uncommitted"
+  [ "$changes" -gt 0 ] && state="$state, $changes uncommitted$(oldest_change "$path")"
   case "$name" in
-    build/wt-[1-4]) echo "slot $name: $state" ;;
+    build/wt-[1-4])
+      # A slot's branch carries the name of the session that took it. Detached, on main or on a
+      # branch named after the slot, nothing says who that is.
+      case "$branch" in
+        "" | main | "$name" | wt-[1-4] | slot-[1-4]) holder="holder unknown" ;;
+        *) holder="held by ${branch##*/}" ;;
+      esac
+      echo "slot $name: $state, $holder" ;;
     *) echo "! stray worktree $name: $state" ;;
   esac
 done

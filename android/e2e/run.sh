@@ -11,6 +11,9 @@
 # Output: $E2E_DATA/runs/<stamp>/ with report.md, junit.xml, maestro.log and the screenshots of
 # every failed step; $E2E_DATA/runs/latest points at it.
 set -uo pipefail
+# A caller run by `bash -s` holds the rest of its own text on this standard input: `adb shell` would
+# swallow it, the exit code printed after a red suite included.
+exec </dev/null
 
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 APP_ID=com.polyforms.shiori.app.e2e

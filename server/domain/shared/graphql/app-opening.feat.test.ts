@@ -178,6 +178,19 @@ describe("the home's opening", () => {
   })
 })
 
+describe('a book page', () => {
+  test('reads its own record, never the library around it', async () => {
+    const [id] = [...fake.snapshot('books').keys()]
+    const first = await request('Book', { id })
+    expect(first.queriedDocs).toBe(0)
+    expect(first.billed).toBeLessThanOrEqual(5)
+
+    const again = await request('Book', { id })
+    expect(again.queriedDocs).toBe(0)
+    expect(again.billed).toBeLessThanOrEqual(2)
+  })
+})
+
 describe("the Actu tab's opening", () => {
   test('reads the library once, in one request rather than seven', async () => {
     const separate = [

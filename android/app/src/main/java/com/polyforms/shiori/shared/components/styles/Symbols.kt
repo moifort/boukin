@@ -356,7 +356,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "download", "arrow.down.to.line" -> Icons.Outlined.Download
     "chart.pie" -> Icons.Outlined.PieChart
     "chart.bar" -> Icons.Outlined.BarChart
-    "doc" -> Icons.Outlined.Description
+    "doc", "doc.questionmark" -> Icons.Outlined.Description
     "tray.2" -> Icons.Outlined.Inventory2
     "star.outline" -> Icons.Outlined.Star
     "book.outlined" -> Icons.Outlined.Book

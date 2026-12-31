@@ -93,6 +93,7 @@ final class ShowcaseDemo {
             let records = reel.record == true
             if records { await startRecording() }
             let clock = ContinuousClock()
+            // never cancelled: nothing holds this task, the last scene ends it
             for (number, scene) in reel.scenes.enumerated() {
                 index = number
                 try? await Task.sleep(for: .seconds(2.5))
@@ -100,6 +101,7 @@ final class ShowcaseDemo {
                 try? await Task.sleep(for: .milliseconds(200))
                 isMarking = false
                 let origin = clock.now
+                // never cancelled: as the loop around it
                 for step in scene.steps {
                     let due = origin + .milliseconds(Int(step.at * 1000))
                     if due > clock.now { try? await Task.sleep(until: due, clock: clock) }

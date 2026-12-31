@@ -15,10 +15,10 @@ enum class AmazonMarketplace(val graphQLName: String, val audibleLabel: String, 
     DE("DE", "audible.de", "amazon.de"),
     IT("IT", "audible.it", "amazon.it"),
     ES("ES", "audible.es", "amazon.es"),
-    CA("CA", "audible.ca", "amazon.ca"),
-    COM_AU("COM_AU", "audible.com.au", "amazon.com.au"),
-    INDIA("IN", "audible.in", "amazon.in"),
-    CO_JP("CO_JP", "audible.co.jp", "amazon.co.jp");
+    CA("CA", "audible.ca", "amazon.ca"), // not a symbol
+    COM_AU("COM_AU", "audible.com.au", "amazon.com.au"), // not a symbol
+    INDIA("IN", "audible.in", "amazon.in"), // not a symbol
+    CO_JP("CO_JP", "audible.co.jp", "amazon.co.jp"); // not a symbol
 
     companion object {
         fun of(name: String): AmazonMarketplace = entries.firstOrNull { it.graphQLName == name } ?: COM
