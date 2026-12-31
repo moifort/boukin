@@ -43,11 +43,11 @@ import kotlinx.coroutines.launch
 
 /**
  * A button that takes away what it belongs to once its choice stands — a page of the home's hero, a
- * large card, a book's page: the eye widens into « Masqué », whose fill drains to say how long is
- * left to take it back; a choice made of "+ Ajouter" fills instead.
+ * large card, a book's page: the eye widens into « Masqué », which the ink fills to say how long is
+ * left to take it back, as it does a choice made of "+ Ajouter".
  */
 data class Hiding(
-    /** False where the row has no room for the word: the fill moves on the round button. */
+    /** False where the row has no room for the word: the ink fills the round button. */
     val showsWord: Boolean = true,
     /**
      * Whether what it belongs to is on screen: the fill only moves under the reader's eyes, and
@@ -58,21 +58,21 @@ data class Hiding(
     val onHidden: () -> Unit,
 )
 
-/** Which way the solid fill goes while the choice can be taken back. */
-enum class LeavingDirection { DRAINS, FILLS }
-
 /** The rest before the fill moves, the button still morphing, then how long it takes. */
 private const val REST_MS = 300L
 private const val MOVE_MS = 4_700
 
 /**
- * The page's ink laid over a glass button, from its leading edge, its label turned over where the
- * ink stands: how much of the five seconds is left to take the choice back. The time only runs
+ * The page's ink laid over a glass button, its label turned over where the ink stands. It fills the
+ * button from its leading edge, « Masqué » as much as the choice made of "+ Ajouter": once it is
+ * full, what the button belongs to leaves. The time only runs
  * while the button is in sight, in the app at the front, and never under TalkBack or Switch
- * Access, whose reader may need longer: what was chosen then leaves with the page.
+ * Access, whose reader may need longer: what was chosen then leaves with the page, and
+ * [standsWhole] says how the button looks meanwhile — a toggle that is on is inked whole, a choice
+ * made stays on glass.
  */
 @Composable
-fun Modifier.leavingFill(isOn: Boolean, direction: LeavingDirection, hiding: Hiding?): Modifier {
+fun Modifier.leavingFill(isOn: Boolean, hiding: Hiding?, standsWhole: Boolean = false): Modifier {
     if (hiding == null) return this
     var isInSight by remember { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -101,7 +101,7 @@ fun Modifier.leavingFill(isOn: Boolean, direction: LeavingDirection, hiding: Hid
         .drawWithContent {
             drawContent()
             val shown = presence.value
-            val part = if (direction == LeavingDirection.DRAINS) 1f - elapsed.value else elapsed.value
+            val part = if (standsWhole && needsTime) 1f else elapsed.value
             if (shown == 0f || part == 0f) return@drawWithContent
             label.record { this@drawWithContent.drawContent() }
             label.colorFilter = ColorFilter.tint(onSolid)

@@ -1,5 +1,9 @@
 package com.polyforms.shiori
 
+import com.polyforms.shiori.features.book.LocalBookPageDesk
+import com.polyforms.shiori.features.book.BookPageDesk
+import com.polyforms.shiori.features.wishlist.WishlistArrivals
+import com.polyforms.shiori.features.scan.ScanDesk
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -51,6 +55,7 @@ import com.polyforms.shiori.shared.platform.NavigationStack
 import com.polyforms.shiori.shared.platform.Navigator
 import com.polyforms.shiori.shared.platform.TabBarFold
 import com.polyforms.shiori.shared.platform.LocalBarFold
+import com.polyforms.shiori.shared.platform.comesDownWithBar
 import com.polyforms.shiori.shared.platform.animatedBarFold
 import com.polyforms.shiori.shared.platform.BottomRoom
 import com.polyforms.shiori.shared.platform.LocalBottomCovered
@@ -149,6 +154,12 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     val navigators = remember { TabSelection.entries.associateWith { Navigator() } }
     val holder = rememberSaveableStateHolder()
     val fold = remember { TabBarFold() }
+    // The books a scan is adding to the wishlist, floating over every tab.
+    val arrivals = remember { WishlistArrivals() }
+    // The scan open, the reviews put away and the books just added.
+    val desk = remember { ScanDesk() }
+    // The book pages put away, and the one taken up again.
+    val pages = remember { BookPageDesk() }
     val opened = remember { mutableStateSetOf(TabSelection.HOME) }
     var backgroundedAt by remember { mutableStateOf<Instant?>(null) }
 
@@ -159,7 +170,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         backgroundedAt = null
     }
 
-    CompositionLocalProvider(LocalAppRouter provides router) {
+    CompositionLocalProvider(LocalAppRouter provides router, LocalBookPageDesk provides pages) {
     PlayerHost {
     val player = LocalAudiblePlayer.current
     val presentation = LocalPlayerPresentation.current
@@ -167,6 +178,7 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         MainActivity.widgetRoutes.collectOnce { route ->
             router.homeRoute = null
             presentation?.isOpen = false
+            pages.putAwayOpen()
             when {
                 route.destination == "pile" -> {
                     navigators.getValue(TabSelection.LIBRARY).popToRoot()
@@ -198,8 +210,18 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
         }
         PushRegistrar.refreshRegistration()
     }
-    LaunchedEffect(Unit) { PushRegistrar.openNews.collectOnce { router.selectedTab = TabSelection.NEWS } }
-    LaunchedEffect(Unit) { PushRegistrar.openLibrary.collect { router.selectedTab = TabSelection.LIBRARY } }
+    LaunchedEffect(Unit) {
+        PushRegistrar.openNews.collectOnce {
+            pages.putAwayOpen()
+            router.selectedTab = TabSelection.NEWS
+        }
+    }
+    LaunchedEffect(Unit) {
+        PushRegistrar.openLibrary.collect {
+            pages.putAwayOpen()
+            router.selectedTab = TabSelection.LIBRARY
+        }
+    }
     var goodreadsFile by remember { mutableStateOf<android.net.Uri?>(null) }
     LaunchedEffect(Unit) {
         MainActivity.goodreadsFiles.collectOnce { goodreadsFile = it }
@@ -219,10 +241,11 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
     // One spring for the bar's fold, shared by the bar, the capsule riding it and the player
     // shrinking back into that capsule.
     val barFold = animatedBarFold(fold.isMinimized)
+    val accessoryHeight = if (accessory != null) PlayerAccessoryHeight else null
     // What the bar and the title playing cover, handed to every page beneath for its foot.
     val covered = BottomRoom.covered(
         navigation = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-        accessory = if (accessory != null) PlayerAccessoryHeight else null,
+        accessory = accessoryHeight,
     )
     CompositionLocalProvider(LocalBottomCovered provides covered) {
     Box(Modifier.fillMaxSize().nestedScroll(fold.connection)) {
@@ -286,12 +309,14 @@ fun ContentView(router: AppRouter = remember { AppRouter() }, widgetOwner: Strin
             }
         }
         // The shelf books the AI is bringing in, counted over the tab bar whatever tab is open.
-        Box(Modifier.matchParentSize().zIndex(3f)) {
+        Box(Modifier.matchParentSize().zIndex(3f).comesDownWithBar(accessoryHeight, barFold)) {
             GeneratingPillHost(com.polyforms.shiori.features.scan.AIImport.isRunning, com.polyforms.shiori.features.scan.AIImport.label)
         }
+        // Over the tab bar, or over the player's pill while it sits on the bar.
+        ArrivalFloat(arrivals, desk, pages, Modifier.align(Alignment.BottomEnd).zIndex(3f).comesDownWithBar(accessoryHeight, barFold)) { page -> router.openLibrary(LibraryRequest(opens = page)) }
     }
     }
-        AddBookFlow(router)
+        AddBookFlow(router, desk, pages, arrivals)
         FriendsOverlays(router)
         CompositionLocalProvider(LocalBarFold provides barFold) {
             PlayerOverlay { bookId -> navigators.getValue(router.selectedTab).push { BookScreen(bookId) } }

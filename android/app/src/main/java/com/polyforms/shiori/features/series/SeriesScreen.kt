@@ -1,8 +1,9 @@
 package com.polyforms.shiori.features.series
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.MainScope
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
-import com.polyforms.shiori.features.series.components.pages.AnnexVolumePage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import com.polyforms.shiori.features.series.components.pages.SeriesAction
 import com.polyforms.shiori.features.series.components.pages.SeriesEditSheet
 import com.polyforms.shiori.features.series.components.pages.SeriesPage
 import com.polyforms.shiori.features.series.components.pages.VolumeCountSheet
+import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.components.atoms.AsyncToolbarButton
@@ -61,6 +63,8 @@ fun SeriesScreen(
     val navigator = currentNavigator
     var sheet by remember { mutableStateOf<SeriesSheet?>(null) }
     var merged by remember { mutableStateOf(false) }
+    // An annex added outlives the page it was asked from, and this one once it is put away.
+    val additions = remember { MainScope() }
 
     LaunchedEffect(seriesId) {
         viewModel.load()
@@ -70,6 +74,11 @@ fun SeriesScreen(
     ReloadsOnWideChange {
         viewModel.load()
         viewModel.loadReleases()
+    }
+
+    // The reader's own copy of a volume the friend lacks.
+    fun open(copy: Book) = navigator.push(onPop = { scope.launch { viewModel.load() } }) {
+        BookScreen(copy.id, onChanged = { scope.launch { viewModel.load() } }, onDeleted = { scope.launch { viewModel.load() } }, seed = copy)
     }
 
     DiscoveryTipHost(listOf(DiscoveryTip.SERIES), Modifier.background(Shiori.colors.groupedBackground)) {
@@ -104,13 +113,12 @@ fun SeriesScreen(
                 SeriesAction.EditGenre -> sheet = SeriesSheet.GENRE
                 is SeriesAction.SetFollowed -> viewModel.setFollowed(action.followed)
                 is SeriesAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
-                is SeriesAction.OpenAnnounced -> viewModel.announcedSaga?.let { saga -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga = false) } }
-                // Nothing to wait for once a choice is made: the page closes at once and the
-                // volume takes its place among the reader's behind it.
-                is SeriesAction.OpenAnnex -> navigator.push {
-                    AnnexVolumePage(action.annex) { status, format ->
-                        navigator.pop()
-                        viewModel.add(action.annex.volume, action.annex.author, format, status)
+                is SeriesAction.OpenAnnounced -> viewModel.copyOf(action.volume)?.let(::open) ?: viewModel.announcedSaga?.let { saga ->
+                    navigator.push(onPop = { scope.launch { viewModel.load() } }) { AnnouncedVolumeScreen(saga, action.volume, linksToSaga = false) }
+                }
+                is SeriesAction.OpenAnnex -> viewModel.copyOf(action.annex.volume)?.let(::open) ?: navigator.push {
+                    AnnexVolumeScreen(action.annex) { status, format, hidden ->
+                        additions.async { viewModel.add(action.annex.volume, action.annex.author, format, status, hidden) }.await()
                     }
                 }
                 is SeriesAction.Add -> viewModel.add(action.volume, action.author, action.format, action.status)

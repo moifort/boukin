@@ -141,9 +141,7 @@ export const ReadingYearType = builder.objectRef<ReadingYear>('ReadingYear').imp
     count: t.exposeInt('count', { description: 'Every book finished that year.' }),
     books: t.field({
       type: [DashboardBookType],
-      description:
-        'The books finished that year, the last finished first, sixty-three at most: ' +
-        'what the page draws. `count` says how many more there are.',
+      description: 'Every book finished that year, the last finished first.',
       resolve: (year) => year.books,
     }),
   }),

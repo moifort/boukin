@@ -74,8 +74,11 @@ struct FriendWishPage: View {
             onOpenLacking: onOpenSagaLacking,
             onChooseCover: onChooseCover
         )
+        // Drawn below instead, left of the friend's name.
+        .environment(\.putAwayPage, nil)
         // Whose list it is, in the bar, as a friend's book page says whose book it is.
         .toolbar {
+            PutAwayToolbarItem(standsApart: true)
             ToolbarItem(placement: .topBarTrailing) {
                 FriendToolbarTag(name: friendName, avatar: friendAvatar, onOpen: onOpenFriend)
                     .accessibilityElement(children: .ignore)

@@ -36,6 +36,7 @@ android {
         buildConfigField("String", "USER_AGENT_PRODUCT", "\"Shiori\"")
         // A build that only tests the app: it reports no analytics, whatever its build type.
         buildConfigField("boolean", "TEST_BUILD", "false")
+        manifestPlaceholders["sentryMappingUuid"] = ""
         buildConfigField("String", "SENTRY_DSN", "\"${System.getenv("SHIORI_SENTRY_DSN") ?: ""}\"")
         buildConfigField(
             "String",
@@ -60,6 +61,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            manifestPlaceholders["sentryMappingUuid"] = System.getenv("SHIORI_SENTRY_MAPPING_UUID") ?: ""
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (System.getenv("SHIORI_UPLOAD_KEYSTORE") != null) {
                 signingConfig = signingConfigs.getByName("upload")
@@ -80,6 +82,7 @@ android {
         // the debug key so it installs over a debug build without losing the account.
         create("benchmark") {
             initWith(getByName("release"))
+            manifestPlaceholders["sentryMappingUuid"] = ""
             signingConfig = signingConfigs.getByName("debug")
             buildConfigField("boolean", "TEST_BUILD", "true")
             matchingFallbacks += "release"
@@ -92,8 +95,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     // Android Lint runs before every commit and in CI; an error fails the build. No baseline:
@@ -116,7 +119,7 @@ android {
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(25)
 }
 
 // `-Pshiori.composeReports=true` writes the Compose compiler's stability and skippability

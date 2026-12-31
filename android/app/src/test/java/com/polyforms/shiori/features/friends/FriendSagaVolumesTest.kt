@@ -2,13 +2,16 @@ package com.polyforms.shiori.features.friends
 
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.SeriesMembership
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.Volume
 import com.polyforms.shiori.shared.VolumeKind
+import com.polyforms.shiori.shared.copyOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,6 +80,30 @@ class FriendSagaVolumesTest {
     fun aVolumeOffTheSpineClosesTheRow() {
         val row = page { FriendSagaShelf(listOf(numbered(1), numbered(7)), spine) }.sagaVolumes
         assertEquals("kkc-7", row.last().id)
+    }
+
+    private fun lacking(number: Int, title: String = "T$number") = DiscoveredVolume(number, title, null, null, null)
+
+    @Test
+    fun aVolumeTheFriendLacksOpensItsOwnPage() {
+        val opened = page { FriendSagaShelf((1..3).map(::numbered), spine) }.destinationOfLacking(lacking(4))
+        val volume = (opened as FriendLackingVolume.Unowned).volume
+        assertEquals(4, volume.volume.number)
+        assertEquals("kkc", volume.saga.series.seriesId)
+    }
+
+    @Test
+    fun aVolumeTheFriendLacksOpensTheReadersCopy() {
+        val held = numbered(2).copy(id = "mine-2")
+        val opened = page { FriendSagaShelf(spine = spine, mine = listOf(held)) }.destinationOfLacking(lacking(2))
+        assertEquals(FriendLackingVolume.Mine(held), opened)
+    }
+
+    @Test
+    fun aRecordingIsNotTheCopyOfAPrintedVolume() {
+        val heard = numbered(2).copy(format = BookFormat.AUDIOBOOK)
+        assertNull(listOf(heard).copyOf(lacking(2), heard = false))
+        assertEquals(heard, listOf(heard).copyOf(lacking(2), heard = true))
     }
 
     @Test

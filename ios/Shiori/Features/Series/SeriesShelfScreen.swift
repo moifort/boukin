@@ -67,6 +67,7 @@ struct SetAsideSeriesScreen: View {
         .scrollAwayBar(String(localized: "Non suivies"))
         .pushesDetail(item: $openSeries) { SeriesScreen(seriesId: $0.id, opening: $0.opening) }
         .task { await viewModel.loadOnAppear() }
+        .reloadsOnDataChange { await viewModel.load() }
     }
 }
 

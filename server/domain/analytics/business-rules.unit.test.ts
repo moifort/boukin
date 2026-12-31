@@ -20,7 +20,6 @@ import {
   sharedShelfTodayOf,
   subgenreKeyOf,
   VIEW_VERSION,
-  YEAR_COVERS_SHOWN,
 } from '~/domain/analytics/business-rules'
 import { LocalDate, TimeZone } from '~/domain/analytics/primitives'
 import type { Finish } from '~/domain/analytics/types'
@@ -1508,16 +1507,16 @@ describe('the years of reading the statistics page draws', () => {
     expect(years.map((entry) => entry.year)).toEqual([2026, 2022])
   })
 
-  test('counts a big year whole but keeps only the covers the page draws', () => {
-    const books = Array.from({ length: YEAR_COVERS_SHOWN + 5 }, (_, index) =>
+  test('keeps every book of a big year', () => {
+    const books = Array.from({ length: 150 }, (_, index) =>
       book(`b${index}`, { finishedAt: new Date(Date.UTC(2026, 0, 1 + index, 10)) }),
     )
 
     const [year] = readingYearsOf(books, paris)
 
-    expect(year?.count).toBe(YEAR_COVERS_SHOWN + 5)
-    expect(year?.books).toHaveLength(YEAR_COVERS_SHOWN)
-    expect(year?.books[0]?.id).toBe(BookId(`b${YEAR_COVERS_SHOWN + 4}`))
+    expect(year?.count).toBe(150)
+    expect(year?.books).toHaveLength(150)
+    expect(year?.books[0]?.id).toBe(BookId('b149'))
   })
 
   test('carries the verdict an enlarged year draws, no rating for a book without one', () => {

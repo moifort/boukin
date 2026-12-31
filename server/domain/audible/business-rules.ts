@@ -33,6 +33,7 @@ import type { WatchedSaga } from '~/domain/discovery/types'
 import type { PublicRating } from '~/domain/public-rating/types'
 import { isAudioSeries, seriesKeyOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import type { SagaKey, VolumeNumber as VolumeNumberValue } from '~/domain/series/types'
+import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle, Year } from '~/domain/shared/primitives'
 import { titleWithoutSaga, withoutEditionMention } from '~/domain/shared/saga-title'
@@ -158,38 +159,20 @@ export const bookFrom = (importable: ImportableBook): NewBook => ({
 export const publicRatingOf = (item: AudibleItem): PublicRating | undefined => {
   const overall = item.rating?.overallDistribution
   if (!overall || overall.numRatings <= 0 || overall.averageRating <= 0) return undefined
-  return { stars: Math.round(overall.averageRating * 10) / 10, count: overall.numRatings }
+  return {
+    stars: Math.round(overall.averageRating * 10) / 10,
+    count: overall.numRatings,
+    source: 'audible',
+  }
 }
 
-/** The roles Audible tags inside a contributor's own name, as they reach us.
- *
- *  English on most marketplaces, the local language on some — which is why this
- *  is a short list and not one suffix. */
-const TRANSLATOR_ROLE =
-  /\s*[-\u2013\u2014]\s*(translator|traducteur|traduction|\u00fcbersetzer|traduttore|traductor|tradutor)\.?\s*$/i
-
-/** Who actually wrote it.
- *
- *  Audible files every contributor under `authors` and tags the role in the name
- *  itself — "Danusia Stok - translator" — so a translated novel arrives with a
- *  second author who never wrote a word of it, the word "translator" showing on
- *  the book screen. Shiori has nowhere to record a translator, so the credit is
- *  dropped rather than shelved as an author.
- *
- *  When every credit is a translator, the stripped names are kept instead: a
- *  title Audible credits to its translator alone would otherwise lose its author
- *  line and, with it, its place in a saga — `seriesMembershipOf` keys on the
- *  first author, and no author means no key. */
-const authorsOf = (item: AudibleItem): AuthorNameValue[] => {
-  const credits = (item.authors ?? []).map((author) => ({
-    name: author.replace(TRANSLATOR_ROLE, '').trim(),
-    translated: TRANSLATOR_ROLE.test(author),
-  }))
-  const wrote = credits.filter((credit) => !credit.translated)
-  return (wrote.length > 0 ? wrote : credits)
-    .map((credit) => optionally(credit.name, AuthorName))
+/** Who actually wrote it. Audible files every contributor under `authors`
+ *  and tags the role in the name itself: `authorsAmongCredits` keeps the
+ *  authors, or the names without their role when nobody else is credited. */
+const authorsOf = (item: AudibleItem): AuthorNameValue[] =>
+  authorsAmongCredits(item.authors ?? [])
+    .map((name) => optionally(name, AuthorName))
     .filter(isPresent)
-}
 
 /** How far into a title the player must have stopped for the reader to be in
  *  it. A position of a minute or two is a title opened by curiosity — a sample,
@@ -405,7 +388,7 @@ export const audibleLinksFor = (
   const byShelfKey = new Map<string, AudibleAsinValue>()
   for (const item of items) {
     const asin = optionally(item.asin, AudibleAsin)
-    if (asin && item.title) byShelfKey.set(shelfKeyOf(item.title, item.authors?.[0]), asin)
+    if (asin && item.title) byShelfKey.set(shelfKeyOf(item.title, authorsOf(item)[0]), asin)
   }
   const taken = new Set<string>(
     books.flatMap((book) => (book.audibleAsin ? [book.audibleAsin] : [])),

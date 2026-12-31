@@ -7,6 +7,7 @@ struct WishScreen: View {
     private let coverClient: ReleaseCoverClient
     @State private var choosesCover = false
     @State private var openedFromSaga: ReleaseSagaDestination?
+    @State private var editsRecommendation = false
     @State private var openedRecommender: Recommender?
     @State private var portrait: RecommenderPortrait
     @State private var viewModel: WishViewModel
@@ -30,6 +31,15 @@ struct WishScreen: View {
         _viewModel = State(initialValue: WishViewModel(wish: wish, client: client, discover: discover))
     }
 
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        coverClient = page.coverClient
+        _portrait = State(initialValue: page.portrait)
+        _viewModel = State(initialValue: page.viewModel)
+    }
+
     var body: some View {
         WishPage(
             wish: viewModel.wish,
@@ -41,7 +51,8 @@ struct WishScreen: View {
             onAdd: { status, hidden in if await viewModel.add(status: status, hidden: hidden) { dismiss() } },
             onRemove: { if await viewModel.remove() { dismiss() } },
             onChooseCover: { choosesCover = true },
-            sagaVolumes: viewModel.saga.volumes,
+            onEditRecommendation: { editsRecommendation = true },
+            sagaVolumes: viewModel.saga.volumes(drawing: viewModel.shown),
             isCataloguingSaga: viewModel.saga.isCataloguing,
             sagaCurrentId: viewModel.saga.currentId,
             onOpenSaga: { openedFromSaga = viewModel.saga.destination.map { .saga($0) } },
@@ -51,11 +62,18 @@ struct WishScreen: View {
             recommenderPortrait: portrait.url,
             onOpenRecommender: { openedRecommender = $0.resolved(among: Recommender.friendsKept) }
         )
+        .putsAway("wish-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .opensRecommender($openedRecommender, portrait: portrait)
-        .task { await portrait.load(name: viewModel.wish.recommender?.accountName) }
-        .task { known?.recognize([viewModel.wish.recommendedBy]) }
+        .task(id: viewModel.wish.recommender) {
+            known?.recognize([viewModel.wish.recommendedBy])
+            await portrait.load(name: viewModel.wish.recommender?.accountName)
+        }
+        .sheet(isPresented: $editsRecommendation) {
+            RecommendationSheet(current: viewModel.wish.recommendation, onSave: viewModel.setRecommendation)
+        }
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
+        .reloadsOnWideChange { await viewModel.saga.refresh() }
         .releaseSagaDestinations($openedFromSaga, saga: viewModel.saga)
         .releaseCoverPicker(
             isPresented: $choosesCover,

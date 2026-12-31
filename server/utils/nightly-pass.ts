@@ -1,5 +1,7 @@
-import type { createLogger } from '~/system/logger'
+import { createLogger } from '~/system/logger'
 import { withRequestCacheScope } from '~/system/request-cache'
+
+const log = createLogger('nightly-pass')
 
 /** How long a nightly run may spend before it stops and leaves the rest for
  *  tomorrow.
@@ -29,7 +31,8 @@ export type NightlyPassRun = {
 
 type NightlyPassOptions<Reader> = {
   /** One reader's pass: `true` when it synced, `false` when there was nothing
-   *  to sync. A throw counts as a failure and is handed to `onFailure`. */
+   *  to sync. A throw counts as a failure and is handed to `onFailure`, whose own
+   *  throw is logged and stepped over: the readers left still get their pass. */
   syncOne: (reader: Reader) => Promise<boolean>
   onFailure: (reader: Reader, error: unknown) => Promise<void> | void
   budgetMs: number
@@ -73,7 +76,14 @@ export const passOverReaders = async <Reader>(
         if (await withRequestCacheScope(() => syncOne(reader))) synced += 1
       } catch (error) {
         failed += 1
-        await onFailure(reader, error)
+        try {
+          await onFailure(reader, error)
+        } catch (unhandled) {
+          log.error('a reader’s failure could not be recorded', {
+            error: unhandled,
+            userId: reader,
+          })
+        }
       }
     }
   }

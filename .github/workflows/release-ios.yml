@@ -98,9 +98,9 @@ jobs:
   # review (auto-release on approval). No Xcode needed — runs on Linux. Tag pushes only;
   # a manual workflow_dispatch stops after upload so it can be submitted by hand.
   #
-  # The App Store panels are uploaded from the Mac before the tag
-  # (bun scripts/upload-appstore-panels.ts): a version without them is refused, so this
-  # job checks they are there before submitting rather than learn it from App Review.
+  # The App Store panels of docs/screenshots/appstore/ go up from here, before the
+  # submission: a version without them is refused, and one in review takes no new ones.
+  # They are made on the Mac, on request, and committed.
   submit:
     name: 🍎 iOS submit
     needs: [version, ios-checks, release]
@@ -192,9 +192,10 @@ jobs:
           bun-version-file: .bun-version
         if: env.SUBMIT == 'true'
 
-      - name: Refuse a version without its App Store panels
+      # Opens the version when the store has none to edit, then counts what it holds.
+      - name: Upload the App Store panels
         if: env.SUBMIT == 'true'
-        run: bun scripts/upload-appstore-panels.ts --check
+        run: APP_VERSION="$MARKETING" bun scripts/upload-appstore-panels.ts
 
       - name: Answer the age rating
         if: env.SUBMIT == 'true'

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.shared.components.styles
 
+import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -9,7 +10,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.automirrored.outlined.FormatAlignLeft
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Replay30
@@ -40,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ArrowCircleRight
 import androidx.compose.material.icons.filled.ArrowCircleUp
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -49,6 +54,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Email
@@ -57,8 +63,10 @@ import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forest
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Map
@@ -158,6 +166,7 @@ import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.StarHalf
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SportsScore
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tag
@@ -269,8 +278,10 @@ fun Symbol(name: String): ImageVector = when (name) {
     "crown.fill" -> Icons.Filled.WorkspacePremium
     "building.2" -> Icons.Outlined.Business
     "building.2.fill" -> Icons.Filled.Business
+    "building.columns" -> Icons.Outlined.AccountBalance
     "building.columns.fill" -> Icons.Filled.AccountBalance
     "arrow.clockwise" -> Icons.Outlined.Refresh
+    "pip.enter" -> Icons.Outlined.PictureInPictureAlt
     "arrow.counterclockwise" -> SymbolDrawings.arrowCounterclockwise
     "arrow.triangle.2.circlepath" -> Icons.Outlined.Sync
     "arrow.triangle.merge" -> Icons.AutoMirrored.Outlined.CallMerge
@@ -285,11 +296,16 @@ fun Symbol(name: String): ImageVector = when (name) {
     "text.bubble" -> Icons.Outlined.ChatBubbleOutline
     "text.quote" -> Icons.Outlined.FormatQuote
     "square.grid.3x3" -> Icons.Outlined.GridView
+    "square.grid.2x2.fill" -> Icons.Filled.GridView
+    "square.grid.4x3.fill" -> Icons.Filled.Apps
     "person", "person.fill" -> Icons.Outlined.Person
     "person.crop.circle" -> Icons.Outlined.AccountCircle
     "person.crop.circle.fill" -> Icons.Filled.AccountCircle
     "key.fill" -> Icons.Filled.Key
     "ipad" -> Icons.Outlined.TabletAndroid
+    "iphone" -> Icons.Outlined.Smartphone
+    "sun.max.fill" -> Icons.Filled.LightMode
+    "circle.lefthalf.filled" -> Icons.Filled.Contrast
     "exclamationmark.triangle" -> Icons.Outlined.Warning
     "exclamationmark.triangle.fill" -> Icons.Filled.Warning
     "exclamationmark.circle" -> Icons.Outlined.ErrorOutline
@@ -329,7 +345,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "bolt" -> Icons.Outlined.Bolt
     "banknote.fill" -> Icons.Filled.Payments
     "balloon.fill" -> Icons.Filled.Celebration
-    "feedback.kind" -> Icons.Outlined.Feedback
+    "feedback.kind", "exclamationmark.bubble" -> Icons.Outlined.Feedback
     "photo.stack", "rectangle.stack" -> Icons.Outlined.Collections
     "image" -> Icons.Outlined.Image
     "flag" -> Icons.Outlined.Flag
@@ -340,7 +356,7 @@ fun Symbol(name: String): ImageVector = when (name) {
     "download", "arrow.down.to.line" -> Icons.Outlined.Download
     "chart.pie" -> Icons.Outlined.PieChart
     "chart.bar" -> Icons.Outlined.BarChart
-    "doc" -> Icons.Outlined.Description
+    "doc", "doc.questionmark" -> Icons.Outlined.Description
     "tray.2" -> Icons.Outlined.Inventory2
     "star.outline" -> Icons.Outlined.Star
     "book.outlined" -> Icons.Outlined.Book
@@ -363,6 +379,8 @@ fun Symbol(name: String): ImageVector = when (name) {
     "hand.tap" -> Icons.Outlined.TouchApp
     "cart.fill" -> Icons.Filled.ShoppingCart
     "moon" -> Icons.Outlined.Bedtime
+    "moon.fill" -> Icons.Filled.Bedtime
+    "text.alignleft" -> Icons.AutoMirrored.Outlined.FormatAlignLeft
     "person.badge.minus" -> Icons.Outlined.PersonRemove
     "shield" -> Icons.Outlined.Shield
     "text.line.first.and.arrowtriangle.forward" -> Icons.AutoMirrored.Outlined.PlaylistPlay

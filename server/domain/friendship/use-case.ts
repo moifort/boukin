@@ -774,14 +774,13 @@ export namespace FriendshipUseCase {
       }
     }
     const unowned = markedBy(() => false)
-    const [books, sagas, catalogue] = await Promise.all([
+    const [books, sagas, portraits] = await Promise.all([
       withEditionCovers(picks.books.map((pick) => pick.item)),
       Promise.all(
         picks.sagas.map((pick) => withEditionCovers(inReadingOrder(pick.item.books).slice(0, 1))),
       ),
-      AuthorQuery.byKeys(picks.authors.map((pick) => pick.item.key)),
+      AuthorQuery.portraitsOf(picks.authors.map((pick) => pick.item.key)),
     ])
-    const portraits = new Map(catalogue.map((author) => [author.key, author.portraitUrl]))
     const shownBooks = unowned(books)
     return {
       books: picks.books.flatMap((pick, index) => {

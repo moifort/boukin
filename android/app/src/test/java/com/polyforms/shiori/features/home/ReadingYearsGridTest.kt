@@ -24,7 +24,9 @@ class ReadingYearsGridTest {
     }
 
     @Test
-    fun `the second year is always there`() {
+    fun `a year past eighty fills the page alone`() {
+        assertEquals(1, ReadingYearsLayout.shownCount(years(150, 20, 5), 1))
+        assertEquals(3, ReadingYearsLayout.shownCount(years(150, 20, 5), 2))
         assertEquals(2, ReadingYearsLayout.shownCount(years(63, 63, 10), 1))
         assertEquals(3, ReadingYearsLayout.shownCount(years(63, 63, 10), 2))
     }
@@ -52,6 +54,22 @@ class ReadingYearsGridTest {
         assertFalse(ReadingYearsLayout.needsReveal(2026, enlarged = 2025, headerOnScreen = true))
         assertTrue(ReadingYearsLayout.needsReveal(2025, enlarged = 2026, headerOnScreen = true))
         assertTrue(ReadingYearsLayout.needsReveal(2026, enlarged = 2026, headerOnScreen = false))
+    }
+
+    @Test
+    fun `the second tap of a double tap is not one`() {
+        assertFalse(ReadingYearsLayout.isTap(now = 1_200, lastChange = 1_000))
+        assertFalse(ReadingYearsLayout.isTap(now = 1_350, lastChange = 1_000))
+        assertTrue(ReadingYearsLayout.isTap(now = 1_351, lastChange = 1_000))
+    }
+
+    @Test
+    fun `a year draws the covers the page came near, whole rows`() {
+        // Rows of 60 and a gap of 6: the third one starts at 132.
+        assertEquals(27, ReadingYearsLayout.coversReached(133f, 9, 40f, 6f))
+        assertEquals(18, ReadingYearsLayout.coversReached(132f, 9, 40f, 6f))
+        assertEquals(0, ReadingYearsLayout.coversReached(-20f, 9, 40f, 6f))
+        assertEquals(0, ReadingYearsLayout.coversReached(800f, 9, 0f, 6f))
     }
 
     @Test

@@ -54,6 +54,12 @@ final class SharedRequests: @unchecked Sendable {
         }
     }
 
+    /// A write landed: a request on its way may answer from before it, so the
+    /// next one asked goes to the server. Those already waiting keep theirs.
+    func startAfresh() {
+        lock.withLock { running = [:] }
+    }
+
     /// One caller fewer: the last one gone calls the request off, and a caller
     /// arriving after it starts a new one rather than joining a cancelled task.
     private func leave(_ entry: Entry) {

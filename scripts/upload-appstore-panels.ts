@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
 /**
  * Uploads the App Store panels of docs/screenshots/appstore/<lang>/ to the editable
- * version of the app, one language at a time. Run from the Mac, before the
- * release tag: a version in review refuses new screenshots.
+ * version of the app, one language at a time. The release workflow runs it before the
+ * submission: a version in review refuses new screenshots. APP_VERSION names the version
+ * to open when the store has no editable one.
  *
  * It replaces rather than adds: the 6.9" set of each locale is emptied first, the
  * panels go up in filename order, and the run ends by counting what the store
@@ -10,7 +11,7 @@
  * Vinarium panel up twice, on a run it reported as green.
  *
  *   bun scripts/upload-appstore-panels.ts           # upload
- *   bun scripts/upload-appstore-panels.ts --check   # count only: what the release runs
+ *   bun scripts/upload-appstore-panels.ts --check   # count only
  */
 import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
@@ -33,7 +34,7 @@ const DISPLAY_TYPE = 'APP_IPHONE_67'
 /** The App Store locales the listing is written in, by capture language. */
 const LOCALES: Record<string, string> = { fr: 'fr-FR', en: 'en-US' }
 
-type Screenshot = { fileName: string }
+type Screenshot = { fileName: string; assetDeliveryState?: { state: string } }
 
 const panelsOf = async (language: string) => {
   const directory = join(import.meta.dir, '..', 'docs', 'screenshots', 'appstore', language)
@@ -95,8 +96,21 @@ const upload = async (setId: string, path: string) => {
   return reserved.data.id
 }
 
+/** Apple processes a panel after its upload, and refuses a submission that comes sooner. */
+const processed = async (setId: string) => {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const panels = (await screenshotsIn(setId)).map(({ attributes }) => attributes)
+    const failed = panels.filter((p) => p.assetDeliveryState?.state === 'FAILED')
+    if (failed.length > 0)
+      throw new Error(`Refused by the store: ${failed.map((p) => p.fileName).join(', ')}`)
+    if (panels.every((p) => p.assetDeliveryState?.state === 'COMPLETE')) return
+    await Bun.sleep(10_000)
+  }
+  throw new Error('The store has not processed the panels after ten minutes')
+}
+
 const checkOnly = process.argv.includes('--check')
-const version = await editableVersion()
+const version = await editableVersion(checkOnly ? undefined : process.env.APP_VERSION)
 console.log(`Version ${version.attributes.versionString} (${version.attributes.appStoreState})`)
 
 const localizations = await api<Collection<{ locale: string }>>(
@@ -135,12 +149,13 @@ for (const [language, locale] of Object.entries(LOCALES)) {
     throw new Error(
       `${locale}: ${names.length} screenshots on the store for ${panels.length} panels`,
     )
+  await processed(setId)
   console.log(`${locale}: ${names.join(' ')}`)
 }
 
 if (missing) {
   console.error(
-    'The version does not hold its panels: run `bun scripts/upload-appstore-panels.ts` from the Mac before tagging.',
+    'The version does not hold its panels: run `bun scripts/upload-appstore-panels.ts`.',
   )
   process.exit(1)
 }

@@ -594,6 +594,14 @@ describe('settling the tester check of the requests of an opening', () => {
     expect(testerCalls).toBe(1)
   })
 
+  test('a request that names no email settles nothing for the one that does', async () => {
+    testerEmails = ['reader@example.com']
+    await EntitlementUseCase.settleTestFlightTester(user('u1'), undefined, now)
+    startFakeRequest()
+    await settle()
+    expect(await EntitlementQuery.planOf(user('u1'))).toBe('premium')
+  })
+
   test('is asked again once the few minutes are over, and for another account at once', async () => {
     await settle()
     startFakeRequest()
@@ -725,6 +733,17 @@ describe('a TestFlight tester signing in', () => {
     await EntitlementUseCase.checkTestFlightTester(user('u2'), 'b@example.com', now)
 
     expect(fake.snapshot('premium-grants').size).toBe(0)
+  })
+
+  test('takes the grant back once the sign-in names no email', async () => {
+    testerEmails = ['reader@example.com']
+    await EntitlementUseCase.checkTestFlightTester(user('u1'), 'reader@example.com', now)
+
+    await EntitlementUseCase.checkTestFlightTester(user('u1'), undefined, later(1))
+
+    startFakeRequest()
+    expect(await EntitlementQuery.planOf(user('u1'))).toBe('free')
+    expect(testerCalls).toBe(1)
   })
 
   test('keeps the last answer when App Store Connect fails', async () => {

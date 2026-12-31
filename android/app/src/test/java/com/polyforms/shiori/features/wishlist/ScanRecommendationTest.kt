@@ -1,11 +1,13 @@
 package com.polyforms.shiori.features.wishlist
 
 import com.apollographql.apollo.api.Optional
+import com.apollographql.apollo.api.getOrNull
 import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.features.book.graphQL
+import com.polyforms.shiori.features.book.wordsOnTheList
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookRecommendation
-import com.polyforms.shiori.shared.L
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,13 +26,25 @@ class ScanRecommendationTest {
         assertEquals(Optional.Absent, AwaitedApi.scannedInput(anonymous).recommenderName)
     }
 
+    @Test fun onlyTheWordsTypedInTheReviewGoAsARecommendation() {
+        val nobody: BookRecommendation? = null
+        assertEquals(Optional.Absent, nobody.wordsOnTheList)
+        assertEquals(Optional.Absent, BookRecommendation("@reader").wordsOnTheList)
+        val sent = BookRecommendation("@reader", "Read this").wordsOnTheList.getOrNull()
+        assertEquals(Optional.Present("@reader"), sent?.recommenderName)
+        assertEquals(Optional.Present("Read this"), sent?.comment)
+        // Null is said, to forget the one there.
+        assertEquals(Optional.Present(null), nobody.graphQL)
+    }
+
     @Test fun wishesCreditScansAndFriendsButKeepOtherSourceCaptions() {
         assertEquals("@reader", scan.recommendedBy)
-        assertEquals(L("Liste d'envies · conseillé par %@", "@reader"), scan.originLine)
+        // Their bubble under "Commentaires" says it.
+        assertNull(scan.originLine)
         assertEquals("Alex", scan.copy(origin = Wish.Origin.FRIEND, originLabel = "Alex").recommendedBy)
         val anonymous = scan.copy(originLabel = null)
         assertNull(anonymous.recommendedBy)
-        assertEquals(L("Liste d'envies · %@", anonymous.originCaption), anonymous.originLine)
+        assertEquals(anonymous.originCaption, anonymous.originLine)
         assertNull(scan.copy(origin = Wish.Origin.AWARD, originLabel = "Hugo").recommendedBy)
     }
 }

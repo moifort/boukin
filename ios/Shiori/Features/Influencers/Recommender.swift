@@ -44,7 +44,8 @@ extension Wish {
     /// friend the wish no longer knows.
     var recommender: Recommender? {
         guard let recommendedBy else { return nil }
-        guard origin == .friend else { return .account(name: recommendedBy) }
+        // A name the reader wrote is not the friend the wish came from.
+        guard origin == .friend, recommendation?.recommenderName == nil else { return .account(name: recommendedBy) }
         return friendId.map { .friend(FriendPageDestination(friendId: $0, name: recommendedBy, avatar: .initials)) }
     }
 }
@@ -54,7 +55,7 @@ extension AwaitedEdition {
     /// awaited from, else whom the scan's review named.
     var recommender: Recommender? {
         guard let recommendedBy else { return nil }
-        guard source == .friend else { return .account(name: recommendedBy) }
+        guard source == .friend, recommendation?.recommenderName == nil else { return .account(name: recommendedBy) }
         return .friend(FriendPageDestination(friendId: ownerId, name: recommendedBy, avatar: .initials))
     }
 }

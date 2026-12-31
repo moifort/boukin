@@ -1,5 +1,9 @@
 package com.polyforms.shiori.features.friends
 
+import kotlinx.coroutines.MainScope
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
+import com.polyforms.shiori.features.book.PutsAway
+import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
 import com.polyforms.shiori.features.series.SeriesOpening
@@ -16,21 +20,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.polyforms.shiori.features.authors.AuthorScreen
+import com.polyforms.shiori.features.book.BookScreen
+import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
+import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.EditionOffer
 import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.discover.SagaDiscovery
+import com.polyforms.shiori.features.discover.editionLanguage
 import com.polyforms.shiori.features.friends.components.pages.FriendBookAction
 import com.polyforms.shiori.features.friends.components.pages.FriendBookPage
 import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.series.SeriesFriend
 import com.polyforms.shiori.features.series.SeriesScreen
-import com.polyforms.shiori.features.series.components.pages.takenAs
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.SnapshotCache
+import com.polyforms.shiori.shared.copyOf
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.styles.Shiori
@@ -119,7 +129,10 @@ class FriendBookViewModel(
     /** The wish made here, which "Envies" tapped again takes back. */
     private var wishId: String? = null
 
-    /** Whether Audible sells it: until it answers, the reader may still take it heard. */
+    /**
+     * Whether Audible sells it: until it answers, the reader may still take it heard — save a drawn
+     * story, taken heard only once Audible is known to sell it.
+     */
     var audio by mutableStateOf<AudioAvailability?>(null)
         private set
     var offer by mutableStateOf(EditionOffer())
@@ -187,10 +200,24 @@ class FriendBookViewModel(
         val book = entry?.book ?: return
         val series = book.series ?: return
         try {
-            sagaVolumes = friendSagaRow(book, client.sagaVolumes(friendId, series.id))
+            val shelf = client.sagaVolumes(friendId, series.id)
+            mySagaVolumes = shelf.mine
+            sagaVolumes = friendSagaRow(book, shelf)
         } catch (error: Throwable) {
             if (!isCancellation(error)) reportError(error)
         }
+    }
+
+    /** The reader's own volumes of the saga. */
+    private var mySagaVolumes: List<Book> = emptyList()
+
+    /** Where a volume the friend lacks leads: the reader's own copy when they hold it, else its page. */
+    fun destinationOfLacking(volume: DiscoveredVolume): FriendLackingVolume? {
+        val book = entry?.book ?: return null
+        val series = book.series ?: return null
+        mySagaVolumes.copyOf(volume, heard = book.format == BookFormat.AUDIOBOOK)?.let { return FriendLackingVolume.Mine(it) }
+        val edition = book.copy(language = series.editionLanguage ?: book.language)
+        return FriendLackingVolume.Unowned(DiscoveryVolume(SagaDiscovery.holding(edition, series, mySagaVolumes.size), volume))
     }
 
     suspend fun loadOffer() {
@@ -202,8 +229,8 @@ class FriendBookViewModel(
     }
 
     /** Onto the reader's shelf, in the format they take it in. True once it is. */
-    suspend fun add(status: CopiedStatus, format: BookFormat): Boolean = try {
-        client.addBook(friendId, bookId, status, format)
+    suspend fun add(status: CopiedStatus, format: BookFormat, hidden: Boolean = false): Boolean = try {
+        client.addBook(friendId, bookId, status, format, hidden)
         added = status
         true
     } catch (error: Throwable) {
@@ -279,18 +306,31 @@ fun FriendBookScreen(
     client: FriendsClient = FriendsClient.live,
     /** The cover that was tapped, as the friend's list holds it: the hero stands on it while the book comes. */
     seed: Book? = null,
+    /** Its own unless the page was put away: taken up again, it stands as it was left. */
+    viewModel: FriendBookViewModel = remember(friendId, bookId) { FriendBookViewModel(friendId, bookId, client, MainScope(), seed) },
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(friendId, bookId) { FriendBookViewModel(friendId, bookId, client, scope, seed) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.load() }
     LaunchedEffect(Unit) { viewModel.loadAudio() }
     LaunchedEffect(Unit) { viewModel.loadOffer() }
     LaunchedEffect(Unit) { viewModel.loadOpinions() }
+    // "Audible uniquement" switched, an import: what may be had or awaited may have changed.
+    ReloadsOnWideChange {
+        viewModel.load()
+        viewModel.loadAudio()
+        viewModel.loadOffer()
+        viewModel.loadSagaVolumes()
+    }
     // Once the book names its saga, the cache's or the server's.
     LaunchedEffect(viewModel.entry?.book?.series?.id) { viewModel.loadSagaVolumes() }
 
     DiscoveryTipHost(if (viewModel.isPartial) emptyList() else listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD), Modifier.background(Shiori.colors.groupedBackground)) {
+        PutsAway(
+            "friend-$friendId-$bookId",
+            viewModel.entry?.book,
+            page = { FriendBookScreen(friendId, bookId, friendName, onAdded, isRecommended, client, viewModel = viewModel) },
+        ) {
         var choosing by remember(bookId) { mutableStateOf(false) }
         val entry = viewModel.entry
         if (choosing && entry != null) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
@@ -304,7 +344,7 @@ fun FriendBookScreen(
                 friendName,
                 viewModel.added,
                 viewModel.offer.awaited,
-                formats = entry.book.format.takenAs.filter { it != BookFormat.AUDIOBOOK || viewModel.audio != AudioAvailability.UNAVAILABLE },
+                formats = entry.book.format.takenAs(viewModel.audio),
                 awaitable = viewModel.offer.awaitable,
                 awaitFormats = viewModel.offer.formats,
                 wished = viewModel.wished,
@@ -320,6 +360,15 @@ fun FriendBookScreen(
                     }
                     // Offered as Découvrir offers a friend's loved author.
                     is FriendBookAction.OpenVolume -> navigator.push { FriendBookScreen(friendId, action.volume.id, friendName, client = client) }
+                    // Added from its page, it opens as the reader's own from then on.
+                    is FriendBookAction.OpenLacking -> viewModel.destinationOfLacking(action.volume)?.let { lacking ->
+                        navigator.push(onPop = { scope.launch { viewModel.loadSagaVolumes() } }) {
+                            when (lacking) {
+                                is FriendLackingVolume.Mine -> BookScreen(lacking.book.id, seed = lacking.book)
+                                is FriendLackingVolume.Unowned -> AnnouncedVolumeScreen(lacking.volume.saga, lacking.volume.volume)
+                            }
+                        }
+                    }
                     is FriendBookAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name, isOffered = true) }
                     is FriendBookAction.OpenNarrator -> navigator.push { NarratorScreen(action.narrator.key, action.narrator.name) }
                     is FriendBookAction.OpenAwaited -> navigator.push {
@@ -330,7 +379,7 @@ fun FriendBookScreen(
                         FriendScreen(action.opinion.friendId, action.opinion.friendName, action.opinion.avatar)
                     }
                     is FriendBookAction.StopAwaiting -> viewModel.stopAwaiting(action.edition)
-                    is FriendBookAction.Add -> if (viewModel.add(action.status, action.format)) onAdded()
+                    is FriendBookAction.Add -> if (viewModel.add(action.status, action.format, action.hidden)) onAdded()
                     is FriendBookAction.AwaitEdition -> viewModel.awaitEdition(action.format)
                     is FriendBookAction.Wish -> viewModel.wish(action.format)
                 }
@@ -341,6 +390,7 @@ fun FriendBookScreen(
         // Whose book it is, in the bar beside Back rather than over the cover: the bar's own glass,
         // at its buttons' height.
         ScreenBar {
+            PutAwayToolbarItem()
             entry?.let { shown ->
                 if (!viewModel.isPartial) com.polyforms.shiori.features.discover.components.organisms.UnownedBookActionsMenu(
                     onChooseCover = { choosing = true }, book = shown.book, place = com.polyforms.shiori.features.book.ReportPlace.FRIEND,
@@ -350,6 +400,7 @@ fun FriendBookScreen(
                     navigator.push { FriendScreen(friendId, friendName, shown.ownerAvatar) }
                 }
             }
+        }
         }
     }
     viewModel.addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { viewModel.addFailed = null }) }

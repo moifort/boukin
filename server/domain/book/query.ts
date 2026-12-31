@@ -173,6 +173,14 @@ export namespace BookQuery {
         lovedFirst(books.filter(shown), (book) => lovedRankOfBook(book, seriesRatings), shelfOrder),
       )
     }
+    // Serve default/status/format pages from the warm in-memory library cache
+    // or fresh one-document snapshot whenever available: 0 query reads (warm)
+    // or 1 snapshot doc read (cold) instead of scanning `limit + 1` books per
+    // page. `shelfOrder` ties dates by code-point title order, matching the
+    // Firestore index. Falls back to the indexed cursor query when neither
+    // cache nor snapshot is present (e.g. brand-new reader or oversized shelf).
+    const cachedShelf = await repository.findCachedShelfByUser(userId, page.limit >= 3)
+    if (cachedShelf) return pageOf(shelvedOf(cachedShelf.filter(shown)))
     try {
       const { books, hasMore } = await repository.findShelfPage(
         userId,

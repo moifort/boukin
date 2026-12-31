@@ -105,7 +105,6 @@ struct LibraryShelvesScreen: View {
     private func takeRequest() {
         guard let request, let asked = request.wrappedValue else { return }
         request.wrappedValue = nil
-        // A book just added leads "Récemment": the entry screen shows it.
         open(LibraryDestination(asked))
     }
 

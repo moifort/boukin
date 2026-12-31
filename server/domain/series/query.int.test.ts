@@ -58,3 +58,72 @@ describe('one catalogue per edition', () => {
     expect(await SeriesQuery.byId(dune)).toMatchObject({ name: 'Dune', language: 'fr' })
   })
 })
+
+describe('compact series index', () => {
+  test('serves 30 series lookups and coversKept from 1 docRead once backfilled', async () => {
+    const editions = Array.from({ length: 30 }, (_, index) => {
+      const saga = SagaKey(`saga-${index}--author`)
+      const id = `${saga}~fr`
+      fake.seed('series', id, {
+        id,
+        saga,
+        language: 'fr',
+        name: `Saga ${index}`,
+        author: 'Author',
+        catalogedAt: new Date('2026-12-01T00:00:00Z'),
+        volumes: [
+          {
+            number: 1,
+            title: `Tome 1`,
+            kind: 'main',
+            covers: { fr: `https://covers.example/${index}.jpg` },
+          },
+        ],
+      })
+      return { saga, language: 'fr' as const }
+    })
+
+    // First multi-series lookup lazily backfills series-index/current.
+    const initial = await SeriesQuery.byIds(editions)
+    expect(initial).toHaveLength(30)
+    expect(initial[0]?.catalogedAt).toBeInstanceOf(Date)
+
+    // Subsequent requests pay 1 docRead total instead of 30, and 0 queryReads.
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    await withRequestCacheScope(async () => {
+      const beforeDocs = fake.docReads
+      const beforeQueries = fake.queryReads
+      const found = await SeriesQuery.byIds(editions)
+      expect(found).toHaveLength(30)
+      expect(found[0]?.catalogedAt).toBeInstanceOf(Date)
+      expect(fake.docReads - beforeDocs).toBe(1)
+      expect(fake.queryReads - beforeQueries).toBe(0)
+    })
+
+    // coversKept reads the same 1-doc index instead of scanning every series document.
+    await withRequestCacheScope(async () => {
+      const beforeDocs = fake.docReads
+      const beforeQueries = fake.queryReads
+      const covers = await SeriesQuery.coversKept()
+      expect(covers).toHaveLength(30)
+      expect(fake.docReads - beforeDocs).toBe(1)
+      expect(fake.queryReads - beforeQueries).toBe(0)
+    })
+  })
+
+  test('revise updates series-index/current so later reads see the new entry', async () => {
+    const { revise } = await import('~/domain/series/infrastructure/repository')
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    // Backfill index first.
+    await SeriesQuery.byIds([dune, earthsea])
+
+    await revise(dune, (current) =>
+      current ? { ...current, name: 'Dune (revise)' as never } : current,
+    )
+
+    await withRequestCacheScope(async () => {
+      const found = await SeriesQuery.byIds([dune, earthsea])
+      expect(String(found.find((entry) => entry.saga === dune.saga)?.name)).toBe('Dune (revise)')
+    })
+  })
+})

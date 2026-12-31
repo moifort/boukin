@@ -23,13 +23,15 @@ onFlowComplete:
 # not put forward on its home. B's library is a fixed copy, so the same
 # cover comes up every night.
 - tapOn: "LUS EN .*"
+- runFlow:
+    file: common/enlarge-year.yaml
+    env:
+      YEAR: "2025"
+# The first cover of 2025, by the title it carries once enlarged. Not in A's Goodreads export.
 - scrollUntilVisible:
-    element: "2025"
+    element: "Chasseur d'épaves"
     direction: DOWN
     centerElement: true
-# The first cover of 2025, by its title: the years' covers carry it now (they were tapped by
-# position, below "2026" and right of "46", until the section was sized from its chart,
-# 4760f89a). Not in A's Goodreads export.
 - tapOn: "Chasseur d'épaves"
 - extendedWaitUntil:
     visible: "Plus d'actions"

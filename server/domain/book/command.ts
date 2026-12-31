@@ -3,6 +3,7 @@ import type { WriteBatch } from 'firebase-admin/firestore'
 import type { AudibleAsin } from '~/domain/audible/types'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import {
+  completedRecommendation,
   datesAfterCorrection,
   datesAfterStatusChange,
   kindleLinkUnder,
@@ -60,6 +61,7 @@ import { favoriteAfterRating, ratingUnderHeart } from '~/domain/shared/rating'
 import { bareTitleOf } from '~/domain/shared/saga-title'
 import type { AuthorName, BookTitle, UserId, Year } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
+import { namedBy } from '~/domain/wish/business-rules'
 import { WishCommand } from '~/domain/wish/command'
 import { WishQuery } from '~/domain/wish/query'
 import type { ObjectPath } from '~/system/object-store/types'
@@ -281,23 +283,32 @@ const rewrite = async <Refusal extends string = never>(
 /** The record as it reaches the library, saying who it came from: a book
  *  wished for or awaited at a friend's is recommended by that friend from its
  *  first day, however it arrives — a scan, an import, a sync —, and one wished
- *  for or awaited from a scan by whom its review named. Read here, before the
- *  arrival deletes the wish and ends the wait. The name is the one the wish or
- *  the wait kept, else the friend's as it is now. A recommendation the record
- *  already carries is the reader's own word and stays. */
+ *  for or awaited from a scan by whom its review named. Whom the reader
+ *  recorded on the wish or the wait comes before them all, with the words.
+ *  Read here, before the arrival deletes the wish and ends the wait. The name
+ *  is the one the wish or the wait kept, else the friend's as it is now. A
+ *  recommendation the record already carries is the reader's own word and
+ *  stays. */
 const advisedByFriend = async (userId: UserId, book: Book): Promise<Book> => {
   if (book.recommendation) return book
   const [wished, awaited] = await Promise.all([
     WishQuery.recommendedBehind(userId, book),
     AwaitedEditionQuery.recommendedBehind(userId, book),
   ])
+  const recorded = completedRecommendation(wished?.recommendation, awaited?.recommendation)
+  if (recorded?.recommenderName) return { ...book, recommendation: recorded }
+  const source = awaited?.source
   const friendId =
-    wished?.friendId ?? (awaited && awaited.ownerId !== userId ? awaited.ownerId : undefined)
+    wished?.origin.friendId ?? (source && source.ownerId !== userId ? source.ownerId : undefined)
   const name =
-    wished?.label ??
-    awaited?.recommenderName ??
+    (wished && namedBy(wished.origin)) ??
+    source?.recommenderName ??
     (friendId ? (await UserQuery.namesOf([friendId])).get(friendId) : undefined)
-  return name ? { ...book, recommendation: { recommenderName: PersonName(name) } } : book
+  const recommendation = storedRecommendation({
+    ...recorded,
+    ...(name ? { recommenderName: PersonName(name) } : {}),
+  })
+  return recommendation ? { ...book, recommendation } : book
 }
 
 /** Rank books in the order given, each under way: a book already at its

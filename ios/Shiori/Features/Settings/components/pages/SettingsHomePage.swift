@@ -4,12 +4,14 @@ import SwiftUI
 enum SettingsDestination: Hashable {
     case profile
     case notifications
+    case gridSize
     case changelog
 }
 
 /// Everything the settings page can ask for, besides the rows it pushes.
 enum SettingsHomeAction {
     case setAudibleOnly(Bool)
+    case setAppearance(AppAppearance)
     case showFeedback
     case openSource(ImportSource)
     case openGoodreads
@@ -34,10 +36,14 @@ struct SettingsHomePage: View {
     let audibleOnly: Bool
     /// Shakes the Audible row each time the server turned its choice down.
     var audibleOnlyRefusals = 0
+    /// The phone's own appearance, or the one the reader gave the app.
+    var appearance = AppAppearance.system
     let export: LibraryExportState
     let appVersion: String
     let buildNumber: String
     let onAction: (SettingsHomeAction) -> Void
+
+    @Environment(\.coverGridSize) private var gridSize
 
     private var notificationsSubtitle: String {
         switch notifications {
@@ -73,6 +79,13 @@ struct SettingsHomePage: View {
                 }
                 .refusalShake(trigger: audibleOnlyRefusals)
                 .accessibilityIdentifier("settings-audible-only")
+
+                AppearanceRow(appearance: appearance) { onAction(.setAppearance($0)) }
+
+                NavigationLink(value: SettingsDestination.gridSize) {
+                    SettingsRow(icon: "square.grid.2x2.fill", title: "Taille des grilles", subtitle: gridSize.label)
+                }
+                .accessibilityIdentifier("settings-grid-size")
             }
 
             Section("Sources") {

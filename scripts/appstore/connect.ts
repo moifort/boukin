@@ -112,15 +112,34 @@ export const appId = async () => {
 
 type Version = { versionString: string; appStoreState: string }
 
-/** The version the store lets us edit — the one a release is preparing. */
-export const editableVersion = async () => {
+/**
+ * The version the store lets us edit — the one a release is preparing. A release names
+ * itself, so that its version is opened when the previous one is already on sale.
+ */
+export const editableVersion = async (releasing?: string) => {
+  const app = await appId()
   const versions = await api<Collection<Version>>(
-    `/v1/apps/${await appId()}/appStoreVersions?limit=10`,
+    `/v1/apps/${app}/appStoreVersions?filter[platform]=IOS&limit=50`,
   )
   // Anything but these states is a version already handed to Apple, whose
   // screenshots are frozen; failing here beats uploading into a void.
-  const editable = ['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED']
+  const editable = [
+    'PREPARE_FOR_SUBMISSION',
+    'READY_FOR_REVIEW',
+    'DEVELOPER_REJECTED',
+    'REJECTED',
+    'METADATA_REJECTED',
+    'INVALID_BINARY',
+  ]
   const version = versions.data.find((v) => editable.includes(v.attributes.appStoreState))
+  if (!version && releasing)
+    return (
+      await post<Single<Version>>('/v1/appStoreVersions', {
+        type: 'appStoreVersions',
+        attributes: { platform: 'IOS', versionString: releasing },
+        relationships: { app: { data: { type: 'apps', id: app } } },
+      })
+    ).data
   if (!version)
     throw new Error(
       `No editable version: ${versions.data

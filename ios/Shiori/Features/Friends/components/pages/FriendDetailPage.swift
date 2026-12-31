@@ -62,7 +62,7 @@ struct FriendDetailPage: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .scrollEdgeEffectHidden(true, for: .top)
+                .heroBarEdge()
                 .ignoresSafeArea(edges: .top)
                 .transition(.opacity)
             } else {
@@ -128,7 +128,7 @@ struct FriendDetailPage: View {
                 .foldsEnlargedYearOnTap()
             }
             // The bar's buttons float over the portrait as it scrolls.
-            .scrollEdgeEffectHidden(true, for: .top)
+            .heroBarEdge()
             .ignoresSafeArea(edges: .top)
         }
     }

@@ -98,7 +98,7 @@ object FriendsFixtures {
         override suspend fun sagaVolumes(friendId: String, seriesId: String) =
             if (seriesId == DebugFixtures.reading[1].series?.id) sagaShelf else FriendSagaShelf()
         override suspend fun audio(friendId: String, bookId: String) = AudioAvailability.AVAILABLE
-        override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: com.polyforms.shiori.shared.BookFormat) = Unit
+        override suspend fun addBook(friendId: String, bookId: String, status: CopiedStatus, format: com.polyforms.shiori.shared.BookFormat, hidden: Boolean) = Unit
         override suspend fun offer(friendId: String, bookId: String) = com.polyforms.shiori.features.discover.EditionOffer()
         override suspend fun awaitEdition(friendId: String, bookId: String, format: com.polyforms.shiori.features.discover.ReleaseFormat) =
             com.polyforms.shiori.features.discover.AwaitedEdition.pending(format, library.first().book)

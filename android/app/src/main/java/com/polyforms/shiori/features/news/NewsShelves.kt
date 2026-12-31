@@ -93,6 +93,9 @@ data class NewsShelfItem(
             }
         }
 
+    /** Who announces a release to come, beside a large card's tags; null for one out. */
+    val announcer: String? get() = if (standing != null) null else (card as? NewsCard.Upcoming)?.release?.announcer
+
     /** An edition the reader awaits already: its card says it is in the wish list. */
     val isAwaited: Boolean get() = (card as? NewsCard.Upcoming)?.release?.source == ReleaseSource.AWAITED
 }
@@ -213,7 +216,8 @@ data class NewsShelves(
             val coming = ahead.filter { it.source != ReleaseSource.NARRATOR }
                 .filter { it.source != ReleaseSource.SAGA || seenComing.add(it.seriesName ?: it.id) }
                 .take(LIMIT).map { release ->
-                    NewsShelfItem(NewsCard.Upcoming(release), if (release.date == null) L("Annoncé") else "")
+                    // The day is on the cover, who announces it in its foot; what has no day says "Annoncé" there.
+                    NewsShelfItem(NewsCard.Upcoming(release), if (release.date == null) L("Annoncé") else release.announcer ?: "")
                 }
             return NewsShelves(activity, likedItems, seriesItems.take(LIMIT), authorItems.take(LIMIT), narratorItems.take(LIMIT), wishes, coming)
         }

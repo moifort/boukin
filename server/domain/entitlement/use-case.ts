@@ -10,6 +10,7 @@ import { EntitlementQuery } from '~/domain/entitlement/query'
 import type { Entitlement } from '~/domain/entitlement/types'
 import { QuotaCommand } from '~/domain/quota/command'
 import type { UserId } from '~/domain/shared/types'
+import { isAiSimulated } from '~/system/ai-origin'
 import { Apple } from '~/system/apple'
 import type { AppleTransaction } from '~/system/apple/types'
 import { AppStoreConnect } from '~/system/appstore-connect'
@@ -42,7 +43,10 @@ const currentTesterList = (now: Date): Promise<TesterList> => {
 // The accounts whose tester check this instance has settled, or is settling, and when.
 const TESTER_SETTLED_MS = 10 * 60 * 1000
 const MAX_SETTLED_TESTERS = 1_000
-const settledTesters = new Map<UserId, { at: number; check: Promise<void> }>()
+const settledTesters = new Map<
+  UserId,
+  { at: number; email: string | undefined; check: Promise<void> }
+>()
 
 // A transaction we can act on: signed by Apple, naming an account, and granting
 // time (a one-off purchase would carry no expiry — there is none in this app, but
@@ -67,6 +71,9 @@ const recordAndWelcome = async (userId: UserId, transaction: SubscriptionTransac
   await welcomeIfPaid(userId, entitlement)
   return entitlement
 }
+
+// What came of a notification, for our own log: never whose it was, nor its transaction.
+type NotificationOutcome = 'applied' | 'unknown-account' | 'no-subscription'
 
 type PlayGrant = PlaySubscription & { expiresAt: Date; accountToken: string }
 
@@ -129,13 +136,22 @@ export namespace EntitlementUseCase {
     const notification = await Apple.verifyNotification(signedPayload)
     if (notification === 'invalid-signature') return 'invalid-notification'
 
-    const transaction = notification.transaction
-    if (!transaction || !grantsTime(transaction)) return 'ignored'
+    const { type, subtype, transaction } = notification
+    const received = (outcome: NotificationOutcome) =>
+      logger.info('store notification received', { type, subtype, outcome })
+    if (!transaction || !grantsTime(transaction)) {
+      received('no-subscription')
+      return 'ignored'
+    }
 
     const known = await EntitlementQuery.byToken(AppAccountToken(transaction.appAccountToken))
-    if (!known) return 'ignored'
+    if (!known) {
+      received('unknown-account')
+      return 'ignored'
+    }
 
     await recordAndWelcome(known.userId, transaction)
+    received('applied')
     return 'applied'
   }
 
@@ -151,8 +167,15 @@ export namespace EntitlementUseCase {
     email: string | undefined,
     now = new Date(),
   ): Promise<void> => {
-    if (!email || (await EntitlementQuery.holdsStorePremium(userId))) return
+    if (await EntitlementQuery.holdsStorePremium(userId)) return
     const grant = await EntitlementQuery.grantOf(userId)
+    // The grant follows the sign-in's email: without one, there is nothing it stands on.
+    if (!email) {
+      if (!grant?.active) return
+      await EntitlementCommand.recordTesterCheck(userId, false, now, grant, grant.source)
+      logger.info('testflight tester grant changed', { userId, isTester: false })
+      return
+    }
 
     // The comp list by email (NITRO_PREMIUM_USER_EMAILS) and the end-to-end test
     // accounts (NITRO_TEST_USER_EMAILS, signed up again every night) are granted the
@@ -163,7 +186,8 @@ export namespace EntitlementUseCase {
     // the grant at the next daily check, which asks App Store Connect as for anyone.
     const { premiumUserEmails, testUserEmails } = config()
     const normalized = normalizedEmail(email)
-    const isTestAccount = testUserEmails.includes(normalized)
+    // Beside simulated models, the local stack's accounts hold what their list says: one has no plan.
+    const isTestAccount = !isAiSimulated() && testUserEmails.includes(normalized)
     const comped = isTestAccount || premiumUserEmails.includes(normalized)
     const source = isTestAccount ? 'test' : 'testflight'
     if (comped && grant?.active && grant.source === source) return
@@ -189,10 +213,12 @@ export namespace EntitlementUseCase {
     now = new Date(),
   ): Promise<void> => {
     const known = settledTesters.get(userId)
-    if (known && now.getTime() - known.at < TESTER_SETTLED_MS) return known.check
+    // The check stands on the sign-in's email: made with another one, or none, it says nothing here.
+    if (known && known.email === email && now.getTime() - known.at < TESTER_SETTLED_MS)
+      return known.check
     const check = checkTestFlightTester(userId, email, now)
     settledTesters.delete(userId)
-    settledTesters.set(userId, { at: now.getTime(), check })
+    settledTesters.set(userId, { at: now.getTime(), email, check })
     check.catch(() => {
       if (settledTesters.get(userId)?.check === check) settledTesters.delete(userId)
     })

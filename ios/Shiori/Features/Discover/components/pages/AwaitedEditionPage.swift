@@ -17,6 +17,8 @@ enum AwaitedEditionAction {
     case openLacking(DiscoveredVolume)
     /// Another cover picked for it, for every reader.
     case chooseCover
+    /// Who recommended it, and what they said of it.
+    case editRecommendation
     /// The page of the friend it was awaited at, or of the account whose
     /// screenshot it was scanned from.
     case openRecommender(Recommender)
@@ -29,7 +31,7 @@ enum AwaitedEditionAction {
 /// ringed — or, with no copy on their shelf, the saga named on the edition,
 /// the edition ringed in its place. Only what is known is drawn. No bell and
 /// no "+ Ajouter": an edition awaited is on the wish list already, as its
-/// capsule and "Liste d'envies" say. The "…" puts it on the shelf once out,
+/// capsule says. The "…" puts it on the shelf once out,
 /// and "Retirer de la liste", last in it and asked first as a book's
 /// "Supprimer" is, takes it off, ending the wait with it. The Audible sync
 /// brings a recording bought into the library by itself, which ends the wait
@@ -89,7 +91,9 @@ struct AwaitedEditionPage: View {
             onOpenLacking: { act(.openLacking($0)) },
             onRemoveFromList: { await onAction(.stopAwaiting) },
             onChooseCover: { act(.chooseCover) },
+            onEditRecommendation: { act(.editRecommendation) },
             recommendedBy: edition.recommendedBy,
+            recommendationComment: edition.recommendation?.comment,
             recommenderAvatar: recommenderAvatar,
             recommenderPortrait: recommenderPortrait,
             onOpenRecommender: edition.recommender.map { recommender in { act(.openRecommender(recommender)) } }
@@ -151,6 +155,18 @@ struct AwaitedEditionPage: View {
             store: AwaitedEdition.previewFromFriend.release.store,
             isDescribing: false
         ) { _ in }
+    }
+}
+
+#Preview("Recommended") {
+    let edition = {
+        var edition = AwaitedEdition.preview
+        edition.recommendedBy = "Camille"
+        edition.recommendation = BookRecommendation(recommenderName: "Camille", comment: "Lis-le cet été, d'une traite.")
+        return edition
+    }()
+    NavigationStack {
+        AwaitedEditionPage(edition: edition, shown: edition.cover, store: nil, isDescribing: false) { _ in }
     }
 }
 

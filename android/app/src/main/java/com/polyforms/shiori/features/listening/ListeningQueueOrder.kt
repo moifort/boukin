@@ -37,7 +37,7 @@ class ListeningQueueOrder(private val store: KeyValueStore) {
         store.set(key, values?.let { Json.encodeToString(it) })
 
     companion object {
-        private const val SAVED_KEY = "listening.queue.order"
+        private const val SAVED_KEY = "listening.queue.order" // not a symbol
         private const val PENDING_KEY = "listening.queue.pendingBookIDs"
 
         fun ordered(entries: List<ListeningQueueEntry>, saved: List<String>): List<ListeningQueueEntry> {

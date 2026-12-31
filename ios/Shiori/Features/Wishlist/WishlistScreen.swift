@@ -72,6 +72,9 @@ struct WishlistScreen: View {
             }
         }
         .task { await viewModel.loadOnAppear() }
+        // A cover picked on a wish's or an edition's page, a book shelved that
+        // was wished for: written like any change of the library.
+        .reloadsOnDataChange { await viewModel.load() }
         .onReceive(NotificationCenter.default.publisher(for: .shioriWishlistDidChange)) { _ in
             Task { await viewModel.load() }
         }

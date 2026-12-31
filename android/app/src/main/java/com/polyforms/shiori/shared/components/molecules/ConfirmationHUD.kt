@@ -82,15 +82,6 @@ data class Confirmation(val symbol: String, val label: String, val id: String = 
         /** How long the HUD holds before it fades, in milliseconds. */
         const val HOLD_MILLIS = 1600L
 
-        /** The book went onto the shelf, whatever its status. */
-        val addedToLibrary get() = Confirmation("book", L("Ajouté à la bibliothèque"))
-
-        /** The book went onto the wishlist. */
-        val addedToWishlist get() = Confirmation("bookmark", L("Ajouté à la liste d'envies"))
-
-        /** An edition is awaited: it shows on the wishlist among those awaited. */
-        val awaited get() = Confirmation("binoculars", L("Ajouté à la liste d'envies"))
-
         /** The app opened on what it last showed, the server out of reach. */
         val offline get() = Confirmation("wifi.slash", L("Hors ligne"))
     }
@@ -120,6 +111,6 @@ fun BoxScope.ConfirmationHost(confirmation: Confirmation?, onCleared: () -> Unit
 @Composable
 private fun ConfirmationHUDPreview() = PreviewSurface(dark = true) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF3F51B5), Color.Black))), contentAlignment = Alignment.Center) {
-        ConfirmationHUD(Confirmation.addedToLibrary.symbol, Confirmation.addedToLibrary.label)
+        ConfirmationHUD(Confirmation.offline.symbol, Confirmation.offline.label)
     }
 }

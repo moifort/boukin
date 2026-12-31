@@ -1,13 +1,11 @@
 #!/bin/bash
-# The iOS end-to-end run of Shiori on the Mac's simulator, against production.
+# The iOS end-to-end run of Shiori on the Mac's simulator:
+# - All Maestro journeys run locally against Firebase Auth + Firestore emulators and the Nitro
+#   dev server (scripts/e2e.sh). Zero production reads, zero AI calls.
+# - One short production smoke flow (< 3 min, no friend request) runs against production Cloud
+#   Run + Firebase Auth + Firestore, from throwaway reader creation to deletion.
 #
-# The counterpart of android/e2e/run.sh. pi6 starts it over SSH at night (see
-# ios/e2e/README.md); it also runs by hand from any checkout. It builds the e2e app (the Debug
-# build with the E2E condition, which signs the test readers in by email and password), boots
-# the hub's iPhone 17 through DeviceHub, runs the Maestro flows of ios/e2e/flows and
-# writes a report. No Claude in the loop.
-#
-# Usage: ios/e2e/run.sh [--no-build] [--showcase] [flow.yaml ...]
+# Usage: ios/e2e/run.sh [--no-build] [--showcase] [--local-only] [--prod-smoke] [flow.yaml ...]
 #   --no-build   reuse the last e2e build of this checkout
 #   --showcase   the flows that run on the Debug showcase library (no account, no server)
 # Exit: 0 all green, 1 a flow failed, 2 the run could not start (session, lock, build, tools).
@@ -30,18 +28,21 @@ export JAVA_HOME=${JAVA_HOME:-$(/opt/homebrew/bin/brew --prefix openjdk@21 2>/de
 export PATH=/opt/homebrew/bin:$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
-build=1 showcase=0
+build=1 showcase=0 run_local=1 run_prod_smoke=1
 while [ $# -gt 0 ]; do
   case $1 in
     --no-build) build=0 ;;
-    --showcase) showcase=1 ;;
+    --showcase) showcase=1; run_prod_smoke=0 ;;
+    --local-only) run_prod_smoke=0 ;;
+    --prod-smoke) run_local=0 ;;
     *) break ;;
   esac
   shift
 done
 flows=("$@")
 explicit_flows=$([ ${#flows[@]} -gt 0 ] && echo 1 || echo 0)
-if [ ${#flows[@]} -eq 0 ]; then
+[ "$explicit_flows" = 1 ] && run_prod_smoke=0
+if [ ${#flows[@]} -eq 0 ] && [ "$run_local" = 1 ]; then
   [ $showcase = 1 ] && flows=("$REPO/ios/e2e/flows/showcase") || flows=("$REPO/ios/e2e/flows")
 fi
 
@@ -182,44 +183,63 @@ xcrun simctl ui "$udid" appearance light 2>/dev/null || true
 crashes_before=$(ls ~/Library/Logs/DiagnosticReports/SpringBoard-*.ips 2>/dev/null | wc -l)
 
 # 4. The journeys
-# The reset (00-reset) signs the iOS reader in, signing it up when it is gone, only to delete it:
-# 90 s every night for a reader the previous night already deleted. It plays only when that
-# reader still exists, asked of Firebase Auth the way the app signs in (the app's API key, the
-# password read from the env file and sent on stdin, never on a command line): a sign-in that
-# works means a failed night left it. No answer either way plays the reset, to be safe.
-reader_survived() {
-  local key
-  key=$(plutil -extract API_KEY raw "$REPO/ios/Shiori/GoogleService-Info.plist" 2>/dev/null) || { echo unknown; return; }
-  [ -n "$E2E_PASSWORD_IOS" ] || { echo unknown; return; }
-  E2E_PASSWORD_IOS=$E2E_PASSWORD_IOS python3 -c '
-import json, os
-print(json.dumps({"email": "shiori.e2e.a+ios@gmail.com", "password": os.environ["E2E_PASSWORD_IOS"], "returnSecureToken": False}))' |
-    curl -s --max-time 15 -X POST -H 'Content-Type: application/json' -H "X-Ios-Bundle-Identifier: $APP_ID" \
-      --data-binary @- "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=$key" |
-    python3 -c '
-import json, sys
-try:
-    answer = json.load(sys.stdin)
-except ValueError:
-    print("unknown"); sys.exit()
-error = answer.get("error", {}).get("message", "")
-print("yes" if "localId" in answer else "no" if error in ("EMAIL_NOT_FOUND", "INVALID_LOGIN_CREDENTIALS") else "unknown")'
+clear_local_defaults() {
+  xcrun simctl spawn "$udid" defaults delete "$APP_ID" serverURL >/dev/null 2>&1 || true
+  xcrun simctl spawn "$udid" defaults delete "$APP_ID" uiTestAuthEmulator >/dev/null 2>&1 || true
 }
-survivor=$(reader_survived)
-reset=$([ "$survivor" = no ] && echo 0 || echo 1)
-log "iOS reader left by a previous night: $survivor ($([ $reset = 1 ] && echo 'reset played' || echo 'reset skipped'))"
-log "Maestro: ${flows[*]}"
-maestro --device "$udid" test "${flows[@]}" -e APP_ID=$APP_ID -e RESET=$reset \
-  --format junit --output "$RUN/junit.xml" --test-output-dir "$RUN/artifacts" \
-  >>"$RUN/maestro.log" 2>&1
-status=$?
-log "Maestro exit $status"
-# A whole night ends with A's deletion, as on Android, whatever the journeys did.
-if [ $showcase = 0 ] && [ $explicit_flows = 0 ]; then
-  maestro --device "$udid" test "$REPO/ios/e2e/flows/end" -e APP_ID=$APP_ID -e RESET=1 \
-    --format junit --output "$RUN/junit-end.xml" --test-output-dir "$RUN/artifacts" \
-    >>"$RUN/maestro.log" 2>&1 || status=1
-  log "A deleted: exit $status"
+cleanup_ios() {
+  clear_local_defaults
+  rm -rf "$LOCK"
+}
+trap cleanup_ios EXIT
+
+status=0
+if [ $showcase = 1 ]; then
+  clear_local_defaults
+  log "Maestro (showcase): ${flows[*]}"
+  maestro --device "$udid" test "${flows[@]}" -e APP_ID=$APP_ID -e RESET=0 \
+    --format junit --output "$RUN/junit.xml" --test-output-dir "$RUN/artifacts" \
+    >>"$RUN/maestro.log" 2>&1
+  status=$?
+  log "Maestro (showcase) exit $status"
+else
+  # Phase A: all journeys against the local Nitro + Firebase emulators stack (0 EUR prod).
+  if [ "$run_local" = 1 ]; then
+    (cd "$REPO" && bun install --frozen-lockfile) >"$RUN/setup.log" 2>&1 || abort "bun install failed (setup.log)"
+    xcrun simctl spawn "$udid" defaults write "$APP_ID" serverURL "http://127.0.0.1:3000"
+    xcrun simctl spawn "$udid" defaults write "$APP_ID" uiTestAuthEmulator "127.0.0.1:9099"
+    log "Maestro (local): ${flows[*]}"
+    local_flows_args=''
+    for f in "${flows[@]}"; do local_flows_args+=" $(printf '%q' "$f")"; done
+    local_cmd="maestro --device $(printf '%q' "$udid") test$local_flows_args -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1"
+    if [ "$explicit_flows" = 0 ]; then
+      # The deletion is a second Maestro session. The app the first one left running is ended here:
+      # XCTest can miss the exit of an app it did not launch, wait 60 s and stop its own driver.
+      local_cmd+="; rc=\$?; xcrun simctl terminate $(printf '%q' "$udid") $APP_ID >/dev/null 2>&1 || true; maestro --device $(printf '%q' "$udid") test $(printf '%q' "$REPO/ios/e2e/flows/end") -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit-end.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1; end=\$?; echo \"A deleted: exit \$end\" >>$(printf '%q' "$RUN/run.log"); [ \$end -eq 0 ] || rc=1; exit \$rc"
+    fi
+    E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
+      "$REPO/scripts/e2e.sh" >"$RUN/stack.log" 2>&1
+    local_status=$?
+    log "Maestro (local) exit $local_status"
+    [ "$local_status" -ne 0 ] && status=1
+    xcrun simctl terminate "$udid" "$APP_ID" 2>/dev/null || true
+    clear_local_defaults
+  fi
+
+  # Phase B: short production smoke test (< 3 min, no friend request, creation -> deletion).
+  if [ "$run_prod_smoke" = 1 ]; then
+    clear_local_defaults
+    log "prod smoke (iOS): creation -> deletion of E2E-iOS against production (budget < 180 s)"
+    smoke_started=$(date +%s)
+    maestro --device "$udid" test "$REPO/ios/e2e/flows/smoke-prod/01-prod-smoke.yaml" \
+      -e APP_ID=$APP_ID -e RESET=1 \
+      --format junit --output "$RUN/junit-smoke-prod.xml" --test-output-dir "$RUN/artifacts" \
+      >>"$RUN/maestro.log" 2>&1
+    prod_smoke_status=$?
+    prod_smoke_seconds=$(($(date +%s) - smoke_started))
+    log "prod smoke (iOS) exit $prod_smoke_status (${prod_smoke_seconds}s)"
+    [ "$prod_smoke_status" -ne 0 ] && status=1
+  fi
 fi
 crashes_after=$(ls ~/Library/Logs/DiagnosticReports/SpringBoard-*.ips 2>/dev/null | wc -l)
 [ "$crashes_after" -gt "$crashes_before" ] && log "warning: SpringBoard crashed during the run"
@@ -235,7 +255,8 @@ find "$RUN/artifacts" -path '*screens/*.png' -exec cp {} "$E2E_DATA/screens/" \;
     "$(git -C "$REPO" rev-parse --short HEAD)" "$([ -n "$(git -C "$REPO" status --porcelain -- ios server)" ] && echo ' (uncommitted changes)')" \
     "$udid" "$([ $status -eq 0 ] && echo 'all green' || echo 'FAILED')"
   printf '| Flow | Result | Time |\n|---|---|---|\n'
-  [ -f "$RUN/junit.xml" ] && python3 - "$RUN"/junit*.xml <<'PY'
+  junits=$(ls "$RUN"/junit*.xml 2>/dev/null)
+  [ -n "$junits" ] && python3 - $junits <<'PY'
 import sys, xml.etree.ElementTree as ET
 for case in (c for path in sys.argv[1:] for c in ET.parse(path).iter('testcase')):
     failure = case.find('failure') if case.find('failure') is not None else case.find('error')

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors.components.organisms
 
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +35,7 @@ fun PersonLoadingHero(
     title: String = name,
 ) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {

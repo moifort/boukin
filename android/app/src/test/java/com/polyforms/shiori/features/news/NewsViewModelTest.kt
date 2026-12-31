@@ -24,14 +24,13 @@ class NewsViewModelTest {
         override suspend fun upcoming() = emptyList<UpcomingRelease>()
         override suspend fun yearReleases() = emptyList<UpcomingRelease>()
         override suspend fun narratorNews() = emptyList<NarratorNews>()
-        override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat) =
+        override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) =
             onAddFriendBook(friendId, bookId, status, format)
         override suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "wish-friend"
         override suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "edition-friend"
         override suspend fun addReleased(draft: BookDraft) = "book-released"
         override suspend fun wishReleased(draft: BookDraft) = onWishReleased(draft)
         override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = "edition-released"
-        override suspend fun alertsSilenced() = false
         override suspend fun deleteBook(id: String) = onDeleteBook(id)
     }
 
@@ -66,6 +65,24 @@ class NewsViewModelTest {
 
         assertEquals(listOf(BookFormat.AUDIOBOOK), wishedFormats)
         assertTrue(card.key in viewModel.wished)
+    }
+
+    @Test
+    fun theReadersVoteIsReadWithTheOpeningOrAlone() = runBlocking {
+        val base = client()
+        val alone = object : NewsClient by base {
+            override suspend fun readersChoice() = NewsFixtures.readersChoice
+        }
+        val opened = object : NewsClient by base {
+            override val opening: (suspend (Int) -> NewsOpening) = {
+                NewsOpening(CursorPage(emptyList(), false, null), emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), readersChoice = NewsFixtures.readersChoice)
+            }
+        }
+        for (client in listOf(alone, opened)) {
+            val viewModel = NewsViewModel(client = client, scope = this, caching = false)
+            viewModel.load()
+            assertEquals(NewsFixtures.readersChoice, viewModel.readersChoice)
+        }
     }
 
     @Test

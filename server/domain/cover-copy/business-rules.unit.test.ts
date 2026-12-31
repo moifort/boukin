@@ -8,6 +8,7 @@ import {
   copyPathOf,
   drawFromCopies,
   imageTypeOf,
+  isAskedSlowly,
   isLost,
 } from '~/domain/cover-copy/business-rules'
 import type { CoverCopy } from '~/domain/cover-copy/types'
@@ -24,6 +25,15 @@ describe('an image whose source fails', () => {
     expect(isLost({ failingSince: at(1) }, at(1))).toBe(false)
     expect(isLost({ failingSince: at(1) }, at(2))).toBe(false)
     expect(isLost({ failingSince: at(1) }, at(3))).toBe(true)
+  })
+})
+
+describe('a source asked for one image at a time', () => {
+  test('is Wikimedia, on any of its hosts, and no other', () => {
+    expect(isAskedSlowly('https://upload.wikimedia.org/a.jpg')).toBe(true)
+    expect(isAskedSlowly('https://commons.wikimedia.org/a.jpg')).toBe(true)
+    expect(isAskedSlowly(url)).toBe(false)
+    expect(isAskedSlowly('https://notwikimedia.org/a.jpg')).toBe(false)
   })
 })
 

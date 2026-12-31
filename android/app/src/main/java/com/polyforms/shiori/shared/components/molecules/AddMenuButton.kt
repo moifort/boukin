@@ -181,7 +181,7 @@ fun AddMenuButton(
             enabled = done != null || !isDisabled,
             inert = done != null && onUndo == null,
             contentDescription = done?.accessibilityTitle ?: L("Ajouter"),
-            over = Modifier.leavingFill(isLeaving, LeavingDirection.FILLS, leaving),
+            over = Modifier.leavingFill(isLeaving, leaving),
         ) {
             AnimatedContent(done, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "choice") { choice ->
                 var shown by remember { mutableIntStateOf(0) }
@@ -216,7 +216,7 @@ fun RowScope.AddMenuLeaving(isShown: Boolean, content: @Composable () -> Unit) {
 
 /**
  * The barred eye beside "+ Ajouter": one tap turns the book down, its cover going black and
- * white, and the eye widens into « Masqué », which drains; a second tap takes the refusal back.
+ * white, and the eye widens into « Masqué », which fills; a second tap takes the refusal back.
  */
 @Composable
 fun NotInterestedToggle(

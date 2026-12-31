@@ -1,16 +1,31 @@
 package com.polyforms.shiori
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.polyforms.shiori.features.friends.InvitationLink
 import com.polyforms.shiori.widgets.WidgetRoute
 import com.polyforms.shiori.shared.PushRegistrar
 import kotlinx.coroutines.flow.MutableSharedFlow
+import com.polyforms.shiori.shared.DisplayChoices
 import com.polyforms.shiori.shared.Showcase
+import com.polyforms.shiori.shared.components.AppAppearance
+import com.polyforms.shiori.shared.components.LocalAppAppearance
+import com.polyforms.shiori.shared.components.LocalCoverGridSize
+import com.polyforms.shiori.shared.components.isAppInDarkTheme
 import com.polyforms.shiori.shared.components.styles.ShioriTheme
+import com.polyforms.shiori.shared.platform.tagsAreIdentifiers
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -20,7 +35,7 @@ class MainActivity : ComponentActivity() {
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
             splashScreen.setOnExitAnimationListener { it.remove() }
         }
-        enableEdgeToEdge()
+        drawBars(isDark = DisplayChoices.appearance.isDark ?: isPhoneDark(resources))
         // The captures draw the App Store fixtures alone, without a session.
         if (BuildConfig.DEBUG && intent.getBooleanExtra("showcase", false)) Showcase.isOn = true
         val preview = if (BuildConfig.DEBUG) intent.getStringExtra("preview") else null
@@ -30,26 +45,28 @@ class MainActivity : ComponentActivity() {
         // to dark mode or a return after the process was ended: only the first one is an arrival.
         if (savedInstanceState == null) route(intent)
         setContent {
-            ShioriTheme(dark = appearance?.let { it == "dark" } ?: androidx.compose.foundation.isSystemInDarkTheme()) {
-                if (preview != null) DebugPreviews(preview) else androidx.compose.runtime.CompositionLocalProvider(
-                    com.polyforms.shiori.features.discover.LocalEditionPicker provides { book, dismiss, choose ->
-                        com.polyforms.shiori.features.discover.ReleaseCoverPicker(book, null, dismiss, onChosen = choose)
-                    },
-                    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
-                        com.polyforms.shiori.features.book.CommunityRatingSources.named,
-                    com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->
-                        try {
-                            report.send()
-                            null
-                        } catch (failure: Exception) {
-                            if (com.polyforms.shiori.shared.isCancellation(failure)) throw failure
-                            com.polyforms.shiori.shared.reportError(failure)
-                        }
-                    },
-                ) { ShioriRoot() }
+            CompositionLocalProvider(
+                LocalCoverGridSize provides DisplayChoices.gridSize,
+                LocalAppAppearance provides (appearance?.let { AppAppearance.kept(it) } ?: DisplayChoices.appearance),
+            ) {
+                val isDark = isAppInDarkTheme()
+                LaunchedEffect(isDark) { drawBars(isDark) }
+                ShioriTheme(dark = isDark) {
+                    if (preview != null) DebugPreviews(preview) else Box(Modifier.tagsAreIdentifiers(), propagateMinConstraints = true) { ConnectedRoot() }
+                }
             }
         }
     }
+
+    /** The system bars' icons read on the app's appearance, which may not be the phone's. */
+    private fun drawBars(isDark: Boolean) = enableEdgeToEdge(
+        SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
+        // The scrims `enableEdgeToEdge` draws under three buttons by default.
+        SystemBarStyle.auto(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)) { isDark },
+    )
+
+    private fun isPhoneDark(resources: Resources): Boolean =
+        resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -123,6 +140,25 @@ class MainActivity : ComponentActivity() {
         val shared = MutableSharedFlow<SharedIntake>(replay = 1, extraBufferCapacity = 1)
     }
 }
+
+/** The app, with what its pure components ask of the server handed to them. */
+@Composable
+private fun ConnectedRoot() = CompositionLocalProvider(
+    com.polyforms.shiori.features.discover.LocalEditionPicker provides { book, dismiss, choose ->
+        com.polyforms.shiori.features.discover.ReleaseCoverPicker(book, null, dismiss, onChosen = choose)
+    },
+    com.polyforms.shiori.shared.components.molecules.LocalCommunityRating provides
+        com.polyforms.shiori.features.book.CommunityRatingSources.named,
+    com.polyforms.shiori.features.book.components.pages.LocalReporter provides { report ->
+        try {
+            report.send()
+            null
+        } catch (failure: Exception) {
+            if (com.polyforms.shiori.shared.isCancellation(failure)) throw failure
+            com.polyforms.shiori.shared.reportError(failure)
+        }
+    },
+) { ShioriRoot() }
 
 /** A page or a photo shared from another app, opened on the scan. */
 sealed interface SharedIntake {

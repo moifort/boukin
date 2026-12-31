@@ -551,6 +551,9 @@ export class AndroidFastDriver {
   defaultIme = "";
   maestroImeEnabled = false;
   private lastLook = "";
+  /** How often the phone was asked what it shows, and how often it named no window: a blind run waits every rest out. */
+  looks = 0;
+  blindLooks = 0;
 
   /** Where the run's time goes, by kind of wait, printed at its end. */
   readonly spent: Record<string, { times: number; ms: number }> = {};
@@ -700,6 +703,11 @@ export class AndroidFastDriver {
   async connect(reuseExisting = true): Promise<void> {
     this.adb(["forward", `tcp:${this.port}`, `tcp:${this.port}`]);
     this.defaultIme = this.adbShell("settings get secure default_input_method");
+    // Displays are counted, never named: a window's title may be another app's.
+    const focuses = this.adbShell("dumpsys window 2>/dev/null | grep -o 'mCurrentFocus=[A-Za-z]*'").split("\n").filter(Boolean);
+    if (focuses.length > 1) {
+      console.log(`The phone has ${focuses.length} displays, a mirror is open: ${focuses.map((line) => line.trim().split("=")[1]).join(", ")}`);
+    }
 
     if (reuseExisting) {
       try {
@@ -782,17 +790,42 @@ export class AndroidFastDriver {
   /**
    * The frames the app has drawn and the window that has the focus (~0.1 s). While neither moves the
    * screen is the same, so a tree read before still holds. Empty while no window has the focus.
+   * Each display has its own line: a mirror of the phone (scrcpy) adds one, `mCurrentFocus=null`,
+   * which can come first. Only a line that names a window counts.
    */
   async state(): Promise<string> {
     const out = await this.adbShellAsync(
-      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 mCurrentFocus; wait`,
+      `dumpsys gfxinfo ${this.appId} 2>/dev/null | grep -m1 'Total frames' & dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus=Window'; wait`,
     );
     const focus = /mCurrentFocus=Window\{([^}]*)\}/.exec(out)?.[1];
+    this.looks++;
+    if (!focus) this.blindLooks++;
     return focus ? `${/frames rendered: (\d+)/.exec(out)?.[1] ?? "-"} ${focus}` : "";
   }
 
-  /** Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. */
+  /**
+   * The owner's own Boukin on the same phone, with the same words on its screens. A `back` too many
+   * uncovers it, and the journey would go on in the owner's library.
+   */
+  get ownersApp(): string | null {
+    return this.appId.endsWith(".e2e") ? this.appId.slice(0, -".e2e".length) : null;
+  }
+
+  /**
+   * Waits until nothing is drawn between two looks. False when it never rests within `maxMs`. Never
+   * rests on the owner's app: the app under test is brought back over it first.
+   */
   async quiet(maxMs = 1500): Promise<{ rest: boolean; state: string }> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const looked = await this.settled(maxMs);
+      if (!this.ownersApp || !looked.state.includes(` ${this.ownersApp}/`)) return looked;
+      console.log("The owner's app was in front: the app under test is brought back over it");
+      await this.launchApp(this.appId, { stopApp: false });
+    }
+    throw new Error("The owner's app stays in front of the app under test");
+  }
+
+  private async settled(maxMs: number): Promise<{ rest: boolean; state: string }> {
     const deadline = Date.now() + maxMs;
     // What the last action's answer was read as counts for the first look.
     let state = this.lastLook || (await this.state());
@@ -815,7 +848,8 @@ export class AndroidFastDriver {
     if (seen?.rest && Date.now() - seen.at < 2500 && (await this.state()) === seen.state) return seen;
     const { rest, state } = await this.timed("waiting for the screen to rest", () => this.quiet(450));
     // The state is taken before the reading: whatever is drawn during it makes the next look read again.
-    const nodes = await this.timed("reading the screen", () => this.viewHierarchy());
+    const read = await this.timed("reading the screen", () => this.viewHierarchy());
+    const nodes = read.filter((node) => node.packageName !== this.ownersApp);
     this.seen = { nodes, state, rest: rest && state.includes(`${this.appId}/`), at: Date.now() };
     return this.seen;
   }
@@ -1184,6 +1218,7 @@ export class FlowRunner {
   /** Keeps the screen, and what the app shows on it as text (its own nodes only: a system sheet lists the phone's contacts and accounts). */
   async keepScreen(name: string): Promise<void> {
     const file = path.join(this.flowArtifactDir, "screenshots", name);
+    await this.driver.quiet();
     this.pendingWrites.push((await this.driver.screenshotTo(`${file}.png`)).saved);
     const shown = (await this.driver.viewHierarchy())
       .filter((n) => n.packageName === this.driver.appId && (n.text || n.contentDesc || n.resourceId))
@@ -1794,6 +1829,7 @@ async function main() {
     driver.close();
     const spent = Object.entries(driver.spent).sort(([, a], [, b]) => b.ms - a.ms);
     console.log(`Time: ${spent.map(([kind, { times, ms }]) => `${kind} ${Math.round(ms / 1000)}s (${times})`).join(", ")}`);
+    if (driver.blindLooks > 0) console.log(`The phone named no focused window ${driver.blindLooks} times out of ${driver.looks}`);
   }
 
   if (junitOut) {

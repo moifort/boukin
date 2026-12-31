@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.features.discover.isOutUndated
 import com.polyforms.shiori.features.discover.Release
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -9,7 +10,7 @@ import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.DiscoveryVolume
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.book
-import com.polyforms.shiori.features.series.components.organisms.amazonURL
+import com.polyforms.shiori.features.series.components.organisms.store
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.ReleaseDateText
@@ -23,7 +24,7 @@ sealed interface AnnouncedVolumeAction {
     data object Close : AnnouncedVolumeAction
 
     /** On the pile, read already or on the wishlist, filed in its saga at its number. */
-    data class Add(val addition: UnownedBookAddition, val format: com.polyforms.shiori.shared.BookFormat) : AnnouncedVolumeAction
+    data class Add(val addition: UnownedBookAddition, val format: com.polyforms.shiori.shared.BookFormat, val hidden: Boolean) : AnnouncedVolumeAction
 
     /** The "+"'s capsule pressed again: off the shelf. */
     data object UndoAdd : AnnouncedVolumeAction
@@ -84,17 +85,13 @@ fun AnnouncedVolumePage(
         scope.launch { onAction(action) }
     }
     val series = opened.saga.series
-    // Where it is ordered: its recording on Audible for a saga heard, once Audible confirmed it; Amazon for anything else.
-    val volume = described?.let { opened.volume.copy(isbn13 = it.isbn13 ?: opened.volume.isbn13, audibleURL = it.storeURL) }
+    val volume = described?.let { opened.volume.copy(isbn13 = it.isbn13 ?: opened.volume.isbn13, audibleURL = it.storeURL, release = it) }
         ?: opened.volume
-    val store = if (series.isAudio) {
-        volume.audibleURL?.let { UnownedBookStore(it, isAudible = true) }
-    } else {
-        volume.amazonURL(series.author ?: "")?.let { UnownedBookStore(it, isAudible = false) }
-    }
-    // Said on the detail line only when the calendar leaf does not say it: once added, once out, or with no date yet.
+    val store = volume.store(series.isAudio, series.author ?: "")
+    // Said on the detail line only when the calendar leaf does not say it: once added, once out, or announced with no date yet.
     val state = when {
         added -> BookState.addedToPile
+        opened.isOutUndated -> null
         opened.volume.date?.let { ReleaseDateText.isUpcoming(it) } == true -> null
         else -> BookState.release(opened.volume.date)
     }
@@ -106,12 +103,13 @@ fun AnnouncedVolumePage(
         onToggleBell = { act(AnnouncedVolumeAction.ToggleFollowed) },
         isDescribing = isDescribing,
         state = state,
+        isOut = if (opened.isOutUndated) true else null,
         isAdded = added,
         sagaName = series.name,
         sagaVolumes = sagaVolumes,
         isCataloguingSaga = isCataloguingSaga,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAddInFormat = { addition, format -> onAction(AnnouncedVolumeAction.Add(addition, format)) },
+        onAddInFormat = { addition, format, hidden -> onAction(AnnouncedVolumeAction.Add(addition, format, hidden)) },
         isWished = isWished,
         onToggleWish = { onAction(AnnouncedVolumeAction.ToggleWish) },
         taken = taken,

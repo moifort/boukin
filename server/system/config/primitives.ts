@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { UserId } from '~/domain/shared/primitives'
 import type { UserId as UserIdType } from '~/domain/shared/types'
 import type {
+  AiSimulatorUrl as AiSimulatorUrlType,
   AnthropicApiKey as AnthropicApiKeyType,
   ApnsKeyId as ApnsKeyIdType,
   ApnsPrivateKey as ApnsPrivateKeyType,
@@ -116,6 +117,15 @@ export const KindleKey = base64Key32<KindleKeyType>('kindle key must be 32 bytes
 export const PublicBaseUrl = (value: unknown) => {
   const v = z.string().url().parse(value)
   return make<PublicBaseUrlType>()(v)
+}
+
+/** On this machine only: a prompt carries what a reader wrote. */
+export const AiSimulatorUrl = (value: unknown) => {
+  const v = z
+    .string()
+    .regex(/^http:\/\/127\.0\.0\.1:\d+$/)
+    .parse(value)
+  return make<AiSimulatorUrlType>()(v)
 }
 
 export const ApnsKeyId = (value: unknown) => {

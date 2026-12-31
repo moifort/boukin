@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.components.atoms
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
@@ -44,7 +46,8 @@ fun AwaitedMark() {
 
 /**
  * Capitals in their own outline: "EN", "AUDIO". White on the glass of a cover; without glass they sit
- * under a title, on the page's wash, and take its ink.
+ * under a title, on the page's wash, and take its ink. On one line, cut where the room runs out: a
+ * publisher's name may be of any length.
  */
 @Composable
 fun OutlinedTag(
@@ -67,7 +70,7 @@ fun OutlinedTag(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (symbol != null) Icon(Symbol(symbol), null, Modifier.size(9.dp), tint = color)
-        Text(text.uppercase(), style = Shiori.type.caption2.copy(fontWeight = FontWeight.Bold), color = color)
+        Text(text.uppercase(), style = Shiori.type.caption2.copy(fontWeight = FontWeight.Bold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (trailingSymbol != null) Icon(Symbol(trailingSymbol), null, Modifier.size(9.dp), tint = color)
     }
 }
@@ -215,6 +218,7 @@ private fun TagsPreview() = PreviewSurface {
             OutlinedTag("EN")
             OutlinedTag(L("Guetté"), symbol = "binoculars.fill")
             DownloadedTag()
+            Box(Modifier.widthIn(max = 80.dp)) { OutlinedTag("Au diable vauvert") }
             LanguageTag(com.polyforms.shiori.shared.BookLanguage.EN)
         }
         CoverTags(DebugFixtures.reading[1])

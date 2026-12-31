@@ -85,7 +85,7 @@ struct GenreScreen: View {
         case let .reconsider(card): await cards.reconsider(card)
         case let .hide(card): cards.setHidden(true, card)
         // Découvrir's own: no popular book's card asks for them.
-        case .openLibrary, .openPerson, .heart, .openAlerts, .refresh: break
+        case .openLibrary, .openPerson, .heart, .refresh: break
         }
     }
 }

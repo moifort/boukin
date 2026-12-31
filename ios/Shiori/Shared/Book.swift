@@ -725,6 +725,16 @@ struct Volume: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
+extension [Book] {
+    /// The copy of a volume of the cycle among these, heard or read as asked: a
+    /// saga held both ways is two sagas. By its number, or by its title when
+    /// it was filed without one.
+    func copy(of volume: DiscoveredVolume, heard: Bool) -> Book? {
+        let place = Volume(number: volume.number, title: volume.title, publishedIn: nil, kind: .main)
+        return first { ($0.format == .audiobook) == heard && place.matches($0) }
+    }
+}
+
 extension [Volume] {
     /// When the catalogues began listing only the volumes out in their
     /// edition's language. The server's `EDITION_CATALOGUES_SINCE`.

@@ -317,4 +317,162 @@ describe('chosen covers index read budget', () => {
     await ReleaseCommand.keep(identities[0])
     expect(fake.docReads - readsBefore).toBe(1)
   })
+
+  test('release-summaries serves watches, batched viewOverlays and chosenCovers for 100 releases in 1 read', async () => {
+    const fake = resetFakeFirestore()
+    const keys: string[] = []
+    for (let i = 0; i < 100; i += 1) {
+      const k = releaseKeyOf(`Book ${i}`, `Author ${i}`, 'book', 'fr')
+      keys.push(k)
+      fake.seed('releases', k, {
+        key: k,
+        title: `Book ${i}`,
+        author: `Author ${i}`,
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        ...(i % 2 === 0 ? { found: { title: `Livre ${i}`, date: '2026-12-15' } } : {}),
+        ...(i % 3 === 0
+          ? {
+              translation: {
+                lookedUpAt: new Date('2026-12-02'),
+                edition: { title: `Traduction ${i}` },
+              },
+            }
+          : {}),
+        ...(i === 0 ? { chosenCover: { url: picked, chosenAt: new Date('2026-12-03') } } : {}),
+      })
+    }
+
+    // First call lazily backfills `release-summaries/current`.
+    startFakeRequest()
+    await ReleaseQuery.watchSummaries(keys)
+
+    // Steady state: watchSummaries + 100 parallel single-key viewOverlays calls
+    // (as `releaseViewFor` emits per GraphQL item) + chosenCoversOf all share
+    // the ONE `release-summaries/current` document read (1 docRead, 0 queries).
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const watches = await ReleaseQuery.watchSummaries(keys)
+    const overlays = await Promise.all(keys.map((k) => ReleaseQuery.viewOverlays([k])))
+    const chosen = await ReleaseQuery.chosenCoversOf(keys)
+    expect(watches.size).toBe(100)
+    expect(overlays[0]?.get(keys[0])?.chosenCover?.url).toBe(picked)
+    expect(overlays[0]?.get(keys[0])?.translation?.edition?.title).toBe(BookTitle('Traduction 0'))
+    expect(overlays[1]?.get(keys[1])).toBeUndefined()
+    expect(chosen.get(keys[0])).toBe(picked)
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+
+    // Single-key lookup on a fresh request bypasses the index (1 docRead, never 2).
+    startFakeRequest()
+    const beforeSingle = fake.docReads
+    const single = await ReleaseQuery.viewOverlays([keys[0]])
+    expect(single.get(keys[0])?.chosenCover?.url).toBe(picked)
+    expect(fake.docReads - beforeSingle).toBe(1)
+
+    // Concurrent writes to different overlay fields of one release preserve both.
+    const freshKey = releaseKeyOf('Fresh Book', 'Fresh Author', 'book', 'fr')
+    const freshIdentity = {
+      key: freshKey,
+      title: BookTitle('Fresh Book'),
+      author: AuthorName('Fresh Author'),
+      originalLanguage: 'en' as const,
+      format: 'book' as const,
+      language: 'fr' as const,
+    }
+    await Promise.all([
+      ReleaseCommand.keepTranslation(freshIdentity, {
+        lookedUpAt: new Date('2026-12-20'),
+        edition: { title: BookTitle('Livre frais') },
+      }),
+      ReleaseCommand.keepDescription(freshIdentity, 'fr', {
+        describedAt: new Date('2026-12-20'),
+        describedFrom: 'fresh-book~en',
+        description: {
+          book: {
+            title: BookTitle('Livre frais'),
+            authors: [AuthorName('Fresh Author')],
+          },
+        } as never,
+      }),
+    ])
+    startFakeRequest()
+    const afterWrites = await ReleaseQuery.viewOverlays([keys[0], freshKey])
+    expect(afterWrites.get(freshKey)?.translation?.edition?.title).toBe(BookTitle('Livre frais'))
+    expect(afterWrites.get(freshKey)?.descriptions?.fr?.describedFrom).toBe('fresh-book~en')
+  })
+
+  test('release-summaries is decoded once for the requests that read it unchanged', async () => {
+    const fake = resetFakeFirestore()
+    const keys = ['One', 'Two'].map((title) => releaseKeyOf(title, 'Author', 'book', 'fr'))
+    for (const [index, k] of keys.entries())
+      fake.seed('releases', k, {
+        key: k,
+        title: `Book ${index}`,
+        author: 'Author',
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        found: { title: `Livre ${index}`, date: '2026-12-15' },
+      })
+    const readAnew = async () => {
+      startFakeRequest()
+      return (await ReleaseQuery.watchSummaries(keys)).get(keys[0])?.found
+    }
+    await readAnew()
+
+    const first = await readAnew()
+    expect(first).toMatchObject({ date: '2026-12-15' })
+    expect(await readAnew()).toBe(first)
+
+    // A look that moves the date shows at once, and leaves what was handed out alone.
+    await ReleaseCommand.saveWatch({
+      key: keys[0],
+      title: BookTitle('Book 0'),
+      author: AuthorName('Author'),
+      originalLanguage: 'en',
+      format: 'book',
+      language: 'fr',
+      checkedAt: new Date('2026-12-20'),
+      found: { title: 'Livre 0', date: '2027-01-08' } as never,
+    })
+    expect(await readAnew()).toMatchObject({ date: '2027-01-08' })
+    expect(first).toMatchObject({ date: '2026-12-15' })
+  })
+
+  test('coversKept reads release-summaries once instead of scanning every release document', async () => {
+    const fake = resetFakeFirestore()
+    for (let i = 0; i < 25; i += 1) {
+      const k = releaseKeyOf(`Cover Book ${i}`, `Author ${i}`, 'book', 'fr')
+      fake.seed('releases', k, {
+        key: k,
+        title: `Cover Book ${i}`,
+        author: `Author ${i}`,
+        originalLanguage: 'en',
+        format: 'book',
+        language: 'fr',
+        checkedAt: new Date('2026-12-01'),
+        found: {
+          title: `Livre ${i}`,
+          date: '2026-12-15',
+          coverUrl: `https://covers.example/${i}.jpg`,
+        },
+      })
+    }
+
+    // First call lazily backfills `release-summaries/current`.
+    startFakeRequest()
+    expect(await ReleaseQuery.coversKept()).toHaveLength(25)
+
+    // Steady state: 1 docRead, 0 queryReads.
+    startFakeRequest()
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    const covers = await ReleaseQuery.coversKept()
+    expect(covers).toHaveLength(25)
+    expect(fake.docReads - before.docs).toBe(1)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
 })

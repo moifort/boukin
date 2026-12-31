@@ -21,6 +21,13 @@ final class SeriesViewModel {
     private(set) var owned: [Book] = [] {
         didSet { keepSnapshot() }
     }
+    /// The reader's own volumes, on a friend's shelf: a volume the friend
+    /// lacks opens the reader's copy when they hold it.
+    private var mine: [Book] = [] {
+        didSet { keepSnapshot() }
+    }
+    /// What the reader holds of the saga, on whichever shelf it was opened.
+    private var held: [Book] { friend == nil ? owned : mine }
     private(set) var opinion: SeriesOpinion? {
         didSet { keepSnapshot() }
     }
@@ -61,6 +68,7 @@ final class SeriesViewModel {
         if let snapshot = cache?.read() {
             series = snapshot.series
             owned = snapshot.owned
+            mine = snapshot.mine ?? []
             opinion = snapshot.opinion
             releases = snapshot.releases
         }
@@ -75,6 +83,8 @@ final class SeriesViewModel {
         var owned: [Book]
         var opinion: SeriesOpinion?
         var releases: SagaReleases?
+        /// Optional so the snapshots written before it still decode.
+        var mine: [Book]?
     }
 
     @ObservationIgnored private var snapshotPending = false
@@ -92,7 +102,8 @@ final class SeriesViewModel {
                 series: self.series,
                 owned: self.owned,
                 opinion: self.opinion,
-                releases: self.releases
+                releases: self.releases,
+                mine: self.mine
             )
             Task.detached { cache.write(snapshot) }
         }
@@ -206,6 +217,7 @@ final class SeriesViewModel {
     private func loadFriendShelf(_ friend: SeriesFriend) async {
         do {
             let screen = try await client.friendScreen(friend.id, seriesId)
+            mine = screen.mine
             withAnimation(isShowing ? .smooth : nil) {
                 series = screen.series
                 owned = screen.saga?.volumes ?? []
@@ -397,20 +409,22 @@ final class SeriesViewModel {
     /// scan, and added with what the catalogue knows when the lookup cannot run.
     /// `hidden`: « Ne pas partager » was ticked, the volume is kept from
     /// friends from its first write.
+    /// Says why it was refused, nil once it is in.
+    @discardableResult
     func add(
         _ volume: Volume, author: String, as format: BookFormat? = nil, status: ReadingStatus = .toRead,
         hidden: Bool = false
-    ) async {
+    ) async -> String? {
         addingTitle = volume.title
         defer { addingTitle = nil }
         let format = format ?? takenFormat
         if format == .audiobook, volume.kind == .main, let number = volume.number,
            let heard = await addHeard(number: number, status: status, hidden: hidden) {
-            owned.append(heard)
-            return
+            took(heard)
+            return nil
         }
         // A saga read on the Kindle goes on being read there.
-        let media = owned.first { $0.format != .audiobook }
+        let media = held.first { $0.format != .audiobook }
             .map(\.media).flatMap { $0.isEmpty ? nil : $0 } ?? [.print]
         let membership = SeriesMembership(
             id: seriesId,
@@ -439,9 +453,33 @@ final class SeriesViewModel {
                 language: edition
             )
         do {
-            owned.append(try await client.addBook(draft, lookUp))
+            took(try await client.addBook(draft, lookUp))
+            return nil
         } catch {
             errorMessage = reportError(error)
+            return errorMessage
+        }
+    }
+
+    /// A volume just added joins the reader's: the ones listed, or on a
+    /// friend's shelf, whose list is the friend's, the ones kept beside it.
+    private func took(_ book: Book) {
+        if friend == nil { owned.append(book) } else { mine.append(book) }
+    }
+
+    /// The reader's own copy of a volume the friend lacks. Nil on the reader's
+    /// own saga, where what they hold is listed as such.
+    func copy(of volume: DiscoveredVolume) -> Book? {
+        mine.copy(of: volume, heard: takenFormat == .audiobook)
+    }
+
+    /// By title too: readers file an annex under another kind than the
+    /// catalogue's, as the saga's page places them.
+    func copy(of annex: Volume) -> Book? {
+        mine.first { book in
+            guard (book.format == .audiobook) == (takenFormat == .audiobook) else { return false }
+            return annex.matches(book) || book.series?.isAnnex == true
+                && book.title.compare(annex.title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }
     }
 
@@ -515,7 +553,7 @@ final class SeriesViewModel {
 
     /// The saga as the announced volume's page reads it: the edition opened.
     var announcedSaga: SagaDiscovery? {
-        guard let series, let language else { return nil }
+        guard let series else { return nil }
         let followed = FollowedSeries(
             seriesId: seriesId,
             name: series.name,
@@ -524,7 +562,7 @@ final class SeriesViewModel {
             language: language,
             state: nil,
             genre: owned.first?.genre,
-            ownedCount: owned.count,
+            ownedCount: held.count,
             openedFormat: takenFormat
         )
         return SagaDiscovery(series: followed, releases: releases ?? SagaReleases(watched: true, next: nil))

@@ -54,15 +54,16 @@ sealed interface Recommender {
 val Wish.recommender: Recommender?
     get() {
         val name = recommendedBy ?: return null
-        if (origin != Wish.Origin.FRIEND) return Recommender.Account(name)
+        // A name the reader wrote is not the friend the wish came from.
+        if (origin != Wish.Origin.FRIEND || recommendation?.recommenderName != null) return Recommender.Account(name)
         return friendId?.let { Recommender.OfFriend(it, name, AccountAvatar.Initials) }
     }
 
-/** Who recommended it, with a page to open: the friend whose shelf it was awaited from, else whom the scan's review named. */
+/** Who recommended it, with a page to open: whom the reader named, else the friend whose shelf it was awaited from, else whom the scan's review named. */
 val AwaitedEdition.recommender: Recommender?
     get() {
         val name = recommendedBy ?: return null
-        if (source != WishlistSource.FRIEND) return Recommender.Account(name)
+        if (source != WishlistSource.FRIEND || recommendation?.recommenderName != null) return Recommender.Account(name)
         return Recommender.OfFriend(ownerId, name, AccountAvatar.Initials)
     }
 

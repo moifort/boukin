@@ -49,7 +49,7 @@ fun GenreScreen(genre: BookGenre, client: GenreClient = GenreClient.live, cards:
         val acts = viewModel.cards
         when (action) {
             is NewsAction.Open -> (action.card as? NewsCard.Discovery)?.let { card -> navigator.push { PopularBookScreen(card.suggestion) } }
-            is NewsAction.Add -> acts.add(action.card, action.status, action.format)
+            is NewsAction.Add -> acts.add(action.card, action.status, action.format, action.hidden)
             is NewsAction.AwaitEdition -> acts.awaitEdition(action.card, action.format)
             is NewsAction.Wish -> acts.wish(action.card, action.format)
             is NewsAction.Unwish -> acts.unwish(action.card)
@@ -58,7 +58,7 @@ fun GenreScreen(genre: BookGenre, client: GenreClient = GenreClient.live, cards:
             is NewsAction.Reconsider -> acts.reconsider(action.card)
             is NewsAction.Hide -> acts.setHidden(true, action.card)
             // Découvrir's own: no popular book's card asks for them.
-            is NewsAction.OpenLibrary, is NewsAction.OpenPerson, is NewsAction.Heart, NewsAction.OpenAlerts, NewsAction.Refresh -> Unit
+            is NewsAction.OpenLibrary, is NewsAction.OpenPerson, is NewsAction.Heart, NewsAction.Refresh -> Unit
         }
     }
 

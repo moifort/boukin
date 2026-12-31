@@ -62,3 +62,7 @@ name: Abonnement Premium
 - takeScreenshot: screens/abonnement-mur-expire
 - launchApp:
     stopApp: true
+# Drawn before the next journey: its first "back" would close an app still opening.
+- extendedWaitUntil:
+    visible: "Réglages"
+    timeout: 30000

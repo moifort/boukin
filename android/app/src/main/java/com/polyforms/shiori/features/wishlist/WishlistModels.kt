@@ -2,6 +2,8 @@
 
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.influencers.SocialPlatform
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
@@ -10,6 +12,7 @@ import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.BookGenre
 import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.shared.BookOrigin
+import com.polyforms.shiori.shared.BookRecommendation
 import com.polyforms.shiori.shared.InstantSerializer
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
@@ -36,16 +39,30 @@ data class Wish(
     val wishedAt: Instant,
     /** Its genre, kept from the page it was wished from: what the pills narrow the list by. */
     val genre: BookGenre? = null,
+    /**
+     * For a scan, the network its screenshot was posted on, `OTHER` for what was shared to the app
+     * from anywhere else. Null for a cover photographed.
+     */
+    val sharedOn: SocialPlatform? = null,
+    /**
+     * Who recommended it and what they said of it, as the reader wrote them, else whom the scan's
+     * review named. Null for a friend's book the reader wrote nothing of.
+     */
+    val recommendation: BookRecommendation? = null,
 ) {
     enum class Origin { FRIEND, DISCOVERY, AWARD, AUTHOR, SCAN, GOODREADS }
 
+    /**
+     * Who recommended it: whom the reader named, else the friend it was seen at, else whom the scan's
+     * review named, as the account that posted a shared screenshot.
+     */
     val recommendedBy: String?
-        get() = if (origin == Origin.FRIEND || origin == Origin.SCAN) originLabel else null
+        get() = recommendation?.recommenderName ?: if (origin == Origin.FRIEND || origin == Origin.SCAN) originLabel else null
 
     /**
-     * Under its cover in the pile and beside "Liste d'envies" on its page: where it came from — the
+     * Under its cover in the pile and under its author on its page: where it came from — the
      * friend's whole name, "Auteur", else the word its source has for one book ("Découverte", the
-     * award, "Scanné").
+     * award, "TikTok").
      */
     val originCaption: String
         get() = when (origin) {
@@ -74,7 +91,7 @@ data class Wish(
             Origin.FRIEND -> BookOrigin(BookOrigin.Kind.FRIEND, friendName = originLabel)
             Origin.DISCOVERY, Origin.AWARD -> BookOrigin(BookOrigin.Kind.DISCOVER)
             Origin.AUTHOR -> BookOrigin(BookOrigin.Kind.AUTHOR)
-            Origin.SCAN -> BookOrigin(BookOrigin.Kind.SCAN)
+            Origin.SCAN -> BookOrigin(if (sharedOn == null) BookOrigin.Kind.SCAN else BookOrigin.Kind.SHARE)
             Origin.GOODREADS -> BookOrigin(BookOrigin.Kind.GOODREADS)
         }
 }
@@ -114,7 +131,7 @@ data class Wishlist(val wishes: List<Wish> = emptyList(), val awaited: List<Awai
         const val RECENTLY_ADDED_LIMIT = 10
 
         /** Bump the version whenever `Wishlist` changes shape. */
-        val cache get() = SnapshotCache("wishlist", 3, serializer())
+        val cache get() = SnapshotCache("wishlist", 5, serializer())
     }
 }
 
@@ -133,6 +150,12 @@ sealed interface WishlistEntry {
         get() = when (this) {
             is OfWish -> wish.wishedAt
             is OfEdition -> edition.addedAt
+        }
+
+    val format: ReleaseFormat
+        get() = when (this) {
+            is OfWish -> if (wish.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
+            is OfEdition -> edition.format
         }
 }
 

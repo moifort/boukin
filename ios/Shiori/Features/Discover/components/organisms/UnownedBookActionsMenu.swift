@@ -8,6 +8,9 @@ import SwiftUI
 struct UnownedBookActionsMenu<Extra: View>: View {
     /// Nil draws no "Couverture".
     let onChooseCover: (() -> Void)?
+    /// Who recommended it, for a book on the wish list. Nil draws no
+    /// « Conseillé par ».
+    var onRecommend: (() -> Void)? = nil
     /// The book « Signaler une erreur » is about; nil draws no such line.
     var report: DataReportSubject? = nil
     /// Nil draws no "Retirer de la liste".
@@ -27,6 +30,10 @@ struct UnownedBookActionsMenu<Extra: View>: View {
             if let onChooseCover {
                 Button("Couverture", systemImage: "photo", action: onChooseCover)
                     .accessibilityIdentifier("unowned-cover")
+            }
+            if let onRecommend {
+                Button("Conseillé par", systemImage: "person.badge.plus", action: onRecommend)
+                    .accessibilityIdentifier("unowned-recommend")
             }
             if let report {
                 Button("Signaler une erreur", systemImage: "exclamationmark.bubble") {
@@ -67,12 +74,14 @@ struct UnownedBookActionsMenu<Extra: View>: View {
 extension UnownedBookActionsMenu where Extra == EmptyView {
     init(
         onChooseCover: (() -> Void)?,
+        onRecommend: (() -> Void)? = nil,
         report: DataReportSubject? = nil,
         onRemoveFromList: (() async -> Void)? = nil,
         onReporting: @escaping (Bool) -> Void = { _ in }
     ) {
         self.init(
-            onChooseCover: onChooseCover, report: report, onRemoveFromList: onRemoveFromList, onReporting: onReporting
+            onChooseCover: onChooseCover, onRecommend: onRecommend, report: report,
+            onRemoveFromList: onRemoveFromList, onReporting: onReporting
         ) { EmptyView() }
     }
 }
@@ -84,6 +93,7 @@ extension UnownedBookActionsMenu where Extra == EmptyView {
                 ToolbarItem(placement: .primaryAction) {
                     UnownedBookActionsMenu(
                         onChooseCover: {},
+                        onRecommend: {},
                         report: DataReportSubject(book: .preview, place: .discovery),
                         onRemoveFromList: {}
                     )

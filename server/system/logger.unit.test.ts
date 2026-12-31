@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { createLogger, type LogContext, structuredLine } from '~/system/logger'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createLogger, type LogContext, reportToSentry, structuredLine } from '~/system/logger'
 
 const recorded = () => {
   const reports: { level: string; tag: string; message: string; context: LogContext }[] = []
@@ -37,6 +39,71 @@ describe('the logger', () => {
     logger.info('usage recorded', { tokens: 12 })
 
     expect(reports).toEqual([])
+  })
+})
+
+describe('how Sentry groups what is reported', () => {
+  /** The fingerprint one report leaves on its scope; none leaves Sentry to its own grouping. */
+  const fingerprintOf = (tag: string, message: string, context: LogContext) => {
+    let fingerprint: string[] | undefined
+    const scope = {
+      setLevel: () => {},
+      setTag: () => {},
+      setExtra: () => {},
+      setExtras: () => {},
+      setFingerprint: (value: string[]) => {
+        fingerprint = value
+      },
+    }
+    const Sentry = {
+      withScope: (report: (current: typeof scope) => void) => report(scope),
+      captureException: () => {},
+      captureMessage: () => {},
+    } as unknown as typeof import('@sentry/bun')
+    reportToSentry(Sentry, 'warning', tag, message, context)
+    return fingerprint
+  }
+
+  // Without an error, the only stack is the logger's own, the same for every message.
+  test('a line without an error is grouped by its logger and message', () => {
+    const bnf = fingerprintOf('bnf', 'BnF lookup failed', { status: 502, title: 'Dune' })
+    const openLibrary = fingerprintOf('open-library', 'Open Library cover lookup failed', {
+      status: 502,
+    })
+
+    expect(bnf).toEqual(['bnf', 'BnF lookup failed'])
+    expect(openLibrary).not.toEqual(bnf)
+    expect(fingerprintOf('bnf', 'BnF lookup failed', { status: 503, title: 'Emma' })).toEqual(bnf)
+  })
+
+  test('something thrown that is not an Error has no stack either', () => {
+    expect(fingerprintOf('scan', 'odd', { error: 'gone' })).toEqual(['scan', 'odd'])
+  })
+
+  test('an error keeps the grouping of its own stack', () => {
+    expect(fingerprintOf('scan', 'scan failed', { error: new Error('gone') })).toBeUndefined()
+  })
+
+  // The platform throws a fetch's timeout with an empty stack: left to Sentry, the timeout of
+  // every outside source is one issue.
+  test('an error without a stack is grouped by its logger, message and kind', async () => {
+    const timeout = await new Promise<unknown>((resolve) => {
+      const signal = AbortSignal.timeout(1)
+      signal.addEventListener('abort', () => resolve(signal.reason))
+    })
+    const cover = fingerprintOf('amazon-cover', 'Amazon cover lookup failed', { error: timeout })
+
+    expect(timeout).toBeInstanceOf(DOMException)
+    expect(cover).toEqual(['amazon-cover', 'Amazon cover lookup failed', 'TimeoutError'])
+    expect(fingerprintOf('award', 'award winners query failed', { error: timeout })).not.toEqual(
+      cover,
+    )
+  })
+
+  test('an error naming its fingerprint is grouped by it', () => {
+    const error = Object.assign(new Error('spent'), { fingerprint: ['gemini-spend-cap'] })
+
+    expect(fingerprintOf('scan', 'scan failed', { error })).toEqual(['gemini-spend-cap'])
   })
 })
 
@@ -105,5 +172,43 @@ describe('the logger writing', () => {
     logger.error('c')
 
     expect(written).toEqual(['INFO scan a', 'WARNING scan b', 'ERROR scan c'])
+  })
+})
+
+describe('what a person typed', () => {
+  test('stays in our own logs and never leaves for Sentry', () => {
+    const extras: Record<string, unknown> = {}
+    const scope = {
+      setLevel: () => {},
+      setTag: () => {},
+      setFingerprint: () => {},
+      setExtra: (key: string, value: unknown) => Object.assign(extras, { [key]: value }),
+      setExtras: (values: Record<string, unknown>) => Object.assign(extras, values),
+    }
+    const sentry = {
+      withScope: (run: (current: typeof scope) => void) => run(scope),
+      captureException: () => {},
+      captureMessage: () => {},
+    } as unknown as typeof import('@sentry/bun')
+    const context: LogContext = { status: 502, typed: { title: 'Le carnet de mamie' } }
+
+    reportToSentry(sentry, 'warning', 'bnf', 'BnF lookup failed', context)
+
+    expect(extras).toMatchObject({ status: 502 })
+    expect(JSON.stringify(extras)).not.toContain('mamie')
+    expect(structuredLine('WARNING', 'bnf', 'BnF lookup failed', context)).toContain('mamie')
+  })
+})
+
+describe('the health guide', () => {
+  const guide = readFileSync(join(import.meta.dir, '../../docs/daily-health.md'), 'utf8')
+
+  // A filter on the wrong field matches nothing, which reads as a day without a paid call.
+  test('looks for the model calls in the fields a production line carries', () => {
+    const line = JSON.parse(structuredLine('INFO', 'scan', 'gemini usage', { searches: 2 }))
+    const filtered = [...guide.matchAll(/'jsonPayload\.(\w+)>=0'/g)].map(([, field]) => field)
+    expect(filtered).toEqual(['searches'])
+    expect(line).toMatchObject({ searches: 2 })
+    expect(guide).not.toContain('textPayload')
   })
 })

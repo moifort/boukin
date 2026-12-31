@@ -1151,9 +1151,10 @@ describe('what the friends love, for Découvrir', () => {
 
     // Friendships only: bob's library was cached by the first opening and
     // validated by one `users/{bob}` read alongside alice's profile, hearts
-    // projection, two author catalogues, and the single chosen-covers index.
+    // projection, the single `author-portraits/current` index (down from 2
+    // author reads), and the single chosen-covers index.
     expect(fake.queryReads - before.queries).toBe(1)
-    expect(fake.docReads - before.docs).toBe(1 + 1 + 1 + 2 + 1)
+    expect(fake.docReads - before.docs).toBe(1 + 1 + 1 + 1 + 1)
   })
 })
 

@@ -13,7 +13,6 @@ import com.polyforms.shiori.features.wishlist.WishlistFixtures
 import com.polyforms.shiori.features.wishlist.originLine
 import com.polyforms.shiori.features.wishlist.release
 import com.polyforms.shiori.shared.Book
-import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.DiscoveredVolume
 import com.polyforms.shiori.shared.SeriesStripItem
 import com.polyforms.shiori.shared.ReadingStatus
@@ -32,12 +31,14 @@ fun WishPage(
     wish: Wish,
     /** The wish once described, as a book's page draws it. */
     shown: Book,
-    storeURL: String?,
+    store: UnownedBookStore?,
     isDescribing: Boolean,
-    onAdd: suspend (ReadingStatus) -> Unit,
+    onAdd: suspend (ReadingStatus, Boolean) -> Unit,
     onRemove: suspend () -> Unit,
     /** Another cover picked for the book, for every reader. */
     onChooseCover: (() -> Unit)? = null,
+    /** Who recommended it, and what they said of it. */
+    onEditRecommendation: (() -> Unit)? = null,
     /** Its saga's volumes, this book in its place; empty draws no row. */
     sagaVolumes: List<SeriesStripItem> = emptyList(),
     /** The saga's catalogue is being built: covers wait in the row. */
@@ -56,11 +57,11 @@ fun WishPage(
     UnownedBookPage(
         book = shown,
         releaseDate = null,
-        store = storeURL?.let { UnownedBookStore(it, isAudible = wish.format == BookFormat.AUDIOBOOK) },
+        store = store,
         isAlerted = false,
         onToggleBell = {},
         isDescribing = isDescribing,
-        state = BookState(wish.originLine, SystemTint.GRAY),
+        state = wish.originLine?.let { BookState(it, SystemTint.GRAY) },
         isOut = true,
         isAdded = false,
         sagaName = shown.series?.name,
@@ -68,7 +69,7 @@ fun WishPage(
         isCataloguingSaga = isCataloguingSaga,
         currentVolumeId = sagaCurrentId,
         additions = listOf(UnownedBookAddition.PILE, UnownedBookAddition.READ),
-        onAdd = { addition -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ) },
+        onAdd = { addition, hidden -> onAdd(if (addition == UnownedBookAddition.READ) ReadingStatus.READ else ReadingStatus.TO_READ, hidden) },
         // The book is on the list: "+ Ajouter" says "Envie", and a tap on it asks before taking it off.
         isWished = true,
         onToggleWish = onRemove,
@@ -76,7 +77,9 @@ fun WishPage(
         onOpenVolume = onOpenSagaVolume,
         onOpenLacking = onOpenSagaLacking,
         onChooseCover = onChooseCover,
+        onEditRecommendation = onEditRecommendation,
         recommendedBy = wish.recommendedBy,
+        recommendationComment = wish.recommendation?.comment,
         onOpenRecommender = wish.recommender?.let { recommender -> { onOpenRecommender(recommender) } },
         recommenderAvatar = recommenderAvatar,
         recommenderPortrait = recommenderPortrait,
@@ -87,5 +90,5 @@ fun WishPage(
 @Composable
 private fun WishPagePreview() = PreviewSurface {
     val wish = WishlistFixtures.wishes[0]
-    WishPage(wish, wish.release.book(wish.id), "https://www.amazon.fr/s?k=Piranesi", isDescribing = false, onAdd = {}, onRemove = {})
+    WishPage(wish, wish.release.book(wish.id), UnownedBookStore("https://www.amazon.fr/s?k=Piranesi", UnownedBookStore.Seller.Amazon), isDescribing = false, onAdd = { _, _ -> }, onRemove = {})
 }

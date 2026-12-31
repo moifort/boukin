@@ -1,5 +1,7 @@
 package com.polyforms.shiori.shared.components.organisms
 
+import com.polyforms.shiori.features.news.components.organisms.friendAwaitableFormats
+import com.polyforms.shiori.shared.BookLanguage
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.organisms.wished
@@ -55,6 +57,26 @@ class AddMenuSectionTest {
     fun `an edition out is wished for rather than awaited`() {
         assertEquals(AddMenuRow.WISH, AddMenuSection(ReleaseFormat.BOOK, taken = BookFormat.BOOK, wishes = true, awaits = true).wishRow)
         assertEquals(null, AddMenuSection(ReleaseFormat.AUDIOBOOK, taken = BookFormat.AUDIOBOOK).wishRow)
+    }
+
+    @Test
+    fun `the recording of a book in another language is awaited rather than wished for`() {
+        fun sections(language: BookLanguage?, taken: BookFormat = BookFormat.BOOK) = AddMenuSection.of(
+            listOf(taken), ReleaseFormat.entries, emptyList(), takesEveryFormat = true, language = language, app = BookLanguage.FR,
+        )
+        assertEquals(listOf(AddMenuRow.WISH, AddMenuRow.AWAIT), sections(BookLanguage.EN).map { it.wishRow })
+        assertEquals(listOf(AddMenuRow.WISH, AddMenuRow.WISH), sections(BookLanguage.FR).map { it.wishRow })
+        assertEquals(listOf(AddMenuRow.WISH, AddMenuRow.WISH), sections(null).map { it.wishRow })
+        // The server awaits no recording of a drawn story.
+        assertEquals(listOf(AddMenuRow.WISH), sections(BookLanguage.EN, taken = BookFormat.MANGA).map { it.wishRow })
+    }
+
+    @Test
+    fun `a friend's book in another language offers its editions in the app's`() {
+        assertEquals(ReleaseFormat.entries, friendAwaitableFormats(BookLanguage.EN, BookFormat.BOOK, app = BookLanguage.FR))
+        assertEquals(listOf(ReleaseFormat.BOOK), friendAwaitableFormats(BookLanguage.EN, BookFormat.MANGA, app = BookLanguage.FR))
+        assertTrue(friendAwaitableFormats(BookLanguage.FR, BookFormat.BOOK, app = BookLanguage.FR).isEmpty())
+        assertTrue(friendAwaitableFormats(null, BookFormat.BOOK, app = BookLanguage.FR).isEmpty())
     }
 
     @Test

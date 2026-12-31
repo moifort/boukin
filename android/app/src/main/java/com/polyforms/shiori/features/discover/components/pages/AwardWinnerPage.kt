@@ -1,5 +1,8 @@
 package com.polyforms.shiori.features.discover.components.pages
 
+import com.polyforms.shiori.shared.components.molecules.PutAwayToolbarItem
+import com.polyforms.shiori.shared.components.molecules.rememberPageScrollState
+import com.polyforms.shiori.shared.components.molecules.heroBarEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,7 +31,6 @@ import com.polyforms.shiori.features.discover.DiscoverFixtures
 import com.polyforms.shiori.features.discover.describedForPreview
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.components.molecules.AwardLaurels
-import com.polyforms.shiori.features.discover.components.molecules.categoryName
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryButtons
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryAddLook
 import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoice
@@ -127,7 +128,7 @@ fun AwardWinnerPage(
         else -> shown.firstPublishedIn?.let { BookState(it.toString(), SystemTint.GRAY) }
     }
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().heroBarEdge().verticalScroll(rememberPageScrollState())) {
             BookHero(
                 shown,
                 state = state,
@@ -176,9 +177,10 @@ fun AwardWinnerPage(
                     RowHeader(L("Informations"))
                     val original = if (winner.title == winner.originalTitle) emptyList() else listOf(FactTile("originalTitle", L("Titre original"), winner.originalTitle, isWide = true))
                     // The prizes it won, then what the first crowns. Several take the width.
-                    val prize = winner.mentions.firstOrNull()?.let { first ->
-                        listOf(FactTile("prize", L("Prix"), winner.mentionsLine, isWide = winner.mentions.size > 1), FactTile("category", L("Catégorie"), first.award.categoryName))
-                    } ?: emptyList()
+                    val prize = if (winner.mentions.isEmpty()) emptyList() else listOf(
+                        FactTile("prize", L("Prix"), winner.mentionsLine, isWide = winner.mentions.size > 1),
+                        FactTile("category", L("Catégorie"), winner.categoriesLine, isWide = winner.mentions.size > 1),
+                    )
                     // The book's own facts, the ones the page's description fills in, and only once known.
                     val order = listOf("publisher", "pageCount", "duration", "genre")
                     val facts = shown.readOnlyFactTiles.filter { it.id in order && it.value != null }.sortedBy { order.indexOf(it.id) }
@@ -196,6 +198,7 @@ fun AwardWinnerPage(
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
         ScreenBar {
+            PutAwayToolbarItem()
             UnownedBookActionsMenu(book = shown, onChooseCover = { act(AwardWinnerAction.ChooseCover) }, onReporting = { isReporting = it })
         }
         GeneratingPillHost(isDescribing)

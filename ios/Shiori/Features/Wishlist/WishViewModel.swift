@@ -14,7 +14,8 @@ final class WishViewModel {
         describer = ReleaseDescriber(release: wish.release) { try await discover.describe(item) }
     }
 
-    let wish: Wish
+    /// Replaced once the reader says who recommended it.
+    private(set) var wish: Wish
     private let client: WishlistClient
     private let describer: ReleaseDescriber
 
@@ -56,6 +57,22 @@ final class WishViewModel {
         await act { try await self.client.remove(self.wish.id) }
     }
 
+    /// Records who recommended it; nil forgets them. Answers nil once saved,
+    /// or what the sheet, which stays open, says of the failure. The rest of
+    /// the page stays as drawn.
+    func setRecommendation(_ recommendation: BookRecommendation?) async -> String? {
+        do {
+            let updated = try await client.setRecommendation(wish.id, recommendation)
+            withAnimation(.smooth) {
+                wish.recommendation = updated.recommendation
+                wish.originLabel = updated.originLabel
+            }
+            return nil
+        } catch {
+            return reportError(error)
+        }
+    }
+
     private func act(_ work: @escaping () async throws -> Void) async -> Bool {
         do {
             // The pile and the list read it again on the notice the call posts.
@@ -87,12 +104,9 @@ extension Wish {
         )
     }
 
-    /// Where it came from, under its author: the friend who recommended it,
-    /// else the origin its cover is labelled with.
-    var originLine: String {
-        if let recommendedBy {
-            return String(localized: "Liste d'envies · conseillé par \(recommendedBy)")
-        }
-        return String(localized: "Liste d'envies · \(originCaption)")
+    /// Where it came from, under its author, as its cover is labelled. Nil
+    /// when someone recommended it: their bubble under "Commentaires" says so.
+    var originLine: String? {
+        recommendedBy == nil ? originCaption : nil
     }
 }

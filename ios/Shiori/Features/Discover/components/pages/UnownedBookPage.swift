@@ -124,7 +124,7 @@ struct UnownedBookPage: View {
     var onOpenSaga: () -> Void = {}
     var onOpenVolume: (Book) -> Void = { _ in }
     /// The page of a volume of the saga the reader lacks. Nil opens the saga.
-    var onOpenLacking: ((DiscoveredVolume) -> Void)? = nil
+    var onOpenLacking: (DiscoveredVolume) -> Void = { _ in }
     /// "Retirer de la liste", last in the "…", in red and asked first, as a
     /// book's "Supprimer" is: an edition awaited leaves the wish list. Given,
     /// the hero draws no bell: the wish is taken off here, not silenced.
@@ -133,10 +133,16 @@ struct UnownedBookPage: View {
     /// for every reader. Nil draws no "Couverture"; the "…" stays for
     /// « Signaler une erreur ».
     var onChooseCover: (() -> Void)? = nil
-    /// The friend the book was wished for or awaited at: their first name,
-    /// over their word on it under the facts, as a book's page draws who
-    /// recommended it. Nil draws nothing.
+    /// « Conseillé par » in the "…", and a tap on the bubble: who recommended
+    /// a book on the wish list, and what they said of it. Nil where nothing
+    /// keeps it.
+    var onEditRecommendation: (() -> Void)? = nil
+    /// Who recommended it — whom the reader named, else the friend the book
+    /// was wished for or awaited at —, over their word on it under the facts,
+    /// as a book's page draws it. Nothing is drawn without a name or a word.
     var recommendedBy: String? = nil
+    /// What they said of it, as the reader wrote it.
+    var recommendationComment: String? = nil
     /// Their face beside it, for a friend.
     var recommenderAvatar: AccountAvatar? = nil
     /// Their picture beside it, for an account that has one.
@@ -163,6 +169,26 @@ struct UnownedBookPage: View {
     private static let buttonHeight: CGFloat = 50
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onChange(of: [recommendedBy, recommendationComment]) { _, words in
+                    if words.contains(where: { $0 != nil }) { reveal(proxy) }
+                }
+        }
+    }
+
+    /// Scrolls to the recommendation after its sheet has slid away, as a
+    /// book's page does, so the reader sees what they wrote.
+    private func reveal(_ proxy: ScrollViewProxy) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            withAnimation(.smooth) { proxy.scrollTo(Self.recommendationAnchor, anchor: .center) }
+        }
+    }
+
+    private static let recommendationAnchor = "unowned-recommendation"
+
+    private var page: some View {
         ScrollView {
             VStack(spacing: 0) {
                 hero
@@ -178,7 +204,7 @@ struct UnownedBookPage: View {
             }
         }
         // The bar's buttons float over the page as it scrolls, as on a book's.
-        .scrollEdgeEffectHidden(true, for: .top)
+        .heroBarEdge()
         .background(Color(.systemGroupedBackground))
         .generatingPill(isDescribing)
         .navigationBarTitleDisplayMode(.inline)
@@ -188,10 +214,12 @@ struct UnownedBookPage: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel, action: onClose)
                 }
             }
+            PutAwayToolbarItem()
             // Always there: « Signaler une erreur » holds for every book page.
             ToolbarItem(placement: .primaryAction) {
                 UnownedBookActionsMenu(
                     onChooseCover: onChooseCover,
+                    onRecommend: editRecommendation,
                     report: DataReportSubject(book: book, place: .discovery),
                     onRemoveFromList: onRemoveFromList
                 ) {
@@ -202,24 +230,30 @@ struct UnownedBookPage: View {
     }
 
     /// Who recommended it, as the page of a book in the library says it: a
-    /// friend's bubble under "Commentaires". Nothing is typed here: the
-    /// friend's shelf is where the book was seen, and that is their word.
+    /// friend's bubble under "Commentaires". A tap edits it where the reader
+    /// may, else opens the recommender's page, as their name does.
     @ViewBuilder private var recommendation: some View {
-        if let recommendedBy {
+        if recommendedBy != nil || recommendationComment != nil {
             VStack(alignment: .leading, spacing: 12) {
                 RowHeader(title: "Commentaires")
                 MessageBubble(
-                    text: String(localized: "Je te le conseille."),
-                    sender: recommendedBy,
+                    text: recommendationComment ?? String(localized: "Je te le conseille."),
+                    sender: recommendedBy ?? String(localized: "Conseillé"),
                     avatar: recommenderAvatar,
                     portraitURL: recommenderPortrait,
-                    action: onOpenRecommender,
+                    action: editRecommendation ?? onOpenRecommender,
                     onOpenSender: onOpenRecommender
                 )
                     .accessibilityIdentifier("unowned-recommendation-comment")
             }
+            .id(Self.recommendationAnchor)
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
         }
     }
+
+    /// Not once the book went on the shelf from here: it took the
+    /// recommendation with it, and is edited on its own page.
+    private var editRecommendation: (() -> Void)? { isTaken ? nil : onEditRecommendation }
 
     // MARK: - Hero
 
@@ -230,7 +264,6 @@ struct UnownedBookPage: View {
             stateTag: stateTag,
             publisherTag: publisherTag,
             storeTag: isUnsoldRecording && storeAnswer == .answered ? String(localized: "Pas sur Audible") : nil,
-            isOnWishlist: awaited != nil && !isTaken,
             showsLength: false,
             releaseDate: shownDay,
             countdown: isUpcoming ? releaseDate.flatMap { ReleaseDateText.countdown($0) } : nil

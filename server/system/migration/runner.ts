@@ -1,11 +1,27 @@
 import { sortBy } from 'lodash-es'
 import { clearAwaitedCache } from '~/domain/awaited-edition/infrastructure/awaited-cache'
 import { clearLibraryCache } from '~/domain/book/infrastructure/library-cache'
+import { clearPublicRatingCache } from '~/domain/public-rating/infrastructure/repository'
 import { db } from '~/system/firebase'
-import { bumpAwaitedVersions, bumpLibraryVersions } from '~/system/library-version'
+import {
+  bumpAwaitedVersions,
+  bumpLibraryVersions,
+  bumpUserCollectionVersions,
+} from '~/system/library-version'
 import { createLogger } from '~/system/logger'
 import { MigrationVersion } from '~/system/migration/primitives'
 import type { Migration, MigrationMeta } from '~/system/migration/types'
+import { clearUserCollectionCache } from '~/system/user-collection-cache'
+
+const CACHED_USER_COLLECTIONS = [
+  'series-opinions',
+  'author-favorites',
+  'narrator-favorites',
+  'suggestion-dismissals',
+  'acclaimed-dismissals',
+  'award-dismissals',
+  'wishes',
+] as const
 
 const log = createLogger('migration')
 
@@ -27,15 +43,17 @@ export const runMigrations = async (migrations: Migration[]) => {
     migrations.filter((m) => m.version > fromVersion),
     (m) => m.version,
   )
-  if (pending.length === 0) return { outcome: 'up-to-date' as const }
+  if (pending.length === 0 && !current.cachesStale) return { outcome: 'up-to-date' as const }
 
+  let stored = current
   try {
     for (const migration of pending) {
       try {
         const result = await migration.migrate({ db: firestore })
         if (!result.ok)
           return { outcome: 'failed' as const, version: migration.version, error: result.error }
-        await metaRef.set({ version: migration.version, appliedAt: new Date() })
+        stored = { version: migration.version, appliedAt: new Date(), cachesStale: true }
+        await metaRef.set(stored)
         // Only output of the runner: visible in Cloud Logging (CI reads the HTTP
         // response of POST /admin/migrate instead).
         log.info(
@@ -46,11 +64,10 @@ export const runMigrations = async (migrations: Migration[]) => {
         return { outcome: 'failed' as const, version: migration.version, error: message }
       }
     }
-    const lastVersion = pending[pending.length - 1].version
     return {
       outcome: 'migrated' as const,
       from: fromVersion,
-      to: lastVersion,
+      to: stored.version,
       applied: pending.length,
     }
   } finally {
@@ -76,8 +93,13 @@ export const runMigrations = async (migrations: Migration[]) => {
     await Promise.all([
       bumpLibraryVersions(firestore, allUsers),
       bumpAwaitedVersions(firestore, allUsers),
+      bumpUserCollectionVersions(firestore, allUsers, CACHED_USER_COLLECTIONS),
     ])
     clearLibraryCache()
     clearAwaitedCache()
+    clearUserCollectionCache()
+    clearPublicRatingCache()
+    if (stored.cachesStale)
+      await metaRef.set({ version: stored.version, appliedAt: stored.appliedAt })
   }
 }

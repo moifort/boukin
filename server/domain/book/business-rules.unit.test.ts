@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   amazonUrlOf,
   completedByCatalogue,
+  completedRecommendation,
   copyOf,
   coverCandidatesOf,
   coverSourcesOf,
@@ -2005,5 +2006,29 @@ describe('seeking a cover on opening', () => {
     const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000)
     expect(coverWorthSeeking({ ...bare, coverSoughtAt: daysAgo(29) }, now)).toBe(false)
     expect(coverWorthSeeking({ ...bare, coverSoughtAt: daysAgo(30) }, now)).toBe(true)
+  })
+})
+
+describe('a recommendation completed by another', () => {
+  const words = 'Lis-le.' as never
+  const other = 'Un régal.' as never
+  const marie = 'Marie' as never
+
+  test('takes what it leaves unsaid', () => {
+    expect(completedRecommendation({ comment: words }, { recommenderName: marie })).toEqual({
+      recommenderName: marie,
+      comment: words,
+    })
+    expect(completedRecommendation(undefined, { comment: words })).toEqual({ comment: words })
+    expect(completedRecommendation(undefined, undefined)).toBeUndefined()
+  })
+
+  test('never puts one person’s words under another’s name', () => {
+    expect(
+      completedRecommendation(
+        { recommenderName: marie },
+        { recommenderName: 'Paul' as never, comment: other },
+      ),
+    ).toEqual({ recommenderName: marie })
   })
 })

@@ -62,6 +62,7 @@ fun SetAsideSeriesScreen(client: SeriesClient = SeriesClient.live) {
     val viewModel = remember { SeriesShelfViewModel(client, scope) }
     val navigator = currentNavigator
     LaunchedEffect(Unit) { viewModel.loadOnAppear() }
+    ReloadsOnDataChange { viewModel.load() }
     val bar = rememberScrollAwayState()
     Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground).nestedScroll(bar.connection)) {
         SetAsideSeriesPage(

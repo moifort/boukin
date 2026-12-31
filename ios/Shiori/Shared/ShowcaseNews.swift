@@ -14,6 +14,7 @@ extension Showcase {
             yearReleases: newsReleased,
             narratorNews: [newsNarrator],
             awards: newsAwards,
+            readersChoice: newsReadersChoice,
             discoveries: monthlyDiscoveries.suggestions,
             acclaimed: popularBooks
         )
@@ -195,6 +196,16 @@ extension Showcase {
                     key: winner.id
                 )
             })
+        }
+    }
+
+    /// The readers' vote, on the showcase's own covers.
+    private static var newsReadersChoice: [AwardWinner] {
+        let covers = ["kiss-slay-replay", "mad-mabel", "yesteryear", "the-night-we-met"]
+        return zip(AwardWinner.readersChoicePreviews, covers).map { winner, slug in
+            var winner = winner
+            winner.release.coverURL = cover(slug)
+            return winner
         }
     }
 

@@ -237,6 +237,41 @@ describe('bnfEditionsOf', () => {
     expect(reached).toHaveBeenCalledTimes(3)
   })
 
+  // On 2026-12-29 the overloaded catalogue answered 429, and one lookup asked it up to three
+  // times in two seconds, refused each time (SHIORI-NODE-2G).
+  test('leaves a catalogue answering 429 alone for the lookup, and asks it again at the next', async () => {
+    const reached = catalogueThrows(new Error('replaced below'))
+    reached.mockImplementation(async () => new Response('', { status: 429 }))
+    const reports = spyOn(Sentry, 'captureMessage')
+    const lookUp = () =>
+      withTimeoutsRemembered(async () => {
+        await bnfEditionsOf(book)
+        return bnfEditionsOf(book)
+      })
+
+    try {
+      expect(await lookUp()).toEqual([])
+      expect(reached).toHaveBeenCalledTimes(1)
+      expect(reports).toHaveBeenCalledTimes(1)
+      await lookUp()
+      expect(reached).toHaveBeenCalledTimes(2)
+    } finally {
+      reports.mockRestore()
+    }
+  })
+
+  test('asks again within a lookup after a refusal of another kind', async () => {
+    const reached = catalogueThrows(new Error('replaced below'))
+    reached.mockImplementation(async () => new Response('', { status: 502 }))
+
+    await withTimeoutsRemembered(async () => {
+      await bnfEditionsOf(book)
+      await bnfEditionsOf(book)
+    })
+
+    expect(reached).toHaveBeenCalledTimes(2)
+  })
+
   test('reports the catalogue failing for any other reason', async () => {
     catalogueThrows(new Error('connect ECONNREFUSED 194.199.8.30:443'))
     const reports = reported()

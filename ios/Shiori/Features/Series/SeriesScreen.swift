@@ -30,6 +30,8 @@ struct SeriesScreen: View {
     @State private var announced: DiscoveredVolume?
     /// The volume filed at no number whose page is open.
     @State private var annex: AnnexVolume?
+    /// The reader's own copy of a volume the friend lacks.
+    @State private var openCopy: Book?
     /// The author whose page the hero's author line opened.
     @State private var openAuthor: AuthorDestination?
     /// Whether the saga is laid out as two pages, on an unfolded iPhone Duo:
@@ -104,6 +106,9 @@ struct SeriesScreen: View {
         .pushesDetail(item: pushedUnlessSpread($selectedBook)) { book in
             volumeScreen(book)
         }
+        .pushesDetail(item: pushedUnlessSpread($openCopy), onClose: { _ in Task { await viewModel.load() } }) { book in
+            copyScreen(book)
+        }
         .pushesDetail(item: $openAuthor) { author in
             AuthorScreen(key: author.key, name: author.name)
         }
@@ -175,8 +180,9 @@ struct SeriesScreen: View {
         // and the volume takes its place among the reader's behind it.
         .pushesDetail(item: $annex) { annex in
             AnnexVolumeScreen(annex: annex) { status, format, hidden in
-                self.annex = nil
-                await viewModel.add(annex.volume, author: annex.author, as: format, status: status, hidden: hidden)
+                // Taken up again over the app, another may be open here.
+                if self.annex == annex { self.annex = nil }
+                return await viewModel.add(annex.volume, author: annex.author, as: format, status: status, hidden: hidden)
             }
         }
         .task {
@@ -205,11 +211,22 @@ struct SeriesScreen: View {
         }
     }
 
+    /// The reader's own copy of a volume the friend lacks.
+    private func copyScreen(_ book: Book) -> some View {
+        BookScreen(
+            book: book,
+            onChanged: { _ in Task { await viewModel.load() } },
+            onDeleted: { _ in Task { await viewModel.load() } }
+        )
+    }
+
     /// The second page of the spread: the volume touched, else the one
     /// announced next, else the one being read or next on the pile.
     @ViewBuilder
     private var volumePage: some View {
-        if let book = selectedBook {
+        if let book = openCopy {
+            copyScreen(book).id(book.id)
+        } else if let book = selectedBook {
             volumeScreen(book).id(book.id)
         } else if let volume = announced ?? viewModel.releases?.next, let saga = viewModel.announcedSaga {
             AnnouncedVolumeScreen(saga: saga, volume: volume, linksToSaga: false).id(volume.id)
@@ -261,6 +278,7 @@ struct SeriesScreen: View {
             switch action {
             case let .openBook(book):
                 announced = nil
+                openCopy = nil
                 selectedBook = book
             case .rate: isRating = true
             case .editGenre: isEditingGenre = true
@@ -268,10 +286,12 @@ struct SeriesScreen: View {
             case let .openAuthor(author): openAuthor = author
             case let .openAnnounced(volume):
                 selectedBook = nil
-                announced = volume
+                openCopy = viewModel.copy(of: volume)
+                announced = openCopy == nil ? volume : nil
             case let .openAnnex(volume):
                 selectedBook = nil
-                annex = volume
+                openCopy = viewModel.copy(of: volume.volume)
+                annex = openCopy == nil ? volume : nil
             case let .add(volume, author, format, status):
                 await viewModel.add(volume, author: author, as: format, status: status)
             case .retry: await viewModel.load()

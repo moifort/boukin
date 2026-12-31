@@ -52,6 +52,13 @@ class HomeHeroItemTest {
         assertNull(begun.copy(status = MonthlyDiscoveries.Status.READY).selectionGoal)
     }
 
+    @Test
+    fun `asks the ratings of the page shown and its neighbours alone`() {
+        fun asked(shown: Int) = (0 until 17).filter { HomeHeroItem.prefetchesRating(it, shown) }
+        assertEquals(listOf(0, 1), asked(shown = 0))
+        assertEquals(listOf(4, 5, 6), asked(shown = 5))
+    }
+
     private fun work(id: String, date: String, title: String = id, format: BookFormat = BookFormat.BOOK): HomeRelease = HomeRelease.Announced(
         UpcomingRelease(
             id = id,

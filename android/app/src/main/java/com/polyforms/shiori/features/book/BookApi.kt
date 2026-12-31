@@ -93,6 +93,12 @@ data class BookDraft(
      * the server read it and kept it with the account.
      */
     val recommendedOn: SocialPlatform? = null,
+    /**
+     * Where the scan was shared from: the network its screenshot was posted on, whoever is then said
+     * to recommend it, `OTHER` for anything else shared to the app. Null for a cover photographed.
+     * Kept on the wish or the edition awaited, whose cover says it.
+     */
+    val sharedOn: SocialPlatform? = null,
     val status: ReadingStatus = ReadingStatus.TO_READ,
     val startedAt: Instant? = null,
     val finishedAt: Instant? = null,
@@ -135,7 +141,7 @@ data class BookDraft(
             title = title,
         )
 
-    /** The found draft, keeping what the reader chose: their format, media, saga, language, status. */
+    /** The found draft, keeping what the reader chose: their format, media, saga, language, status, and whether friends see it. */
     fun completedBy(found: BookDraft): BookDraft = found.copy(
         title = found.title.ifEmpty { title },
         authors = found.authors.ifEmpty { authors },
@@ -145,6 +151,7 @@ data class BookDraft(
         language = language ?: found.language,
         status = status,
         origin = origin,
+        hidden = hidden,
     )
 }
 
@@ -393,8 +400,7 @@ object BookApi {
         GraphQLClient.perform(SetBookFavoriteMutation(id, favorite), DataChange.BookChange(id)).setBookFavorite.bookDetail.asBook
 
     suspend fun setRecommendation(id: String, recommendation: BookRecommendation?): Book {
-        val input = recommendation?.let { RecommendationInput(comment = it.comment.asOptional(), recommenderName = it.recommenderName.asOptional()) }
-        return GraphQLClient.perform(SetBookRecommendationMutation(id, Optional.present(input)), DataChange.BookChange(id))
+        return GraphQLClient.perform(SetBookRecommendationMutation(id, recommendation.graphQL), DataChange.BookChange(id))
             .setBookRecommendation.bookDetail.asBook
     }
 
@@ -418,3 +424,16 @@ object BookApi {
         GraphQLClient.perform(DeleteBookMutation(id), DataChange.BookChange(id))
     }
 }
+
+/** As the recommendation mutations take it, on a book, a wish and an edition awaited alike: null forgets the one there. */
+val BookRecommendation?.graphQL: Optional<RecommendationInput?>
+    get() = Optional.present(
+        this?.let { RecommendationInput(comment = it.comment.asOptional(), recommenderName = it.recommenderName.asOptional()) },
+    )
+
+/**
+ * What a scan's review sends as the book goes on the wish list: the words typed there, with their
+ * name. A name alone, which the screenshot may have given, goes as where the book came from.
+ */
+val BookRecommendation?.wordsOnTheList: Optional<RecommendationInput?>
+    get() = if (this?.comment.isNullOrBlank()) Optional.Absent else graphQL

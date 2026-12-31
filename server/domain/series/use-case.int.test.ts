@@ -54,25 +54,32 @@ const followSagas = async (count: number) => {
 }
 
 describe('a page of the Series tab', () => {
-  // The catalogues are the heavy documents of the tab: a page reads its own,
-  // not those of every saga the reader follows — and their release watches,
-  // for "Prochaines sorties".
-  test('reads the catalogues and watches of its own sagas only', async () => {
+  // The catalogues come from the single compact `series-index/current` (1 doc
+  // read once backfilled instead of one per saga), while the release watches
+  // are still read for the page's own sagas alone, for "Prochaines sorties".
+  test('reads the catalogues from the compact index and the watches of its own sagas only', async () => {
     await followSagas(12)
-    const before = fake.docReads
+    // Warm `series-index/current` once so the page budget measures steady state.
+    await SeriesUseCase.followedPage(reader, { limit: 5 }, {})
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    await withRequestCacheScope(async () => {
+      const before = fake.docReads
 
-    const { items, hasMore } = await SeriesUseCase.followedPage(reader, { limit: 5 }, {})
+      const { items, hasMore } = await SeriesUseCase.followedPage(reader, { limit: 5 }, {})
 
-    expect(items.map((saga) => String(saga.saga))).toEqual([
-      'saga-0',
-      'saga-1',
-      'saga-2',
-      'saga-3',
-      'saga-4',
-    ])
-    expect(items.every((saga) => saga.catalogue !== null)).toBe(true)
-    expect(hasMore).toBe(true)
-    expect(fake.docReads - before).toBe(10)
+      expect(items.map((saga) => String(saga.saga))).toEqual([
+        'saga-0',
+        'saga-1',
+        'saga-2',
+        'saga-3',
+        'saga-4',
+      ])
+      expect(items.every((saga) => saga.catalogue !== null)).toBe(true)
+      expect(hasMore).toBe(true)
+      // 1 `users/{reader}` library-cache check + 1 `series-index/current` + 5 saga watches
+      // (down from 5 catalogues + 5 watches = 10 docReads + full books scan).
+      expect(fake.docReads - before).toBe(1 + 1 + 5)
+    })
   })
 
   // The saga screen's release card lays the watch over the catalogue: a volume
@@ -116,18 +123,25 @@ describe('a page of the Series tab', () => {
     expect(items).toEqual(all.filter((saga) => ['saga-2', 'saga-3'].includes(String(saga.saga))))
   })
 
-  test('reads every catalogue when it filters on a state, and the watches of its page', async () => {
+  test('reads the compact catalogue index when it filters on a state, and the watches of its page', async () => {
     await followSagas(6)
-    const before = fake.docReads
+    // Warm `series-index/current` once so the page budget measures steady state.
+    await SeriesUseCase.followedPage(reader, { limit: 2 }, { state: 'not-started' })
+    const { withRequestCacheScope } = await import('~/system/request-cache')
+    await withRequestCacheScope(async () => {
+      const before = fake.docReads
 
-    const { items } = await SeriesUseCase.followedPage(
-      reader,
-      { limit: 2 },
-      { state: 'not-started' },
-    )
+      const { items } = await SeriesUseCase.followedPage(
+        reader,
+        { limit: 2 },
+        { state: 'not-started' },
+      )
 
-    expect(items).toHaveLength(2)
-    expect(fake.docReads - before).toBe(6 + 2)
+      expect(items).toHaveLength(2)
+      // 1 `users/{reader}` library-cache check + 1 `series-index/current` + 2 saga watches
+      // (down from 6 catalogues + 2 watches = 8 docReads + full books scan).
+      expect(fake.docReads - before).toBe(1 + 1 + 2)
+    })
   })
 
   test('announces the next volume when it filters on a state', async () => {

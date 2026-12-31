@@ -228,7 +228,7 @@ const ratedBookOf = (book: Pick<NewBook, 'title' | 'authors' | 'language' | 'for
 })
 
 /** The rating a scan or a page already found for a book being added: read off
- *  the shared lookup, no store asked, so an addition never waits on Amazon. */
+ *  the shared lookup, no store asked, so an addition never waits on a search. */
 const ratingKeptFor = (book: NewBook) => PublicRatingQuery.kept(ratedBookOf(book))
 
 export namespace BookUseCase {
@@ -318,7 +318,7 @@ export namespace BookUseCase {
 
   /** What readers make of a book of the library: the rating its record holds,
    *  else looked up once — the shared lookup a scan or a page may already have
-   *  made, else Amazon's search — and written on the record, never asked again.
+   *  made, else a search of Goodreads, then Amazon — and written on the record, never asked again.
    *  Undefined when no store rates it. Asked by its page after it opened, so
    *  the page never waits on a store. */
   export const publicRatingOf = async (

@@ -1,6 +1,7 @@
-import type { AwaitedEditionId, AwaitedState, EditionWatch } from '~/domain/awaited-edition/types'
+import type { AwaitedEditionId, AwaitedState } from '~/domain/awaited-edition/types'
 import type { BookId, BookLanguage, CoverUrl, Genre, StarRating } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { WatchSummary } from '~/domain/release/types'
 import type { SeriesId } from '~/domain/series/types'
 import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
@@ -113,7 +114,7 @@ export type SuggestionView = {
   format: ReleaseFormat
   language: BookLanguage
   watchKey: string
-  watch?: EditionWatch
+  watch?: WatchSummary
   state: AwaitedState
   awaitableFormats: ReleaseFormat[]
   /** The formats it may be wished for in: see `wishableFormatsOfBook`. */

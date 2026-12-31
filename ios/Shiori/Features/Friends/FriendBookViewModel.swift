@@ -39,6 +39,8 @@ final class FriendBookViewModel {
     /// its catalogue, the friend's in place of theirs. Empty until it comes,
     /// and the row then holds the book alone.
     private(set) var sagaVolumes: [SeriesStripItem] = []
+    /// The reader's own volumes of the saga.
+    private var mySagaVolumes: [Book] = []
     /// A write that failed, said in an alert.
     var addFailed: String?
 
@@ -94,13 +96,29 @@ final class FriendBookViewModel {
     func loadSagaVolumes() async {
         guard let book = entry?.book, let series = book.series else { return }
         do {
-            let fetched = Self.sagaRow(of: book, in: try await client.sagaVolumes(friendId, series.id))
+            let shelf = try await client.sagaVolumes(friendId, series.id)
+            mySagaVolumes = shelf.mine
+            let fetched = Self.sagaRow(of: book, in: shelf)
             guard fetched != sagaVolumes else { return }
             withAnimation(.smooth) { sagaVolumes = fetched }
         } catch {
             guard !isCancellation(error) else { return }
             _ = reportError(error)
         }
+    }
+
+    /// Where a volume the friend lacks leads: the reader's own copy when they
+    /// hold it, else its page.
+    func destination(ofLacking volume: DiscoveredVolume) -> FriendLackingVolume? {
+        guard var book = entry?.book, let series = book.series else { return nil }
+        if let copy = mySagaVolumes.copy(of: volume, heard: book.format == .audiobook) {
+            return .mine(copy)
+        }
+        book.language = series.editionLanguage ?? book.language
+        return .unowned(DiscoveryVolume(
+            saga: SagaDiscovery(holding: book, in: series, ownedCount: mySagaVolumes.count),
+            volume: volume
+        ))
     }
 
     /// The volumes a book's series row holds: the friend's, heard or read as

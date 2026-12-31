@@ -26,8 +26,6 @@ struct BookScreen: View {
     /// The friends this book went to already, read as the picker opens.
     @State private var recommendedTo: Set<String> = []
     @State private var showRecommendToFriend = false
-    /// Sent from this page: the hero's paper plane fills.
-    @State private var hasRecommended = false
     /// The reader's comment being written in the field over the keyboard,
     /// as Messages writes, rather than in a sheet over the page.
     @State private var isComposingNote = false
@@ -58,6 +56,18 @@ struct BookScreen: View {
     /// Pops the screen, closes its sheet, or empties the detail column it
     /// fills on an unfolded iPhone Duo.
     private func dismiss() { closing.close(dismissPresentation) }
+
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        bookId = page.bookId
+        onChanged = page.onChanged
+        onDeleted = page.onDeleted
+        client = page.client
+        _portrait = State(initialValue: page.portrait)
+        _viewModel = State(initialValue: page.viewModel)
+    }
 
     private let client: BookClient
 
@@ -184,7 +194,7 @@ struct BookScreen: View {
                     },
                     isDownloaded: ListeningTitle(book: book).map { player?.downloads.isDownloaded($0.asin) == true } ?? false,
                     onRecommendToFriend: canRecommend(book) ? { openRecommendToFriend() } : nil,
-                    hasRecommended: hasRecommended,
+                    hasRecommended: viewModel.hasRecommended,
                     friendOpinions: viewModel.friendOpinions,
                     completion: viewModel.completion
                 )
@@ -223,6 +233,7 @@ struct BookScreen: View {
         .onPreferenceChange(TwoPagesShownKey.self) { isSpread = $0 }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .putsAway("book-\(bookId)", cover: viewModel.book) { Self(asItStands: self) }
         // The AI at work — a shelf book described on its first opening:
         // said by a pill floating over the page, so the page under it stays
         // readable and every action stays at hand.
@@ -293,7 +304,7 @@ struct BookScreen: View {
                         do {
                             let sent = try await client.recommend(book.id, ids)
                             recommendedTo.formUnion(ids)
-                            withAnimation(.smooth) { hasRecommended = true }
+                            withAnimation(.smooth) { viewModel.hasRecommended = true }
                             return !sent.isEmpty || !ids.isEmpty
                         } catch {
                             viewModel.fail(error)
@@ -440,7 +451,13 @@ struct BookScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .shioriAwaitedEditionsDidChange)) { _ in
             Task { await viewModel.loadOffer() }
         }
-        .reloadsOnWideChange { await viewModel.refresh() }
+        // The editions awaited and the saga's row too: a cover picked on one
+        // of their pages is drawn on the way back.
+        .reloadsOnWideChange {
+            await viewModel.refresh()
+            await viewModel.loadOffer()
+            await viewModel.refreshSagaVolumes()
+        }
     }
 
     /// Who recommended the book and who gave it.
@@ -470,6 +487,7 @@ struct BookScreen: View {
                 ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { dismiss() }
             }
         }
+        PutAwayToolbarItem()
         if let book = viewModel.book {
             // The heart gets the corner to itself rather than a line in the menu:
             // it is the one action a reader takes over and over, and burying a

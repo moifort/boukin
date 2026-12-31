@@ -22,7 +22,9 @@ data class SeriesFriend(val id: String, val name: String)
 interface SeriesClient {
     suspend fun screen(id: String, proposal: SeriesProposal?): SeriesScreenData
     suspend fun catalogue(id: String, proposal: SeriesProposal?): BookSeries?
-    suspend fun friendScreen(friendId: String, seriesId: String): Pair<BookSeries?, FriendSaga?>
+
+    /** A saga opened from a friend's shelf: the catalogue, where they stand, and the reader's own volumes of it. */
+    suspend fun friendScreen(friendId: String, seriesId: String): Triple<BookSeries?, FriendSaga?, List<Book>>
     suspend fun releases(seriesId: String): SagaReleases
     suspend fun lookUpReleases(seriesId: String): SagaReleases
     suspend fun rate(seriesId: String, stars: Double): SeriesOpinion
@@ -35,7 +37,7 @@ interface SeriesClient {
     suspend fun merge(seriesId: String, into: String)
     suspend fun updateBook(id: String, correction: BookCorrection): Book
     suspend fun setStatus(id: String, status: ReadingStatus): Book
-    suspend fun addAudibleVolume(seriesId: String, volume: Int): Book
+    suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean): Book
     suspend fun addBook(draft: BookDraft, lookUp: BookAddition.LookUp?): Book
     suspend fun subgenres(): List<String>
     suspend fun page(limit: Int, after: String?): CursorPage<FollowedSeries>
@@ -63,7 +65,7 @@ interface SeriesClient {
             }
             override suspend fun updateBook(id: String, correction: BookCorrection) = BookApi.update(id, correction)
             override suspend fun setStatus(id: String, status: ReadingStatus) = BookApi.setStatus(id, status)
-            override suspend fun addAudibleVolume(seriesId: String, volume: Int) = SeriesApi.addAudibleVolume(seriesId, volume)
+            override suspend fun addAudibleVolume(seriesId: String, volume: Int, hidden: Boolean) = SeriesApi.addAudibleVolume(seriesId, volume, hidden)
             override suspend fun addBook(draft: BookDraft, lookUp: BookAddition.LookUp?) = BookAddition.add(draft, lookUp, AnalyticsEvent.BookSource.SERIES)
             override suspend fun subgenres() = BookApi.subgenres()
             override suspend fun page(limit: Int, after: String?) = SeriesApi.mySeriesPage(limit, after)

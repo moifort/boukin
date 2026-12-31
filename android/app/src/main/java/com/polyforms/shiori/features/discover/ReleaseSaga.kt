@@ -34,7 +34,7 @@ class ReleaseSaga(
     var series by mutableStateOf<SeriesMembership?>(null)
         private set
 
-    /** Its volumes in order, this book in its own place. */
+    /** Its volumes in order, this book in its own place, as it was when the row was read: a page draws [volumes] with the book it shows. */
     var volumes by mutableStateOf<List<SeriesStripItem>>(emptyList())
         private set
 
@@ -52,7 +52,16 @@ class ReleaseSaga(
     /** This book, when drawn in the row though the reader does not hold it. */
     private var placedId: String? = null
 
+    /** What the row was read for, to read it again. */
+    private class Reading(val shown: Book, val held: Book?, val edition: BookLanguage?)
+    private var reading: Reading? = null
+
     val name: String? get() = series?.name
+
+    /** The row with this book as its page has it now: the cover just picked or described included, the row itself read before. */
+    fun volumes(drawing: Book): List<SeriesStripItem> = volumes.map { item ->
+        if (item is SeriesStripItem.Owned && item.book.id == placedId && item.book.id == drawing.id) SeriesStripItem.Owned(drawing) else item
+    }
 
     /** The saga's screen, asked with the saga's name and author: what builds its catalogue when nobody has yet. */
     val destination: Destination.Saga?
@@ -90,6 +99,7 @@ class ReleaseSaga(
         volumes = row.first
         currentId = row.second
         placedId = if (held == null) shown.id else null
+        reading = Reading(shown, held, edition)
         // A saga nobody catalogued has its catalogue built, then drawn whole.
         if (read.listsLackingVolume) return
         val proposal = holder.authors.firstOrNull()?.let { SeriesProposal(series.name, it) }
@@ -101,6 +111,22 @@ class ReleaseSaga(
         val whole = drawn(built)
         volumes = whole.first
         currentId = whole.second
+    }
+
+    /**
+     * The row read again after a change: a cover picked on another volume's page. The stored
+     * catalogue alone, never one built: a change notice, the return to the front among them, pays
+     * for no model call. A failure keeps the row drawn.
+     */
+    suspend fun refresh() {
+        val series = series ?: return
+        val reading = reading ?: return
+        if (isCataloguing) return
+        val read = runCatching { sagaVolumes(series.id, reading.edition) }.getOrNull() ?: return
+        if (this.series?.id != series.id || isCataloguing) return
+        val row = if (reading.held != null) read to reading.held.id else row(read, reading.shown)
+        volumes = row.first
+        currentId = row.second
     }
 
     /** Where a release's saga row leads. */

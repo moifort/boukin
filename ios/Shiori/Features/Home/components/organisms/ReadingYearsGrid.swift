@@ -10,9 +10,9 @@ import SwiftUI
 /// by the same measure. A friend's page shows its last few years instead, and
 /// « Voir plus » unfolds every other.
 ///
-/// A tap anywhere on a year enlarges its covers in place, five to a row across
-/// the width with their heart or stars: too small to aim at before, they open
-/// their book only then. Its figure folds them back, and so does a tap outside
+/// A tap anywhere on a year enlarges its covers in place, as many to a row as
+/// in « Livres » (`CoverGridSize`), across the width with their heart or stars:
+/// too small to aim at before, they open their book only then. Its figure folds them back, and so does a tap outside
 /// the year (`foldsEnlargedYearOnTap`). One year at a time.
 ///
 /// Plain thumbnails, decoded at the size they are drawn: a few dozen of them
@@ -31,10 +31,11 @@ struct ReadingYearsGrid: View {
     var shownEnlarged: Int?
 
     static let columns = 9
-    /// The covers to a row of the year enlarged, as in « Livres ».
-    static let enlargedColumns = 5
     /// About the covers a page of years holds before « Voir plus ».
     static let coversPerPage = 80
+    /// The covers downloaded ahead of the scroll: a year can hold hundreds, and
+    /// the rest load as they are reached.
+    static let coversPrefetched = 140
     private static let spacing: CGFloat = 4
     /// What the status bar and the page's floating buttons cover at the top.
     private static let barsHeight: CGFloat = 110
@@ -49,12 +50,12 @@ struct ReadingYearsGrid: View {
     /// Where the years stand on the page, whatever its scroll.
     @State private var frame: CGRect = .null
     @Environment(\.enlargedYearPageTap) private var pageTap
+    @Environment(\.coverGridSize) private var gridSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How many of `years` the first `pages` pages hold: a year joins a page
     /// while the covers before it stay under `coversPerPage`, whole even when
-    /// it runs past them. A year holds 63 covers at most, so the first page
-    /// always shows two years when there are two.
+    /// it runs past them.
     static func shownCount(of years: [ReadingYear], pages: Int) -> Int {
         var page = 1, covers = 0
         for (index, year) in years.enumerated() {
@@ -214,37 +215,35 @@ struct ReadingYearsGrid: View {
     }
 
     private func covers(_ year: ReadingYear, isEnlarged: Bool) -> some View {
-        let columns = isEnlarged ? Self.enlargedColumns : Self.columns
+        let columns = isEnlarged ? gridSize.columns : Self.columns
         let tile = tileWidth(columns: columns, in: isEnlarged ? width : width - 72)
-        return VStack(alignment: .leading, spacing: 6) {
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.fixed(tile), spacing: Self.spacing), count: columns),
-                alignment: .leading,
-                spacing: Self.spacing
-            ) {
-                ForEach(year.books) { book in
-                    Button { if isTap { onOpen(book) } } label: {
-                        BookCover(
-                            book: book, width: tile, showsAudioTag: false, cornerRadius: isEnlarged ? 4 : 2
-                        )
-                        .overlay(alignment: .bottom) {
-                            if isEnlarged {
-                                MosaicRating(book: book)
-                                    .transition(.opacity)
+        // Not before the width is known: tiles of no size would all fit on the
+        // screen, and a big year would load every cover at once.
+        return Group {
+            if tile > 0 {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.fixed(tile), spacing: Self.spacing), count: columns),
+                    alignment: .leading,
+                    spacing: Self.spacing
+                ) {
+                    ForEach(year.books) { book in
+                        Button { if isTap { onOpen(book) } } label: {
+                            BookCover(
+                                book: book, width: tile, showsAudioTag: false, cornerRadius: isEnlarged ? 4 : 2
+                            )
+                            .overlay(alignment: .bottom) {
+                                if isEnlarged {
+                                    MosaicRating(book: book)
+                                        .transition(.opacity)
+                                }
                             }
+                            .clipShape(.rect(cornerRadius: isEnlarged ? 4 : 2))
                         }
-                        .clipShape(.rect(cornerRadius: isEnlarged ? 4 : 2))
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(book.title)
+                        .accessibilityValue((isEnlarged ? LibraryMosaicFoot(book)?.spoken : nil) ?? Text(verbatim: ""))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(book.title)
-                    .accessibilityValue((isEnlarged ? LibraryMosaicFoot(book)?.spoken : nil) ?? Text(verbatim: ""))
                 }
-            }
-            let more = year.count - year.books.count
-            if more > 0 {
-                (more == 1 ? Text("et 1 autre") : Text("et \(more) autres"))
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.6))
             }
         }
         // Small thumbnails while folded; enlarged, the size they are drawn at.

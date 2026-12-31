@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.polyforms.shiori.PreviewSurface
 import com.polyforms.shiori.features.discover.AwardMention
 import com.polyforms.shiori.features.discover.LiteraryAward
+import com.polyforms.shiori.features.discover.categoryName
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.friends.CopiedStatus
 import com.polyforms.shiori.features.library.LibraryDestination
@@ -96,7 +97,6 @@ import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.book.CoverBackdrop
 import com.polyforms.shiori.shared.components.atoms.AccountAvatarView
-import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
 import com.polyforms.shiori.shared.components.atoms.setAsideAnimation
 import com.polyforms.shiori.shared.components.molecules.EmptyState
 import com.polyforms.shiori.shared.components.molecules.FailureState
@@ -140,8 +140,8 @@ sealed interface NewsAction {
     /** A card's capsule pressed: what its "+ Ajouter" did is taken back. */
     data class Undo(val card: NewsCard, val isWished: Boolean) : NewsAction
 
-    /** The "+" of a large card: onto the pile or among the books read, in the format given. */
-    data class Add(val card: NewsCard, val status: CopiedStatus, val format: BookFormat) : NewsAction
+    /** The "+" of a large card: onto the pile or among the books read, in the format given, hidden from friends or not. */
+    data class Add(val card: NewsCard, val status: CopiedStatus, val format: BookFormat, val hidden: Boolean) : NewsAction
 
     /** The "+" of a large card: the edition in the phone's language awaited. */
     data class AwaitEdition(val card: NewsCard, val format: ReleaseFormat) : NewsAction
@@ -154,7 +154,6 @@ sealed interface NewsAction {
 
     /** A heart given, or taken back, on a portrait of "Auteurs préférés" or "Narrateurs préférés" while they have none. */
     data class Heart(val person: PersonToHeart, val isHearted: Boolean) : NewsAction
-    data object OpenAlerts : NewsAction
     data object Refresh : NewsAction
 }
 
@@ -175,7 +174,6 @@ fun NewsPage(
     hearted: Set<String> = emptySet(),
     isLoading: Boolean,
     errorMessage: String?,
-    alertsSilenced: Boolean,
     onAction: suspend (NewsAction) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -230,15 +228,13 @@ fun NewsPage(
         // White over the day's first cover colours, as iOS's dark bar; with no cards there is no
         // cover under it, and the title keeps the page's colour so it reads in light mode too.
         val topBar: @Composable () -> Unit = {
-            ScrollAwayBar(L("Découvrir"), bar) {
-                ToolbarIconButton(L("Notifications"), if (alertsSilenced) "bell.slash" else "bell") { act(NewsAction.OpenAlerts) }
-            }
+            ScrollAwayBar(L("Découvrir"), bar)
         }
         if (empty) topBar() else DarkCards(topBar)
     }
 }
 
-/** The prizes, the friends, then a rail per follow, each left out when it holds nothing. */
+/** The prizes, the readers' vote, the popular books, the friends, then a rail per follow, each left out when it holds nothing. */
 @Composable
 private fun Shelves(
     agenda: NewsAgenda,
@@ -252,6 +248,9 @@ private fun Shelves(
     val gap = Modifier.padding(top = 30.dp)
     if (shelves.upcoming.isNotEmpty()) NewsShelf(L("Sorties à venir"), shelves.upcoming, wished = wished, onAction = act)
     if (agenda.prizes.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.prizes, wished, act) }
+    (agenda.readersChoice.firstOrNull() as? NewsCard.Award)?.winner?.mentions?.firstOrNull()?.year?.let { year ->
+        Box(gap.testTag("discover-readers-choice")) { NewsPrizesSlider(agenda.readersChoice, wished, act, NewsCardText.readersChoiceTitle(year)) }
+    }
     if (agenda.popular.isNotEmpty()) Box(gap) { NewsPrizesSlider(agenda.popular, wished, act, popularTitle()) }
     if (shelves.liked.isNotEmpty()) {
         Box(gap) { NewsShelf(shelves.soleLiker?.let { L("%@ a aimé", it) } ?: L("Ils ont aimé"), shelves.liked, wished = wished, onAction = act) }
@@ -482,17 +481,10 @@ private fun CompactLaurels(mention: AwardMention) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(mention.award.shortName.uppercase(), style = TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp), color = Color.White, maxLines = 1)
             Text(mention.year.toString(), style = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 1)
-            Text(categoryName(mention.award), style = TextStyle(fontSize = 10.sp), color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+            Text(mention.categoryName, style = TextStyle(fontSize = 10.sp), color = Color.White.copy(alpha = 0.85f), maxLines = 1)
         }
         Icon(Symbol("laurel.trailing"), null, Modifier.size(24.dp), tint = Color.White)
     }
-}
-
-/** What the prize crowns, under its year. */
-private fun categoryName(award: LiteraryAward): String = when (award) {
-    LiteraryAward.LOCUS_SCIENCE_FICTION -> L("Meilleur roman de SF")
-    LiteraryAward.LOCUS_FANTASY -> L("Meilleur roman de fantasy")
-    else -> L("Meilleur roman")
 }
 
 // Prix de l'année
@@ -569,6 +561,9 @@ fun NewsCardKicker(card: NewsCard, style: KickerStyle) {
 
 /** What a card says of itself, in words. */
 object NewsCardText {
+    /** The readers' vote by its own name and year, in any language. */
+    fun readersChoiceTitle(year: Int): String = "${LiteraryAward.GOODREADS.displayName} $year"
+
     /** The day over a story: "Aujourd'hui", "Hier", "Il y a 3 jours"; "À la une" for what has no day. */
     fun `when`(card: NewsCard, now: Instant = Instant.now()): String {
         val date = card.date ?: return L("À la une")
@@ -657,31 +652,31 @@ object NewsCardText {
 @Preview(showBackground = true, heightDp = 1800)
 @Composable
 private fun NewsPagePreview() = PreviewSurface(dark = true) {
-    NewsPage(NewsFixtures.agenda(), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsFixtures.agenda(), isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun NewsPageThreeCardsPreview() = PreviewSurface(dark = true) {
-    NewsPage(NewsFixtures.agenda().agendaOnly(3), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsFixtures.agenda().agendaOnly(3), isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun NewsPageEmptyPreview() = PreviewSurface {
-    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 private fun NewsPageNoFavoritePreview() = PreviewSurface(dark = true) {
-    NewsPage(NewsAgenda.empty(), missingFavorites = NewsFixtures.missingFavorites, isLoading = false, errorMessage = null, alertsSilenced = false) {}
+    NewsPage(NewsAgenda.empty(), missingFavorites = NewsFixtures.missingFavorites, isLoading = false, errorMessage = null) {}
 }
 
 @Preview(showBackground = true)
 @Composable
 private fun NewsPageFailedPreview() = PreviewSurface {
-    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = "Le réseau est indisponible.", alertsSilenced = false) {}
+    NewsPage(NewsAgenda.empty(), isLoading = false, errorMessage = "Le réseau est indisponible.") {}
 }
 
 internal fun popularTitle(today: LocalDate = LocalDate.now()): String {

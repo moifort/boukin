@@ -30,7 +30,7 @@ enum BookAPI {
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.BookPublicRatingQuery(id: bookId)
         )
-        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+        return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
     /// What readers make of any book, named by its title, first author and
@@ -50,7 +50,7 @@ enum BookAPI {
                 format: .some(LibraryAPI.graphQLFormat(book.format))
             )
         )
-        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count) }
+        return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
     /// What the reader's friends said of the story this book tells, and the
@@ -385,18 +385,12 @@ enum BookAPI {
             return book
         }
         #endif
-        let input = recommendation.map {
-            ShioriGraphQL.RecommendationInput(
-                comment: GraphQLHelpers.graphQLNullable($0.comment),
-                recommenderName: GraphQLHelpers.graphQLNullable($0.recommenderName)
-            )
-        }
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
             concerning: .book(id: id),
             mutation: ShioriGraphQL.SetBookRecommendationMutation(
                 id: id,
-                recommendation: input.map { .some($0) } ?? .null
+                recommendation: recommendation.graphQL
             )
         )
         return data.setBookRecommendation.fragments.bookDetail.asBook
@@ -504,6 +498,11 @@ struct BookDraft {
     /// The network the shared screenshot was posted on, drawn beside whoever
     /// posted it. Never sent: the server read it and kept it with the account.
     var recommendedOn: SocialPlatform?
+    /// Where the scan was shared from: the network its screenshot was posted
+    /// on, whoever is then said to recommend it, `other` for anything else
+    /// shared to the app. Nil for a cover photographed. Kept on the wish or
+    /// the edition awaited, whose cover says it.
+    var sharedOn: SocialPlatform?
     /// What readers make of the book, as the scan found it: shown on the
     /// review, never sent — the server writes the rating it keeps.
     var communityRating: CommunityRating?
@@ -678,5 +677,24 @@ struct BookCorrection: Equatable, Sendable {
         case let .set(value): .some(value)
         case .clear: .null
         }
+    }
+}
+
+extension BookRecommendation? {
+    /// As the recommendation mutations take it, on a book, a wish and an
+    /// edition awaited alike: nil forgets the one there.
+    var graphQL: GraphQLNullable<ShioriGraphQL.RecommendationInput> {
+        guard let self else { return .null }
+        return .some(ShioriGraphQL.RecommendationInput(
+            comment: GraphQLHelpers.graphQLNullable(self.comment),
+            recommenderName: GraphQLHelpers.graphQLNullable(self.recommenderName)
+        ))
+    }
+
+    /// What a scan's review sends as the book goes on the wish list: the words
+    /// typed there, with their name. A name alone, which the screenshot may
+    /// have given, goes as where the book came from.
+    var wordsOnTheList: GraphQLNullable<ShioriGraphQL.RecommendationInput> {
+        self?.comment == nil ? .none : graphQL
     }
 }

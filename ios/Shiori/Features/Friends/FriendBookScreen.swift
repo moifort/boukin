@@ -30,6 +30,7 @@ struct FriendBookScreen: View {
     @State private var openAuthor: AuthorDestination?
     @State private var openNarrator: NarratorDestination?
     @State private var openVolume: Book?
+    @State private var openLacking: FriendLackingVolume?
     @State private var openFriend: FriendPageDestination?
 
     init(
@@ -45,6 +46,24 @@ struct FriendBookScreen: View {
         self.onAdded = onAdded
         self.isRecommended = isRecommended
         _viewModel = State(initialValue: FriendBookViewModel(friendId: friendId, bookId: bookId, seed: seed, client: client))
+    }
+
+    /// The page as it stands, for it to be put away and taken up again. Built
+    /// anew: a copy of a view on screen keeps the surroundings it was read in,
+    /// its way of closing among them.
+    private init(asItStands page: Self) {
+        friendName = page.friendName
+        onAdded = page.onAdded
+        isRecommended = page.isRecommended
+        _viewModel = State(initialValue: page.viewModel)
+        _drawnCover = State(initialValue: page.drawnCover)
+    }
+
+    /// The friend's book under the cover picked here.
+    private var shown: Book? {
+        var book = viewModel.entry?.book
+        if let drawnCover { book?.coverURL = drawnCover }
+        return book
     }
 
     var body: some View {
@@ -80,6 +99,7 @@ struct FriendBookScreen: View {
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
                     case let .openVolume(volume): openVolume = volume
+                    case let .openLacking(volume): openLacking = viewModel.destination(ofLacking: volume)
                     case .chooseCover: choosesCover = true
                     case .openFriend:
                         openFriend = FriendPageDestination(
@@ -102,6 +122,7 @@ struct FriendBookScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .putsAway("friend-\(viewModel.friendId)-\(viewModel.bookId)", cover: shown) { Self(asItStands: self) }
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: viewModel.entry?.book ?? Book(id: "", title: "", authors: [], status: .toRead),
@@ -119,6 +140,7 @@ struct FriendBookScreen: View {
             await viewModel.load()
             await viewModel.loadAudio()
             await viewModel.loadOffer()
+            await viewModel.loadSagaVolumes()
         }
         // Offered as Découvrir offers a friend's loved author: the reader may
         // hold nothing of theirs, and the page then lists it all to add.
@@ -135,6 +157,13 @@ struct FriendBookScreen: View {
                 friendName: friendName,
                 seed: volume
             )
+        }
+        // Added from its page, it opens as the reader's own from then on.
+        .pushesDetail(item: $openLacking, onClose: { _ in Task { await viewModel.loadSagaVolumes() } }) { lacking in
+            switch lacking {
+            case let .mine(book): BookScreen(book: book)
+            case let .unowned(volume): AnnouncedVolumeScreen(saga: volume.saga, volume: volume.volume)
+            }
         }
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)

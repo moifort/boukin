@@ -45,6 +45,7 @@ enum NewsAPI {
             yearReleases: data.yearReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) },
             narratorNews: data.narratorNews.map { news(from: $0.fragments.narratorNewsFields) },
             awards: data.awardSections.map { AwardSection(fields: $0.fragments.awardSectionFields) },
+            readersChoice: data.readersChoice.map { AwardWinner(fields: $0.fragments.awardWinnerFields) },
             discoveries: MonthlyDiscoveries(fields: data.monthlyDiscoveries.fragments.monthlyDiscoveriesFields)
                 .suggestions,
             wishlistReleases: data.wishlistReleases.compactMap { release(from: $0.fragments.upcomingReleaseFields) },

@@ -16,7 +16,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
-import com.polyforms.shiori.features.influencers.InfluencerScreen
+import com.polyforms.shiori.features.influencers.Recommender
+import com.polyforms.shiori.features.influencers.RecommenderPortrait
+import com.polyforms.shiori.features.influencers.rememberRecommenderOpener
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistBooksAction
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistBooksFilterMenu
 import com.polyforms.shiori.features.wishlist.components.pages.WishlistBooksPage
@@ -65,6 +67,7 @@ fun WishlistBooksScreen(
     // Opened from a section, the list's genre may hold nothing of it; or its last book was taken off,
     // here or on the page it opened.
     LaunchedEffect(viewModel.wishlist) { dropGenreLeftOut() }
+    val openRecommender = rememberRecommenderOpener(remember { RecommenderPortrait() })
     val onAction: suspend (WishlistBooksAction) -> Unit = { action ->
         when (action) {
             is WishlistBooksAction.Open -> when (val entry = action.entry) {
@@ -85,7 +88,7 @@ fun WishlistBooksScreen(
                 dropGenreLeftOut()
             }
             is WishlistBooksAction.SelectOrder -> order = action.order
-            is WishlistBooksAction.OpenAccount -> navigator.push { InfluencerScreen(action.name) }
+            is WishlistBooksAction.OpenAccount -> openRecommender(Recommender.named(action.name, Recommender.friendsKept))
             WishlistBooksAction.Refresh -> viewModel.load()
         }
     }

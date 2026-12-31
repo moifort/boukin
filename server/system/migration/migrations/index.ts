@@ -102,6 +102,16 @@ import { awaitedEditionsTakeTheirGenre } from '~/system/migration/migrations/097
 import { booksCaughtUpOnDecember27 } from '~/system/migration/migrations/098-books-caught-up-2026-12-27'
 import { missingFaces } from '~/system/migration/migrations/099-missing-faces'
 import { moreNarratorFaces } from '~/system/migration/migrations/100-more-narrator-faces'
+import { sharedScreenshotsSayTheirNetwork } from '~/system/migration/migrations/101-shared-screenshots-say-their-network'
+import { goodreadsRatings } from '~/system/migration/migrations/102-goodreads-ratings'
+import { booksCaughtUpOnDecember28 } from '~/system/migration/migrations/103-books-caught-up-2026-12-28'
+import { booksCaughtUpOnDecember29 } from '~/system/migration/migrations/104-books-caught-up-2026-12-29'
+import { endersGamePages } from '~/system/migration/migrations/105-enders-game-pages'
+import { awaitedEditionsTakeTheirRecommendation } from '~/system/migration/migrations/106-awaited-editions-take-their-recommendation'
+import { booksCaughtUpOnDecember30 } from '~/system/migration/migrations/107-books-caught-up-2026-12-30'
+import { booksCaughtUpOnDecember31 } from '~/system/migration/migrations/108-books-caught-up-2026-12-31'
+import { contributorsLeaveTheAuthors } from '~/system/migration/migrations/109-contributors-leave-the-authors'
+import { queuedBooksCaughtUp } from '~/system/migration/migrations/110-queued-books-caught-up'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -201,4 +211,14 @@ export const migrations: Migration[] = [
   booksCaughtUpOnDecember27,
   missingFaces,
   moreNarratorFaces,
+  sharedScreenshotsSayTheirNetwork,
+  goodreadsRatings,
+  booksCaughtUpOnDecember28,
+  booksCaughtUpOnDecember29,
+  endersGamePages,
+  awaitedEditionsTakeTheirRecommendation,
+  booksCaughtUpOnDecember30,
+  booksCaughtUpOnDecember31,
+  contributorsLeaveTheAuthors,
+  queuedBooksCaughtUp,
 ]

@@ -1,25 +1,31 @@
 # Google Play declarations
 
 What Boukin answers in Play Console > Policy and programs > App content, and in the store
-settings. Checked against the code on 2026-11-25; change this file with the app.
+settings. Checked against the code and entered in the Console on 2026-12-30; change this file
+with the app.
 
 ## Store settings
 
 | Field | Answer |
 |---|---|
 | App category | Books & Reference |
-| Contact email | thibaut@polyforms.co |
+| Tags | Comics, Audiobooks, Books & Reference |
+| Contact email | contact@polyforms.co |
+| Trader status (EU) | Professional, declared on the developer account; confirm it for the app in App content |
 | Website | https://boukin.polyforms.co |
 | Privacy policy | https://boukin.polyforms.co/privacy.html |
 | Account deletion URL | https://boukin.polyforms.co/delete-account.html |
 | Listing text | `infra/play/listings/<locale>/` (fr-FR, en-US) |
 | Icon, feature graphic | `infra/play/graphics/` (`swift scripts/play-graphics.swift`) |
+| Phone screenshots, 8 per language | `infra/play/graphics/{fr-FR,en-US}/phone/` (`bun scripts/play-panels.ts`; the screens: `infra/play/capture/README.md`) |
 
 ## App access
 
-Every feature sits behind sign-in. Instructions for review: "Sign in with any Google account
-on the first screen. A new account starts empty: scan a book cover (or tap + to search a title)
-to see the library, series and statistics. Premium is not needed to review the app."
+Every feature sits behind Google sign-in. Google refuses "sign in with any account": the form
+wants the address and password of an account that works for the reviewer. It is a dedicated Gmail
+without two-step verification, granted Premium through the `PREMIUM_USER_EMAILS` secret, its
+library filled. Its password is typed in the Console and kept nowhere in the repository. "Target
+audience" stays locked until this form is saved, and "Data safety" until "Target audience" is.
 
 ## Ads
 
@@ -30,7 +36,8 @@ permissions that Firebase Analytics would add, and turns off its ad id collectio
 
 Category "All other app types". No violence, fear, sexual content, gambling, drugs or crude
 language in the app's own content. Users interact: yes, only with friends they invite (they see
-each other's library; notes stay private). Shares location: no. Digital purchases: yes (Premium).
+each other's library and what they wrote about a book); no block, report or chat moderation.
+Online content: yes (catalogue, covers, synopses, audiobooks). Shares location: no. Digital purchases: yes (Premium).
 
 ## Target audience
 
@@ -49,16 +56,27 @@ not count as sharing.
 | Name, email address | yes | Account management | name optional |
 | User IDs (Firebase uid) | yes | Account management, app functionality | no |
 | Photos (cover and shelf scans, stored covers, avatar) | yes | App functionality | yes |
-| Other user-generated content (books, statuses, ratings, notes, wishlist) | yes | App functionality | yes |
+| Other user-generated content (books, statuses, ratings, notes, wishlist) | yes | App functionality, personalization (suggestions) | yes |
+| In-app search history | yes | App functionality | yes |
+| Approximate location (Analytics derives it from the IP address) | yes | Analytics | no |
 | Purchase history (Premium entitlement) | yes | App functionality | yes |
 | App interactions | yes | Analytics | no |
 | Crash logs, diagnostics | yes | App functionality (stability) | no |
 | Device or other IDs (FCM token, Firebase installation id) | yes | App functionality (alerts), analytics | alerts optional |
 | Other info: Kindle and Audible sign-in tokens, encrypted at rest | yes | App functionality | yes |
 
-Not collected: location, the address book (the contact picker only copies the one name the
+Not collected: precise location, the address book (the contact picker only copies the one name the
 reader picks into a book's "recommended by", stored as their own content, with no permission), financial or payment info (Google Play
 bills), health, messages, audio, files, calendar, web history.
+
+## Foreground service
+
+The bundle asks for `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (`PlaybackService`, the audiobook player):
+use "Media playback", with a link to a video that shows it.
+
+## Other declarations
+
+Government app: no. Financial features: none. Health features: none. AI-made store assets: none.
 
 ## Subscriptions (Monetize > Products > Subscriptions)
 

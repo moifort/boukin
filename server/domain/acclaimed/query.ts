@@ -5,9 +5,13 @@ import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 
 export namespace AcclaimedQuery {
-  /** The charts kept, by id: one read each. */
+  /** The charts kept, by id, served from the compact `acclaimed-charts-index/current`. */
   export const chartsByIds = (ids: readonly string[]): Promise<AcclaimedChart[]> =>
     repository.findChartsByIds(ids)
+
+  /** Authoritative chart docs directly from `acclaimed-charts`, for the monthly pass. */
+  export const chartsDirectByIds = (ids: readonly string[]): Promise<AcclaimedChart[]> =>
+    repository.findChartsDirectByIds(ids)
 
   /** Every chart kept in a language: one read each, nine in all. */
   export const chartsIn = (language: Language): Promise<AcclaimedChart[]> =>
