@@ -6,7 +6,7 @@ validated; `android/` is never edited during feature or fix work (CLAUDE.md, Wor
 
 ## Stack
 
-- **Kotlin, Jetpack Compose**, minSdk 29, target and compile SDK 37, AGP 9, JDK 21
+- **Kotlin, Jetpack Compose**, minSdk 29, target and compile SDK 37, AGP 9, JDK 25
 - **Apollo Kotlin**, reading the iOS app's own operation documents
   (`ios/Shiori/Features/*/GraphQL/*.graphql`) and `shared/schema.graphql`. The only
   Android-only operations live in `android/app/src/main/graphql/` (the Play purchase sync).

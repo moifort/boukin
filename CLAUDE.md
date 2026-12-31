@@ -78,7 +78,7 @@ cut, from the commits since the previous one, under that release's version and d
 | iOS Release compile | `bun run ios:release-check` (run by `pre-push.sh`) |
 | iOS strings | `bun scripts/check-strings.ts <derived-data> --write` after a build (French entry filled, English listed if missing) |
 | Android strings | `bun scripts/android-strings.ts` (the iOS catalogue → `android/…/assets/strings.json`) |
-| Android build | `cd android && ./gradlew :app:assembleDebug` (JDK 21: `JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`) |
+| Android build | `cd android && ./gradlew :app:assembleDebug` (JDK 25: `JAVA_HOME=$(brew --prefix openjdk@25)/libexec/openjdk.jdk/Contents/Home`) |
 | Android tests | `cd android && ./gradlew :app:testDebugUnitTest` |
 | Android lint | `cd android && ./gradlew :app:lintDebug` (report in `app/build/reports/lint-results-debug.txt`) |
 | Local server | `bun run local` (accounts, a real library, simulated models; [guide](docs/local-server.md)) |
