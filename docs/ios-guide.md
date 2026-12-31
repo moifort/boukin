@@ -279,6 +279,9 @@ phone's layout once the width is compact.
 - **The action a page is opened for stays in the bar** (`keptInBar()`): beside the tabs, a mini and an
   11 inches hold two buttons, and iOS folds the others into the overflow menu.
 - **Copy says « appareil », never « iPhone »**, for the device the app runs on.
+- **A pager whose pages follow its width puts its page back itself** (`PageHeldWhenResized`, the home's
+  carousel): a tab that returns after a rotation goes through two widths in one pass, and
+  `scrollPosition(id:)` settles on the first alone. A `viewAligned` rail realigns on its own.
 - **Three widths cover the range upright**: 744 pt (mini), 820 pt (11 inches), 1032 pt (13 inches). A
   grid's minimum is checked at the three. Held wide, the mini is the tight one: 744 pt tall, and
   about 850 pt wide beside the sidebar.

@@ -383,6 +383,7 @@ struct HomeHeroCarousel: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
+        .modifier(PageHeldWhenResized(shown: current))
         // The page shown left from elsewhere — its book turned down on its
         // own page, a reload: the one standing in its place is shown.
         .onChange(of: items.map(\.id)) { old, new in
@@ -1303,6 +1304,22 @@ private struct PullGrowth: ViewModifier {
 
     func body(content: Content) -> some View {
         content.scaleEffect(1 + pull.distance / height, anchor: .bottom)
+    }
+}
+
+/// Puts the page shown back in place when the carousel changes width: a
+/// rotation, the sidebar, a window resized. A tab coming back after a rotation
+/// goes through two widths in one pass, and the pager settles on the first
+/// alone: it would stand between two pages.
+private struct PageHeldWhenResized: ViewModifier {
+    let shown: HomeHeroItem.ID?
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { pages in
+            content.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                if let shown { pages.scrollTo(shown, anchor: .leading) }
+            }
+        }
     }
 }
 
