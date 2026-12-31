@@ -88,10 +88,8 @@ jobs:
         env:
           SENTRY_RELEASE: shiori-node@${{ github.sha }}
         run: |
+          # The install runs `prepare`: the assets and `nitro prepare`.
           bun install --frozen-lockfile
-          bun run generate:assets
-          bunx nitro prepare
-          bun run generate:graphql
           bun run build
 
       # The tests run the sources, and nothing below asks the server for a GraphQL answer.
@@ -156,10 +154,8 @@ jobs:
           build-args: BUN_VERSION=${{ steps.bun-version.outputs.version }}
           push: true
           tags: europe-west3-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/gcf-artifacts/shiori-server:${{ github.sha }}
-          # GitHub Actions cache avoids pulling the ~125 MB buildx cache out of
-          # Artifact Registry over the public internet on every deploy.
-          cache-from: type=gha,scope=docker-server
-          cache-to: type=gha,scope=docker-server,mode=max
+          # No layer cache: the bundle and its compilation are new at each deploy, and
+          # exporting the base layers took longer than the build itself.
 
       # Run Terraform only when infra/firestore/workflow changed, on manual dispatch,
       # or if the legacy Cloud Functions Gen 2 wrapper still needs detaching.
