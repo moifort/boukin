@@ -213,7 +213,9 @@ else
     for f in "${flows[@]}"; do local_flows_args+=" $(printf '%q' "$f")"; done
     local_cmd="maestro --device $(printf '%q' "$udid") test$local_flows_args -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1"
     if [ "$explicit_flows" = 0 ]; then
-      local_cmd+="; rc=\$?; maestro --device $(printf '%q' "$udid") test $(printf '%q' "$REPO/ios/e2e/flows/end") -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit-end.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1 || rc=1; exit \$rc"
+      # The deletion is a second Maestro session. The app the first one left running is ended here:
+      # XCTest can miss the exit of an app it did not launch, wait 60 s and stop its own driver.
+      local_cmd+="; rc=\$?; xcrun simctl terminate $(printf '%q' "$udid") $APP_ID >/dev/null 2>&1 || true; maestro --device $(printf '%q' "$udid") test $(printf '%q' "$REPO/ios/e2e/flows/end") -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit-end.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1 || rc=1; exit \$rc"
     fi
     E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
       "$REPO/scripts/e2e.sh" >"$RUN/stack.log" 2>&1

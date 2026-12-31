@@ -126,6 +126,11 @@ on stdin, never on a command line) and passes `RESET=0` to `00-reset` when it do
 case: the reset then does nothing rather than sign a reader up only to delete it (90 s). No answer
 either way plays it.
 
+**One part never inherits the other's session.** Both parts sign in the same email, and the simulator's
+keychain keeps a session whatever server opened it. The e2e build notes the backend its session belongs
+to and signs out when it starts on another one, so a local deletion that failed cannot redden production's
+part with a token its server refuses. Between two Maestro sessions, `run.sh` ends the app itself.
+
 `run.sh` keeps the Mac awake while it runs (`caffeinate -w`), stops with a clear message when
 there is no GUI session, takes the build slot for the build alone
 (`~/.cache/build-slot-1.lock`, shared by every project on the Mac) and the simulator for the whole run
