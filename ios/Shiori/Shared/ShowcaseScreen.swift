@@ -823,9 +823,13 @@ struct ShowcaseScreen: View {
             } }
         case "suggestion":
             if let suggestion = Showcase.monthlyDiscoveries.suggestions.first {
+                // Described, as the server answers it a moment after the page opened.
+                let described = Showcase.release(of: .suggestion(id: suggestion.id, format: suggestion.format))
                 inTab(.home) { NavigationStack {
                     SuggestionPage(
-                        suggestion: suggestion, shown: suggestion.cover, storeURL: suggestion.storeURL,
+                        suggestion: suggestion,
+                        shown: described?.book(id: "suggestion-\(suggestion.id)") ?? suggestion.cover,
+                        storeURL: suggestion.storeURL,
                         isDescribing: false,
                         choices: DiscoveryChoices(),
                         // A slow server: the choice is drawn before it answers.

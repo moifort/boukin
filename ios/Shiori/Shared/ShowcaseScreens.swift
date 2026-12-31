@@ -635,4 +635,28 @@ extension Showcase {
         )
     }
 }
+
+extension Showcase {
+    /// The wishlist's rail on the home, in the reader's language: a cover from
+    /// another edition would carry its language's tag on every capture.
+    static let latestWishes: LatestWishes = {
+        let rows: [(slug: String, title: String, author: String, genre: BookGenre)] = [
+            ("leviathan", local("L'Éveil du Léviathan", "Leviathan Wakes"), "James S. A. Corey", .scienceFiction),
+            ("toile-du-temps", local("Dans la toile du temps", "Children of Time"), "Adrian Tchaikovsky", .scienceFiction),
+            (local("jacaranda", "james"), local("Jacaranda", "James"), local("Gaël Faye", "Percival Everett"), .literaryFiction),
+            ("main-gauche-nuit", local("La Main gauche de la nuit", "The Left Hand of Darkness"), "Ursula K. Le Guin", .scienceFiction),
+            ("ubik", "Ubik", "Philip K. Dick", .scienceFiction),
+            (local("maison-vide", "buffalo-hunter"), local("La Maison vide", "The Buffalo Hunter Hunter"),
+             local("Laurent Mauvignier", "Stephen Graham Jones"), .literaryFiction),
+        ]
+        let wishes = rows.enumerated().map { index, row in
+            Wish(
+                id: row.slug, title: row.title, authors: [row.author], format: .book, language: language,
+                seriesName: nil, volume: nil, coverURL: cover(row.slug), isbn13: nil, genre: row.genre,
+                origin: .discovery, originLabel: nil, friendId: nil, wishedAt: daysAgo(Double(index + 1))
+            )
+        }
+        return LatestWishes(wishes: wishes, count: 12)
+    }()
+}
 #endif

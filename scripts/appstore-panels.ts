@@ -157,10 +157,11 @@ function ipadPage(panel: Panel, shot: string) {
     .tablet { position: absolute; left: ${(IPAD_WIDTH - TABLET_WIDTH) / 2}px; top: 640px; width: ${TABLET_WIDTH}px;
       box-sizing: border-box; padding: ${TABLET_BEZEL}px; border-radius: 92px; background: #050507;
       box-shadow: 0 0 0 10px #a7a29a, 0 120px 240px rgba(0,0,0,.45); }
-    .tablet img { display: block; width: 100%; border-radius: 50px; }
+    .screen { overflow: hidden; border-radius: 50px; }
+    .screen img { display: block; width: 100%; margin-top: ${panel.ipad?.hidesStatusBar ? -56 : 0}px; }
   </style></head><body>
     <div class="headline"><b>${escapeHtml(panel.title)}</b>${panel.subtitle ? `<span>${escapeHtml(panel.subtitle)}</span>` : ''}${servicesOf(panel)}</div>
-    <div class="tablet"><img src="file://${shot}"></div>
+    <div class="tablet"><div class="screen"><img src="file://${shot}"></div></div>
   </body></html>`
 }
 

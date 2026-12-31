@@ -20,7 +20,15 @@ export type Panel = {
   settle?: number
   /** More launch arguments for this screen. */
   arguments?: string[]
+  /** What the iPad shows instead, where its page is laid out otherwise. */
+  ipad?: Partial<Pick<Panel, 'screen' | 'arguments'>> & {
+    /** A page whose covers run under the status bar: cut off rather than read through them. */
+    hidesStatusBar?: boolean
+  }
 }
+
+/** The panel as the iPad captures it. */
+export const onIpad = (panel: Panel): Panel => ({ ...panel, ...panel.ipad })
 
 export const PANELS_OF = (language: Language): Panel[] => {
   const say = (french: string, english: string) => (language === 'en' ? english : french)
@@ -34,6 +42,8 @@ export const PANELS_OF = (language: Language): Panel[] => {
       ),
       // The coming volume's card: its date, its countdown, its pre-order.
       callout: { x: 59, y: 1592, width: 1062, height: 442 },
+      // No callout there: the home opens on the volume just out, its date beside it.
+      ipad: { screen: 'home' },
     },
     {
       file: '02-import',
@@ -42,6 +52,7 @@ export const PANELS_OF = (language: Language): Panel[] => {
       // The services' logos say what is imported; no subtitle, so the phone
       // rises and shows the whole checklist.
       services: true,
+      ipad: { hidesStatusBar: true },
     },
     {
       file: '03-scan',
@@ -73,6 +84,8 @@ export const PANELS_OF = (language: Language): Panel[] => {
       callout: { x: 0, y: 100, width: 1179, height: 470 },
       // The figure counts up and the bars rise: captured once they have.
       settle: 7,
+      // Everything fits: scrolled, the figures would pass under the tab bar.
+      ipad: { arguments: [] },
     },
     {
       file: '06-decouvertes',

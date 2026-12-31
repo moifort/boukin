@@ -76,7 +76,7 @@ enum HomeAPI {
     static func latestWishes() async throws -> LatestWishes {
         #if DEBUG
         if Showcase.isOn {
-            return Showcase.isLibraryEmpty || Showcase.hasFewBooks ? LatestWishes() : .preview
+            return Showcase.isLibraryEmpty || Showcase.hasFewBooks ? LatestWishes() : Showcase.latestWishes
         }
         #endif
         let data = try await GraphQLHelpers.fetch(

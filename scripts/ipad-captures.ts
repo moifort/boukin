@@ -19,7 +19,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { $ } from 'bun'
-import { launchArgumentsOf, PANELS_OF } from './appstore-panel-list'
+import { launchArgumentsOf, onIpad, PANELS_OF } from './appstore-panel-list'
 
 const APP_ID = 'com.polyforms.shiori.app'
 const DEVICE = 'iPad-Pro-13-inch'
@@ -76,7 +76,7 @@ const launch = (launchArguments: Record<string, string>) =>
     .join('\n')}`
 
 const capture = async (language: 'fr' | 'en') => {
-  const panels = PANELS_OF(language)
+  const panels = PANELS_OF(language).map(onIpad)
   const output = join(repoRoot, 'docs/screenshots/captures', language, 'panels-ipad')
   await mkdir(output, { recursive: true })
   const work = await mkdtemp(join(tmpdir(), 'ipad-captures-'))
