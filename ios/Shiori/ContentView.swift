@@ -30,6 +30,21 @@ enum TabSelection: Int, CaseIterable, Identifiable {
         }
     }
 
+    /// The tab as the bar and the sidebar name it. `isWhite`, in an iPad's dark
+    /// sidebar: the system draws a symbol in the tint, which there is the grey
+    /// of the selected row's plate.
+    func title(isWhite: Bool) -> some View {
+        Label {
+            Text(verbatim: label)
+        } icon: {
+            if isWhite, let white = UIImage(systemName: symbol)?.withTintColor(.white, renderingMode: .alwaysOriginal) {
+                Image(uiImage: white)
+            } else {
+                Image(systemName: symbol)
+            }
+        }
+    }
+
     /// The role that sets the "Scanner" entry apart from the content tabs. On a
     /// phone, iOS 26 detaches the `.search` role; iOS 27 folded it back into the
     /// row and introduced `.prominent` for a tab standing on its own. An iPad
@@ -50,6 +65,12 @@ enum TabSelection: Int, CaseIterable, Identifiable {
     /// foot.
     @MainActor static func standAtTop(in sizeClass: UserInterfaceSizeClass?) -> Bool {
         sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad
+    }
+
+    /// Whether the tabs take the middle of the bar at the top: not while an
+    /// iPad's sidebar stands beside the page and holds them.
+    @MainActor static func fillBar(in sizeClass: UserInterfaceSizeClass?, _ placement: PlayerPillPlacement?) -> Bool {
+        standAtTop(in: sizeClass) && placement?.isSidebarBeside != true
     }
 
     /// Whether adding a book is the large plus in the corner rather than an
@@ -113,6 +134,7 @@ struct ContentView: View {
     @State private var pickedPhoto: PhotosPickerItem?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.colorScheme) private var colorScheme
     /// When the app last left the screen, so that a return after a while asks
     /// every list again. Nil while the app is in front.
     @State private var backgroundedAt: Date?
@@ -143,14 +165,9 @@ struct ContentView: View {
     var body: some View {
         root
             .environment(pages)
-            .modifier(LightBarEdge())
-            .sheet(isPresented: $showAddSheet, onDismiss: actOnPendingSource) {
-                AddBookSheet(
-                    searchTitle: ScanClient.live.searchTitle,
-                    focusesTitle: addSheetTypesTitle,
-                    onChoose: choose
-                )
-                .modifier(GrownOutOfAdd(isOn: TabSelection.addFloats(in: sizeClass), zoom: floatZoom))
+            .modifier(LightBarEdge(placement: pillPlacement))
+            .sheet(isPresented: addSheetPresented, onDismiss: actOnPendingSource) {
+                addSheet(onClosePanel: nil)
             }
             .fullScreenCover(item: openScan, onDismiss: finishScan) { scan in
                 ScanScreen(session: scan) { leave(scan, by: $0) }
@@ -477,9 +494,12 @@ struct ContentView: View {
         })
     }
 
+    /// Whether the tabs stand in an iPad's sidebar in the dark.
+    private var hasDarkSidebar: Bool { colorScheme == .dark && TabSelection.standAtTop(in: sizeClass) }
+
     private var tabs: some View {
         TabView(selection: tabChosen) {
-            Tab(TabSelection.home.label, systemImage: TabSelection.home.symbol, value: .home) {
+            Tab(value: TabSelection.home) {
                 HomeScreen(
                     widgetRoute: $homeRoute,
                     widgetOwner: widgetOwner,
@@ -496,12 +516,10 @@ struct ContentView: View {
                     onScanShelf: openShelf
                 )
                 .modifier(TabPage(tab: .home))
+            } label: {
+                TabSelection.home.title(isWhite: hasDarkSidebar)
             }
-            Tab(
-                TabSelection.library.label,
-                systemImage: TabSelection.library.symbol,
-                value: .library
-            ) {
+            Tab(value: TabSelection.library) {
                 LibraryTab(
                     onAdd: { showAddSheet = true },
                     libraryRequest: $libraryMode,
@@ -511,19 +529,25 @@ struct ContentView: View {
                     leavesList: libraryLeavesList
                 )
                 .modifier(TabPage(tab: .library))
+            } label: {
+                TabSelection.library.title(isWhite: hasDarkSidebar)
             }
-            Tab(TabSelection.news.label, systemImage: TabSelection.news.symbol, value: .news) {
+            Tab(value: TabSelection.news) {
                 NewsScreen(onShowFriend: { friendId in
                     friendRequest = friendId
                     selectedTab = .friends
                 })
                 .modifier(TabPage(tab: .news))
+            } label: {
+                TabSelection.news.title(isWhite: hasDarkSidebar)
             }
             // The friends took the search's place; the search waits, hidden,
             // until it finds a new home.
-            Tab(TabSelection.friends.label, systemImage: TabSelection.friends.symbol, value: .friends) {
+            Tab(value: TabSelection.friends) {
                 FriendsScreen(friendRequest: $friendRequest, welcomedFriend: $welcomedFriend)
                     .modifier(TabPage(tab: .friends))
+            } label: {
+                TabSelection.friends.title(isWhite: hasDarkSidebar)
             }
             Tab(
                 TabSelection.scan.label,
@@ -557,9 +581,6 @@ struct ContentView: View {
                     pillPlacement.frame = $0
                 }
         })
-        .modifier(AddCorner(zoom: floatZoom, isAdding: showAddSheet) {
-            showAddSheet = true
-        })
         // Under the player while it is open.
         .modifier(ArrivalFloat(
             arrivals: arrivals,
@@ -571,6 +592,18 @@ struct ContentView: View {
             player: player,
             pillPlacement: pillPlacement
         ))
+        // Over the covers floating in the same corner, which its panel covers.
+        .modifier(AddCorner(
+            isAdding: showAddSheet,
+            onAdd: {
+                pendingSource = nil
+                showAddSheet = true
+            },
+            onClose: { showAddSheet = false },
+            onClosed: actOnPendingSource
+        ) {
+            addSheet(onClosePanel: { showAddSheet = false })
+        })
         // Not a system sheet: pulled down, the player follows the thumb whole,
         // then goes back into its pill, as in Music.
         .overlay {
@@ -700,6 +733,24 @@ struct ContentView: View {
         desk.begin(start)
     }
 
+    /// The add sheet, where no large plus opens up into it: a phone, or an
+    /// iPad's narrow window.
+    private var addSheetPresented: Binding<Bool> {
+        Binding(
+            get: { showAddSheet && !TabSelection.addFloats(in: sizeClass) },
+            set: { showAddSheet = $0 }
+        )
+    }
+
+    private func addSheet(onClosePanel: (() -> Void)?) -> some View {
+        AddBookSheet(
+            searchTitle: ScanClient.live.searchTitle,
+            focusesTitle: addSheetTypesTitle,
+            onClosePanel: onClosePanel,
+            onChoose: choose
+        )
+    }
+
     private func choose(_ source: AddBookSource) {
         pendingSource = source
         showAddSheet = false
@@ -737,8 +788,10 @@ struct ContentView: View {
 /// over each other (a tester's recording, 2026-12-11). In dark the covers'
 /// colours run up under the bar, and the soft edge stays. A page that sets
 /// its own edge (the bars that scroll away) keeps it. An iPad's tabs float
-/// over the page on their own glass, and nothing is drawn behind them.
+/// over the page on their own glass, and nothing is drawn behind them: hidden
+/// here, no page could draw it, so only while the tabs are in the bar.
 private struct LightBarEdge: ViewModifier {
+    let placement: PlayerPillPlacement
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -747,7 +800,7 @@ private struct LightBarEdge: ViewModifier {
         // tabs and lose where the reader stands.
         content
             .scrollEdgeEffectStyle(colorScheme == .light ? .hard : .automatic, for: .top)
-            .scrollEdgeEffectHidden(TabSelection.standAtTop(in: sizeClass), for: .top)
+            .scrollEdgeEffectHidden(TabSelection.fillBar(in: sizeClass, placement), for: .top)
     }
 }
 
@@ -763,9 +816,7 @@ private struct SidebarStyle: ViewModifier {
     let selected: LibraryList?
     let onOpen: (LibraryDestination) -> Void
     @State private var sidebar = SidebarHandle()
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    private static let plate = Color(UIColor { UIColor(white: $0.userInterfaceStyle == .dark ? 0.45 : 0, alpha: 1) })
+    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         // Never switches while the app runs: an iPad stays one.
@@ -775,10 +826,6 @@ private struct SidebarStyle: ViewModifier {
                 .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: {
                     placement.isWindowWide = $0
                 }
-                // The selected row is a plate of the tint under white words: the
-                // app's own tint is white in the dark. The pages take it back
-                // (`TabPage`).
-                .tint(TabSelection.standAtTop(in: sizeClass) ? Self.plate : .accentColor)
                 .tabViewSidebarFooter {
                     SidebarLists(lists: lists, selected: selected) {
                         onOpen($0.destination)
@@ -797,7 +844,9 @@ private struct SidebarStyle: ViewModifier {
                 }
                 .tabViewSidebarBottomBar {
                     SidebarSettingsButton()
-                        .tint(.accentColor)
+                        // The system leaves this foot in the ink it opened with
+                        // when the appearance changes under it.
+                        .environment(\.colorScheme, colorScheme)
                         .modifier(SidebarEdgeReport(placement: placement))
                 }
         } else {
@@ -824,41 +873,41 @@ private struct SidebarEdgeReport: ViewModifier {
 }
 
 /// The large plus in an iPad's corner, over every tab, where the bar holds no
-/// entry to add a book. It leaves while something is typed on a page, whose
-/// field and its send button may stand in that corner.
-struct AddCorner: ViewModifier {
-    /// Where the add sheet finds the button it grows out of.
-    var zoom: Namespace.ID?
-    /// While the add sheet is open, its own title field leaves the button where
-    /// the sheet shrinks back into it.
+/// entry to add a book, and the panel it opens up into. It leaves while
+/// something is typed on a page, whose field and its send button may stand in
+/// that corner.
+struct AddCorner<Panel: View>: ViewModifier {
+    /// The panel is open: its own title field leaves the button alone.
     var isAdding = false
-    let onAdd: () -> Void
+    var onAdd: () -> Void = {}
+    var onClose: () -> Void = {}
+    var onClosed: () -> Void = {}
+    @ViewBuilder let panel: () -> Panel
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var isTyping = false
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .bottomTrailing) {
+        content.overlay {
             ZStack {
-                if TabSelection.addFloats(in: sizeClass), !isTyping {
-                    FloatingAddButton(zoom: zoom, action: onAdd)
-                        .padding(.trailing, FloatingAddButton.margin)
-                        .padding(.bottom, FloatingAddButton.footMargin)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                if TabSelection.addFloats(in: sizeClass), !isTyping || isAdding {
+                    AddPanel(isOpen: isAdding, onAdd: onAdd, onClose: onClose, onClosed: onClosed, content: panel)
+                        .transition(.scale(scale: 0.9, anchor: .bottomTrailing).combined(with: .opacity))
                 }
             }
             .animation(.smooth, value: sizeClass)
             .animation(.smooth, value: isTyping)
-            .ignoresSafeArea(.keyboard)
         }
-        .onReceive(Self.typing) { starts in
+        .onReceive(TypingNotice.publisher) { starts in
             // The button stands on an iPad alone: a phone has nothing to redraw.
             if UIDevice.current.userInterfaceIdiom == .pad { isTyping = starts && !isAdding }
         }
     }
+}
 
+enum TypingNotice {
     /// Whether a field takes or leaves the typing, one line or several. The
     /// keyboard's own notices say nothing with a physical one attached.
-    static var typing: some Publisher<Bool, Never> {
+    static var publisher: some Publisher<Bool, Never> {
         let center = NotificationCenter.default
         return Publishers.Merge4(
             center.publisher(for: UITextField.textDidBeginEditingNotification).map { _ in true },
@@ -866,21 +915,6 @@ struct AddCorner: ViewModifier {
             center.publisher(for: UITextField.textDidEndEditingNotification).map { _ in false },
             center.publisher(for: UITextView.textDidEndEditingNotification).map { _ in false }
         )
-    }
-}
-
-/// The add sheet as the large plus opened up: it grows out of the button,
-/// which leaves its corner, and shrinks back into it.
-private struct GrownOutOfAdd: ViewModifier {
-    let isOn: Bool
-    let zoom: Namespace.ID
-
-    func body(content: Content) -> some View {
-        if isOn {
-            content.navigationTransition(.zoom(sourceID: FloatingAddButton.zoomID, in: zoom))
-        } else {
-            content
-        }
     }
 }
 
@@ -896,7 +930,6 @@ struct TabPage: ViewModifier {
         content
             .modifier(PlayerCapsuleFloat())
             .environment(\.pageFootRoom, footRoom)
-            .tint(.accentColor)
             .environment(\.hostTab, tab)
     }
 }

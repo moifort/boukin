@@ -214,7 +214,8 @@ phone's layout once the width is compact.
   `horizontalSizeClass == .regular`, the unfolded Duo included:
   - covers: `gridSize.gridItems(in:isWide:)`, and `footScale(isWide:)` for the mark at their foot;
   - cards: `CardGrid`; rows that open a list: `LinkRowGrid`;
-  - a rail of large cards: `SeriesReleaseCard.railWidth`, several in view past 640 pt;
+  - a rail of large cards: `SeriesReleaseCard.railWidth`, several in view past 640 pt, none wider than
+    `maxRailWidth`, a lone one included;
   - a text, a progress capsule, the player's column: a `maxWidth`, never the page's width;
   - an opening page, a form or a wide button outside a sheet: `readableColumn()`.
 - **A page that names itself uses `blankBarTitle()`**, never an empty `.principal` item: the iPad
@@ -234,8 +235,18 @@ phone's layout once the width is compact.
   The same list opened from a rail of the library page is a push, with its Back.
 - **The home starts in the bar's place beside the sidebar** (`HomePage.startsInBar`): the tabs and the
   account are in the sidebar, and the bar holds nothing.
-- **The selected row is a plate** of the tint under white words, so the tabs take a grey one in the dark and `TabPage` gives the
-  pages theirs back. A narrow window has no sidebar. In a window wide enough, the
+- **The page's name stands in the bar while the sidebar stands beside it** (`TabSelection.fillBar`), a
+  tab's own page included: the tabs are in the sidebar and the bar is free. It starts on the page's
+  margin, in line with the section titles, or follows the Back button (`standsWithoutBack`). That inset is a
+  constant: worked out from where the name stands, it moves what it measures and the page is laid out
+  without end. With the tabs in the bar, a tab's
+  own page draws no name, which its tab already says, and a page pushed has a large title under the bar
+  (`scrollAwayBar`): the tabs leave it no room there, and iOS would send it to an overflow menu.
+  That title, brought by a turn or by the sidebar closing, is unfolded by `LargeTitleUnfold`: the system leaves it folded.
+- **The selected row is a plate** the system fills with the list's tint under white words: grey in the
+  dark (`UIColor.sidebarPlate`), set on the sidebar's own list by `SidebarSelection`. Never a `tint` on the
+  tabs: it reaches the symbols, the bar's buttons, the menus and the dialogs, which then look disabled.
+  A narrow window has no sidebar. In a window wide enough, the
   sidebar opens beside the page and stays there when a row is chosen; in a narrower one it covers the page
   and closes. The system alone decides which: it is read from where the page starts
   (`PlayerPillPlacement.pageEdge`), never from the window's shape, which a resized window belies.
@@ -250,9 +261,11 @@ phone's layout once the width is compact.
   taken follow the way the screen is held. The iPhone's stay upright.
 - **Adding a book is a large plus in the bottom trailing corner** (`FloatingAddButton`, over every tab),
   never an entry of the bar at the top. Pages keep room at their foot for it (`TabPage`), and what else
-  floats in that corner, a cover put away, stands above it. Its sheet grows out of the button and
-  shrinks back into it; the button leaves while a page's field is typed in. A narrow window has the
-  phone's bar back, with its add entry.
+  floats in that corner, a cover put away, stands above it. The button opens up
+  into the panel that holds `AddBookSheet` (`AddPanel`): one piece of glass whose corner stays where the
+  button was, and which folds back into it before what was chosen is presented. Never a system sheet,
+  which lands in the middle of the page. The button leaves while a page's field is typed in. A narrow
+  window has the phone's bar back, with its add entry and its sheet.
 - **A page's foot clears what floats over it** (`pageFootRoom`, set once by `TabPage`): it sets the
   navigation stack's own additional safe area, since a `safeAreaPadding` around a stack reaches none
   of its pages. `DetailSplit` applies it (`leavesPageFootRoom`) on its root and on the page it may open
@@ -269,13 +282,14 @@ phone's layout once the width is compact.
   for each measure of the statistics. The year grids stand open, their marks at the covers' feet, and a
   cover opens its book at once.
 - **A list split into books and series opens on two cards** (`ShelfEntryCards`: the pile, the wishlist),
-  in place of the phone's rows.
+  in place of the phone's rows, each over the blurred colours of a cover it holds, never a flat colour.
+- **A page takes the width it is given after a turn.** A view that lays out from a width it measures takes
+  it with `frame(minWidth: 0, maxWidth: .infinity)` before measuring: on its own content, the tiles it
+  just fixed hold the page as wide as it was. `RotationTests` turns every screen both ways; a new screen
+  joins its `Screen` list. Seen by hand too: each changed screen wide, then upright, then wide.
 - **The covers put away stand in a row** from the trailing corner (`FloatingCovers`), never stacked:
   three at most upright, four held wide, each with a cross in its corner.
   The cross asks first when closing loses something (`closingQuestion`: a scan to check).
-- **A tab's own page draws no name**: its tab, in the bar above, already says it. A pushed page's
-  name is a large title under the bar (`scrollAwayBar`): the tabs leave it no room in the bar, where
-  iOS would send it to an overflow menu.
 - **The action a page is opened for stays in the bar** (`keptInBar()`): beside the tabs, a mini and an
   11 inches hold two buttons, and iOS folds the others into the overflow menu.
 - **Copy says « appareil », never « iPhone »**, for the device the app runs on.

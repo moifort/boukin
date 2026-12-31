@@ -126,7 +126,7 @@ struct ShowcaseScreen: View {
             }
             .hidden(TabSelection.addFloats(in: sizeClass))
         }
-        .modifier(AddCorner {})
+        .modifier(AddCorner { EmptyView() })
     }
 
     /// The scan's review, a volume read off its cover and filled in.

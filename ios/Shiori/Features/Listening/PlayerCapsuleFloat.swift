@@ -62,7 +62,7 @@ struct PlayerCapsuleFloat: ViewModifier {
                 .animation(.smooth, value: covered)
                 .ignoresSafeArea(.keyboard)
             }
-            .onReceive(AddCorner.typing) { if UIDevice.current.userInterfaceIdiom == .pad { isTyping = $0 } }
+            .onReceive(TypingNotice.publisher) { if UIDevice.current.userInterfaceIdiom == .pad { isTyping = $0 } }
     }
 
     /// Every tab opened knows where its page starts: only the one in front says it.

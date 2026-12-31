@@ -29,6 +29,10 @@ extension EnvironmentValues {
     /// Set by whatever opens a detail: a sheet unless told otherwise, as
     /// every screen was presented before details were pushed.
     @Entry var detailClosing: DetailClosing = .sheet
+
+    /// Whether a page pushed stands as a root does, its Back button hidden: a
+    /// list of the iPad's sidebar while the sidebar stands beside it.
+    @Entry var standsWithoutBack = false
 }
 
 extension View {
@@ -72,6 +76,8 @@ private struct PushedDetail<Item: Identifiable, Destination: View>: ViewModifier
                         // place, never its state.
                         .id(opened.id)
                         .environment(\.detailClosing, .pushed)
+                        // What that page opens has its Back again.
+                        .environment(\.standsWithoutBack, false)
                 }
             }
             .onChange(of: item?.id, initial: true) {

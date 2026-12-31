@@ -3,8 +3,8 @@ import UIKit
 
 /// A hold on the iPad's sidebar it is drawn in, for what SwiftUI offers no way
 /// to do: close it once one of the app's own rows has been chosen, as the system
-/// does for its tabs, and take the plate off the tab in front while one of those
-/// rows is the page open.
+/// does for its tabs, take the plate off the tab in front while one of those
+/// rows is the page open, and colour that plate.
 @MainActor
 final class SidebarHandle {
     fileprivate weak var view: UIView?
@@ -18,6 +18,14 @@ final class SidebarHandle {
         guard let sidebar = (responder as? UITabBarController)?.sidebar else { return }
         UIView.animate(springDuration: 0.35) { sidebar.isHidden = true }
     }
+}
+
+extension UIColor {
+    /// The plate of the sidebar's selected row, under white words: grey in the
+    /// dark, where the app's own tint is white. Given to the sidebar's list
+    /// alone: as the tint of the tabs, it reached the bars and the dialogs of
+    /// every page, whose buttons looked turned off.
+    static let sidebarPlate = UIColor { UIColor(white: $0.userInterfaceStyle == .dark ? 0.45 : 0, alpha: 1) }
 }
 
 extension View {
@@ -48,7 +56,8 @@ private struct SidebarProbe: UIViewRepresentable {
 /// Takes the selection off the system's rows while the app's own hold it, and
 /// gives it back after. The system selects its row again whenever it likes, the
 /// same list opened twice included: the row is watched rather than told once.
-/// Without a list to be found, both rows show as selected and nothing else.
+/// Colours the system's plate too. Without a list to be found, both rows show as
+/// selected, on a white plate in the dark.
 private final class SidebarSelection: UIView {
     var holdsSelection = false {
         didSet { apply() }
@@ -74,6 +83,7 @@ private final class SidebarSelection: UIView {
 
     private func apply() {
         guard window != nil, let list else { return }
+        if list.tintColor != .sidebarPlate { list.tintColor = .sidebarPlate }
         if holdsSelection {
             // Every row: a list opened from another tab has the system select the
             // library's, after the row it leaves.

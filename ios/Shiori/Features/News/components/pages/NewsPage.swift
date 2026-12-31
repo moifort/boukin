@@ -52,10 +52,11 @@ struct NewsPage: View {
     let errorMessage: String?
     let onAction: (NewsAction) async -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.playerPillPlacement) private var placement
 
-    /// An iPad draws no name over the first rail, whose title would touch the
-    /// bar without some air.
-    private var isTablet: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
+    /// Under an iPad's tabs no name is drawn over the first rail, whose title
+    /// would touch the bar without some air.
+    private var startsUnderTabs: Bool { TabSelection.fillBar(in: sizeClass, placement) }
 
     private func heart(_ person: PersonToHeart, _ isHearted: Bool) async {
         await onAction(.heart(person, isHearted))
@@ -95,7 +96,7 @@ struct NewsPage: View {
                 VStack(alignment: .leading, spacing: 30) {
                     shelves
                 }
-                .padding(.top, isTablet ? 14 : 0)
+                .padding(.top, startsUnderTabs ? 14 : 0)
                 // The first cover's colours run up under the bar and fade
                 // into the page.
                 .background(alignment: .top) {

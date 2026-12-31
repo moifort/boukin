@@ -58,7 +58,8 @@ struct LibraryShelvesScreen: View {
                 .pushesPlayerBook()
         } detail: { opened in
             LibraryDestinationScreen(destination: opened, client: client)
-                .navigationBarBackButtonHidden(standsOn != nil && placement?.isSidebarBeside == true)
+                .navigationBarBackButtonHidden(listStandsAlone)
+                .environment(\.standsWithoutBack, listStandsAlone)
         }
         .id(visit)
         .onChange(of: viewModel.lists, initial: true) { onLists?(viewModel.lists) }
@@ -68,6 +69,9 @@ struct LibraryShelvesScreen: View {
         .onChange(of: request?.wrappedValue, initial: true) { takeRequest() }
         .onChange(of: seriesRequest?.wrappedValue, initial: true) { takeSeriesRequest() }
     }
+
+    /// A list the sidebar opened, while it stands beside: its row leads out of it.
+    private var listStandsAlone: Bool { standsOn != nil && placement?.isSidebarBeside == true }
 
     private var page: some View {
         LibraryShelvesPage(

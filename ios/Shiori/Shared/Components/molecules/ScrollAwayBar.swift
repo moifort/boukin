@@ -19,7 +19,12 @@ extension View {
     /// it is a large title under the bar, which rolls away with the page. A
     /// tab's own page draws none, its tab above already says it. The
     /// bar draws none in its place: a name that does not fit takes a row of its
-    /// own, blank until the page scrolls.
+    /// own, blank until the page scrolls. While its sidebar stands beside the
+    /// page, the tabs are there and the bar is free: it holds the name as a
+    /// phone's does, on a tab's own page too.
+    ///
+    /// A name that opens the bar starts where the page's section titles do,
+    /// further in than the bar's own margin; after a Back button, it follows it.
     ///
     /// `onClose`, on a page closed by a button rather than by Back, draws that
     /// button before the name and keeps it: added by the page itself, the
@@ -47,9 +52,20 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
     let trailing: Trailing
 
     @State private var bar = ScrollBarState()
+    @Environment(\.standsWithoutBack) private var standsWithoutBack
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.playerPillPlacement) private var placement
 
-    private var hasTabsInBar: Bool { TabSelection.standAtTop(in: sizeClass) }
+    /// What the bar's margin (10 pt on an iPad, 16 on a phone) lacks to the 20
+    /// of the rails and section titles: nothing for a name after a button.
+    /// Never worked out from where the name stands: the inset moves it, the
+    /// bar animates the move, and the two chase each other without end.
+    private var nameInset: CGFloat {
+        guard isTabRoot || standsWithoutBack else { return 0 }
+        return TabSelection.standAtTop(in: sizeClass) ? 10 : 4
+    }
+
+    private var hasTabsInBar: Bool { TabSelection.fillBar(in: sizeClass, placement) }
 
     /// A tab's own page, the one that brings its buttons.
     private var isTabRoot: Bool { Trailing.self != EmptyView.self }
@@ -63,6 +79,7 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
             // title: the page then blurs under it, never darkened.
             .scrollBarGround(bar, leavesWhole: isTabRoot)
             .blankBarTitle()
+            .background { LargeTitleUnfold(hasLargeTitle: hasTabsInBar && !isTabRoot, bar: bar) }
             .toolbar {
                 if let onClose {
                     ToolbarItem(placement: .topBarLeading) {
@@ -80,7 +97,9 @@ private struct ScrollAwayBar<Trailing: View>: ViewModifier {
                 } else {
                     ToolbarItem(placement: .topBarLeading) {
                         ScrollBarItem(bar: bar) {
-                            lines(name: .title2, subtitle: .footnote).fixedSize()
+                            lines(name: .title2, subtitle: .footnote)
+                                .fixedSize()
+                                .padding(.leading, nameInset)
                         }
                     }
                     .sharedBackgroundVisibility(.hidden)
@@ -154,6 +173,7 @@ private struct ScrollBarGround: ViewModifier {
     let isEmpty: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.playerPillPlacement) private var placement
 
     func body(content: Content) -> some View {
         // In light, a page off its top always fades into a hard edge, bar
@@ -163,8 +183,9 @@ private struct ScrollBarGround: ViewModifier {
         // dark the covers run up under the clock, and the soft edge shows
         // only under a called bar. An iPad's bar holds its tabs, on glass that
         // reads over any page: no edge there, which drew a milky band behind.
+        // Nor under a bar that holds nothing.
         let light = colorScheme == .light
-        let isBare = TabSelection.standAtTop(in: sizeClass)
+        let isBare = isEmpty || TabSelection.fillBar(in: sizeClass, placement)
         content
             .scrollEdgeEffectStyle(light ? .hard : .soft, for: .top)
             .scrollEdgeEffectHidden(isBare || (light ? !bar.isOffTop : !always && !bar.coversPage), for: .top)

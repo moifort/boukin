@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The library's lists under the tabs of an iPad's sidebar, drawn as the
-/// system draws its own rows and the title of a group: the one open on a plate
-/// of the tint, the one under a pointer on a paler one, both as wide as the
-/// system's, which reach past the words on either side.
+/// system draws its own rows and the title of a group: the one open on the
+/// same plate (`sidebarPlate`), the one under a pointer on a paler one, both as
+/// wide as the system's, which reach past the words on either side.
 struct SidebarLists: View {
     let lists: [LibraryList]
     var selected: LibraryList?
@@ -25,10 +25,10 @@ struct SidebarLists: View {
                     HStack(spacing: 12) {
                         list.image
                             .imageScale(.large)
-                            .foregroundStyle(list == selected ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+                            .foregroundStyle(list == selected ? Color.white : .primary)
                             .frame(width: 26)
                         Text(verbatim: list.title)
-                            .foregroundStyle(list == selected ? .white : .primary)
+                            .foregroundStyle(list == selected ? Color.white : .primary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
                     }
@@ -36,7 +36,7 @@ struct SidebarLists: View {
                     .frame(minHeight: 44)
                     .padding(.horizontal, Self.reach)
                     .background {
-                        Capsule().fill(.tint).opacity(list == selected ? 1 : 0)
+                        Capsule().fill(Color(.sidebarPlate)).opacity(list == selected ? 1 : 0)
                     }
                     .contentShape(.capsule)
                     .contentShape(.hoverEffect, .capsule)

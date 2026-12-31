@@ -13,7 +13,8 @@ enum AddBookSource {
     case title(String)
 }
 
-/// The sheet behind the tab bar's scan button, laid out as Vinarium's file
+/// The sheet behind the tab bar's scan button, and what an iPad's large plus
+/// opens up into (`AddPanel`), laid out as Vinarium's file
 /// sheet: the camera and the last photos in one strip, ready to tap — a cover
 /// shot a minute ago is one tap away instead of a trip through the picker —
 /// then the way in that needs no photo: a title typed as remembered, which the
@@ -28,6 +29,9 @@ struct AddBookSheet: View {
     /// Opens on the title field, keyboard up: a scan that recognized nothing
     /// sent the reader here to type the title instead.
     var focusesTitle = false
+    /// Closes the panel it is laid in, on an iPad: there it stands as tall as
+    /// what it holds. Nil in a sheet, which it fills and dismisses itself.
+    var onClosePanel: (() -> Void)?
     /// The way in the reader chose.
     let onChoose: (AddBookSource) -> Void
 
@@ -66,6 +70,11 @@ struct AddBookSheet: View {
     private let tileRadius: CGFloat = 16
     private let padding: CGFloat = 20
 
+    /// Over the keyboard of an iPad mini held wide, a panel at its usual spacing
+    /// loses the foot of the field typed in.
+    private var isTight: Bool { onClosePanel != nil && titleFocused }
+    private var gap: CGFloat { isTight ? 12 : padding }
+
     /// The sheet asks for exactly what it lays out, so nothing is clipped at a
     /// larger text size. The last term is the home indicator's own room.
     private var sheetHeight: CGFloat {
@@ -79,6 +88,12 @@ struct AddBookSheet: View {
         return [.height(sheetHeight), .large]
     }
 
+    /// The ground of what stands on the sheet. A sheet raises its greys in dark
+    /// by itself; a panel laid over a page has to ask.
+    private var tileGround: Color {
+        Color(onClosePanel == nil ? .secondarySystemGroupedBackground : .secondarySystemGroupedBackground.raised)
+    }
+
     /// The camera is offered only where there is one: on a simulator the
     /// scanner would open on a black screen.
     private var hasCamera: Bool {
@@ -86,7 +101,7 @@ struct AddBookSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: padding) {
+        VStack(alignment: .leading, spacing: gap) {
             header
             if search == .searching {
                 searchingOrb
@@ -96,8 +111,10 @@ struct AddBookSheet: View {
                 searchOutcome
             }
         }
-        .padding(padding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, padding)
+        .padding(.vertical, isTight ? 14 : padding)
+        .animation(.smooth, value: isTight)
+        .frame(maxWidth: .infinity, maxHeight: onClosePanel == nil ? .infinity : nil, alignment: .top)
         .presentationDetents(detents)
         .groupedSheet()
         .presentationDragIndicator(.visible)
@@ -116,16 +133,17 @@ struct AddBookSheet: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Button { dismiss() } label: {
+            Button { if let onClosePanel { onClosePanel() } else { dismiss() } } label: {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .foregroundStyle(.primary)
                     .frame(width: closeSide, height: closeSide)
-                    .background(Color(.secondarySystemGroupedBackground), in: .circle)
+                    .background(tileGround, in: .circle)
                     // Touched on 44 pt whatever it is drawn on.
                     .contentShape(.rect.inset(by: -max(0, (44 - closeSide) / 2)))
             }
             .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
             .accessibilityLabel("Fermer")
             .accessibilityIdentifier("add-book-close")
 
@@ -266,7 +284,7 @@ struct AddBookSheet: View {
     private func tileBackground(@ViewBuilder content: () -> some View) -> some View {
         content()
             .frame(width: tileSide, height: tileSide)
-            .background(Color(.secondarySystemGroupedBackground))
+            .background(tileGround)
             .clipShape(.rect(cornerRadius: tileRadius))
     }
 
@@ -296,7 +314,7 @@ struct AddBookSheet: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: rowHeight)
-        .background(Color(.secondarySystemGroupedBackground))
+        .background(tileGround)
         .clipShape(.rect(cornerRadius: 18))
         .contentShape(.rect)
         .onTapGesture { titleFocused = true }
@@ -342,7 +360,7 @@ struct AddBookSheet: View {
                     candidateRow(candidate, at: index)
                 }
             }
-            .background(Color(.secondarySystemGroupedBackground))
+            .background(tileGround)
             .clipShape(.rect(cornerRadius: 18))
         }
     }
