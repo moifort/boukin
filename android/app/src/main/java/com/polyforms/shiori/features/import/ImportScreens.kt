@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 /** An Amazon source's import, connected: sign-in, sync, the books to pick. */
 @Composable
 private fun <Account : ImportAccount, Item : ImportItem> AmazonImportScreen(source: ImportSource, client: AmazonSourceClient<Account, Item>, onClose: () -> Unit) {
-    // In the phone's scheme, as on iOS.
+    // In the app's scheme, as on iOS.
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
         val viewModel = remember(source) { AmazonImportViewModel(source, client) }

@@ -88,7 +88,7 @@ sealed interface ScanExit {
  */
 @Composable
 fun ScanScreen(session: ScanSession, onExit: (ScanExit) -> Unit) {
-    // In the phone's scheme; the camera and the analysis stay on black (below).
+    // In the app's scheme; the camera and the analysis stay on black (below).
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         val scope = rememberCoroutineScope()
         val viewModel = session.viewModel
@@ -149,7 +149,7 @@ fun ScanScreen(session: ScanSession, onExit: (ScanExit) -> Unit) {
         val onCamera = viewModel.step == ScanViewModel.Step.CAMERA
         // Dark in both schemes: the camera and the analysis draw on black.
         val immersive = onCamera || viewModel.step == ScanViewModel.Step.ANALYZING
-        com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = immersive || androidx.compose.foundation.isSystemInDarkTheme()) {
+        com.polyforms.shiori.shared.components.styles.ShioriTheme(dark = immersive || com.polyforms.shiori.shared.components.isAppInDarkTheme()) {
         Box(Modifier.fillMaxSize().background(if (onCamera) Color.Black else Shiori.colors.groupedBackground)) {
             when (viewModel.step) {
                 ScanViewModel.Step.CAMERA -> {

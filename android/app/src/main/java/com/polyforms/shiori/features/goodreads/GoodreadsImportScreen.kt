@@ -59,7 +59,7 @@ private sealed interface Step {
  */
 @Composable
 fun GoodreadsImportScreen(mode: GoodreadsImportMode = GoodreadsImportMode.SETTINGS, file: Uri? = null, onFinished: (started: Boolean) -> Unit) {
-    // In the phone's scheme, as on iOS; the reading of the file stays dark (GoodreadsReadingPage).
+    // In the app's scheme, as on iOS; the reading of the file stays dark (GoodreadsReadingPage).
     com.polyforms.shiori.shared.components.styles.ShioriTheme {
         // The list of books belongs above the import, including when a file opened the app.
         NavigationStack { GoodreadsImport(mode, file, onFinished) }

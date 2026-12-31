@@ -67,6 +67,9 @@ import androidx.compose.animation.scaleOut
 import com.polyforms.shiori.shared.components.atoms.ToolbarIconButton
 import com.polyforms.shiori.shared.components.molecules.FailureState
 import com.polyforms.shiori.shared.components.molecules.LabeledInfoRow
+import com.polyforms.shiori.features.settings.components.organisms.AppearanceRow
+import com.polyforms.shiori.shared.components.AppAppearance
+import com.polyforms.shiori.shared.components.LocalAppAppearance
 import com.polyforms.shiori.shared.components.LocalCoverGridSize
 import com.polyforms.shiori.shared.components.organisms.AvatarPickerSheet
 import com.polyforms.shiori.shared.components.styles.FormRow
@@ -159,6 +162,7 @@ enum class SettingsDestination { PROFILE, NOTIFICATIONS, GRID_SIZE, CHANGELOG }
 sealed interface SettingsHomeAction {
     data class Open(val destination: SettingsDestination) : SettingsHomeAction
     data class SetAudibleOnly(val enabled: Boolean) : SettingsHomeAction
+    data class SetAppearance(val appearance: AppAppearance) : SettingsHomeAction
     data object ShowFeedback : SettingsHomeAction
     data class OpenSource(val source: ImportSource) : SettingsHomeAction
     data object OpenGoodreads : SettingsHomeAction
@@ -167,7 +171,7 @@ sealed interface SettingsHomeAction {
 
 /**
  * The settings: profile (the subscription lives on its page), notifications, Audible as the only
- * proof a recording is out, the size of the grids of covers, the sources, the reader's data, the version, a word to us.
+ * proof a recording is out, the app's appearance, the size of the grids of covers, the sources, the reader's data, the version, a word to us.
  */
 @Composable
 fun SettingsHomePage(
@@ -184,6 +188,8 @@ fun SettingsHomePage(
     buildNumber: String,
     /** Shakes the Audible row each time the server turned its choice down. */
     audibleOnlyRefusals: Int = 0,
+    /** The phone's own appearance, or the one the reader gave the app. */
+    appearance: AppAppearance = LocalAppAppearance.current,
     onAction: (SettingsHomeAction) -> Unit,
 ) {
     SettingsColumn {
@@ -213,6 +219,7 @@ fun SettingsHomePage(
                     onClick = null,
                 )
             }
+            AppearanceRow(appearance) { onAction(SettingsHomeAction.SetAppearance(it)) }
             Box(Modifier.testTag("settings-grid-size")) {
                 SettingsRow("square.grid.2x2.fill", L("Taille des grilles"), LocalCoverGridSize.current.label, divider = false) {
                     onAction(SettingsHomeAction.Open(SettingsDestination.GRID_SIZE))

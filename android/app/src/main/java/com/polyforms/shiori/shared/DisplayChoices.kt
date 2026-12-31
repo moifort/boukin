@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.polyforms.shiori.shared.components.AppAppearance
 import com.polyforms.shiori.shared.components.CoverGridSize
 
 /**
@@ -15,6 +16,15 @@ object DisplayChoices {
 
     var gridSize by mutableStateOf(CoverGridSize.kept(preferences.getString(CoverGridSize.STORAGE_KEY, null)))
         private set
+
+    var appearance by mutableStateOf(AppAppearance.kept(preferences.getString(AppAppearance.STORAGE_KEY, null)))
+        private set
+
+    fun keep(appearance: AppAppearance) {
+        if (appearance == this.appearance) return
+        this.appearance = appearance
+        preferences.edit().putString(AppAppearance.STORAGE_KEY, appearance.stored).apply()
+    }
 
     fun keep(size: CoverGridSize) {
         if (size == gridSize) return

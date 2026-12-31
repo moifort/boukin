@@ -40,6 +40,7 @@ import com.polyforms.shiori.features.settings.components.pages.SettingsHomePage
 import com.polyforms.shiori.features.subscription.LocalSubscriptionStore
 import com.polyforms.shiori.features.subscription.components.pages.PremiumSheet
 import com.polyforms.shiori.features.subscription.components.pages.PremiumTrigger
+import com.polyforms.shiori.shared.DisplayChoices
 import com.polyforms.shiori.shared.L
 
 import com.polyforms.shiori.shared.PushRegistrar
@@ -90,6 +91,7 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
             BuildConfig.VERSION_NAME,
             BuildConfig.VERSION_CODE.toString(),
             audibleOnlyRefusals = audibleOnly.refusals,
+            appearance = DisplayChoices.appearance,
         ) { action ->
             when (action) {
                 is SettingsHomeAction.Open -> navigator.push {
@@ -101,6 +103,8 @@ fun SettingsHomeScreen(onClose: (() -> Unit)? = null) {
                     }
                 }
                 is SettingsHomeAction.SetAudibleOnly -> scope.launch { audibleOnly.set(action.enabled) }
+                // Kept on the phone, drawn by the app's root.
+                is SettingsHomeAction.SetAppearance -> DisplayChoices.keep(action.appearance)
                 SettingsHomeAction.ShowFeedback -> feedback = true
                 is SettingsHomeAction.OpenSource -> source = action.source
                 SettingsHomeAction.OpenGoodreads -> goodreads = true

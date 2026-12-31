@@ -38,7 +38,7 @@ fun CoverGridSizeScreen(client: LibraryClient = LibraryClient.live) {
     var picked by remember { mutableStateOf<CoverGridSize?>(null) }
     var books by remember { mutableStateOf<List<Book>>(emptyList()) }
     fun keep() {
-        picked?.let(DisplayChoices::keep)
+        picked?.let { DisplayChoices.keep(it) }
         picked = null
     }
     LaunchedEffect(picked) {

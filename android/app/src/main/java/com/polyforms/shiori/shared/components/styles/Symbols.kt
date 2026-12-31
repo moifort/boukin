@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Celebration
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Email
@@ -64,6 +65,7 @@ import androidx.compose.material.icons.filled.Forest
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Map
@@ -164,6 +166,7 @@ import androidx.compose.material.icons.outlined.SentimentSatisfied
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.StarHalf
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SportsScore
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tag
@@ -300,6 +303,9 @@ fun Symbol(name: String): ImageVector = when (name) {
     "person.crop.circle.fill" -> Icons.Filled.AccountCircle
     "key.fill" -> Icons.Filled.Key
     "ipad" -> Icons.Outlined.TabletAndroid
+    "iphone" -> Icons.Outlined.Smartphone
+    "sun.max.fill" -> Icons.Filled.LightMode
+    "circle.lefthalf.filled" -> Icons.Filled.Contrast
     "exclamationmark.triangle" -> Icons.Outlined.Warning
     "exclamationmark.triangle.fill" -> Icons.Filled.Warning
     "exclamationmark.circle" -> Icons.Outlined.ErrorOutline
