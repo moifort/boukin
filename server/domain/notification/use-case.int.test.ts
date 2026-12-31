@@ -65,6 +65,24 @@ describe('two changes arriving together', () => {
   })
 })
 
+// Signing out off the network leaves the phone registered to the reader who left.
+describe('a phone another reader signs in on', () => {
+  const next = 'next-reader' as UserId
+
+  test('no longer hears the alerts of the one who left', async () => {
+    const tablet = DeviceToken('b'.repeat(64))
+    await NotificationCommand.registerDevice(reader, phone, 'production')
+    await NotificationCommand.registerDevice(reader, tablet, 'production')
+
+    await NotificationCommand.registerDevice(next, phone, 'production')
+
+    await NotificationUseCase.notify(reader, alert)
+    expect(sent.map(({ token }) => token)).toEqual([tablet])
+    await NotificationUseCase.notify(next, alert)
+    expect(sent.map(({ token }) => token)).toEqual([tablet, phone])
+  })
+})
+
 describe('pushing an alert', () => {
   test('reaches every device of a reader, the alert being on by default', async () => {
     await NotificationCommand.registerDevice(reader, phone, 'production')
