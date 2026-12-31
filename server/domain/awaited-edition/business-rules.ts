@@ -525,6 +525,18 @@ export const isAwaitedAs = (
   )
 }
 
+/** Whether two editions awaited are one, found for two titles: the original and
+ *  its translation. Never two volumes of a saga, whatever number a store gave. */
+export const isOneAwaited = (
+  left: Pick<AwaitedEditionView, 'format' | 'language' | 'source' | 'found'>,
+  right: Pick<AwaitedEditionView, 'format' | 'language' | 'source' | 'found'>,
+): boolean =>
+  left.format === right.format &&
+  left.language === right.language &&
+  isSameEdition(left.found, right.found) &&
+  sameAuthor(left.source.authors[0], right.source.authors[0]) &&
+  !areOtherVolumes(left.source, right.source)
+
 /** The editions that repeat another of the same reader's: one edition found
  *  for two titles, the original and its translation, awaited before either was
  *  found. The one somebody recommended is kept, else the first awaited; every
@@ -545,16 +557,7 @@ export const repeatedOf = <
       left.awaitedAt.getTime() - right.awaitedAt.getTime(),
   )
   for (const view of byWeight) {
-    const isRepeat =
-      !isRecommended(view) &&
-      kept.some(
-        (other) =>
-          other.format === view.format &&
-          other.language === view.language &&
-          isSameEdition(other.found, view.found) &&
-          sameAuthor(other.source.authors[0], view.source.authors[0]) &&
-          !areOtherVolumes(other.source, view.source),
-      )
+    const isRepeat = !isRecommended(view) && kept.some((other) => isOneAwaited(other, view))
     ;(isRepeat ? repeated : kept).push(view)
   }
   return repeated

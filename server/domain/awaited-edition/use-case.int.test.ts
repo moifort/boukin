@@ -2040,7 +2040,11 @@ describe('a recording out elsewhere than on Audible', () => {
 // The morning pass used to read every edition awaited, and every release
 // behind them, each morning: some 230 documents in production on 2026-12-14.
 describe("the morning edition alerts' reads", () => {
-  const awaitedOf = (index: number, date: string) => {
+  const awaitedOf = (
+    index: number,
+    date: string,
+    { asin, ...extra }: { asin?: string; volume?: number; notifiedAt?: Date } = {},
+  ) => {
     const watchKey = `book-${index}--book--fr`
     fake.seed('awaited-editions', `${reader}--${watchKey}`, {
       id: `${reader}--${watchKey}`,
@@ -2053,9 +2057,11 @@ describe("the morning edition alerts' reads", () => {
         title: `Book ${index}`,
         authors: ['Brandon Sanderson'],
         language: 'en',
+        ...(extra.volume ? { series: { name: 'Saga', volume: extra.volume } } : {}),
       },
       watchKey,
       awaitedAt: new Date('2026-01-01T08:00:00Z'),
+      ...(extra.notifiedAt ? { notifiedAt: extra.notifiedAt } : {}),
     })
     fake.seed('releases', watchKey, {
       key: watchKey,
@@ -2065,9 +2071,29 @@ describe("the morning edition alerts' reads", () => {
       format: 'book',
       language: 'fr',
       checkedAt: new Date('2026-09-01T08:00:00Z'),
-      found: { title: `Livre ${index}`, date },
+      found: { title: `Livre ${index}`, date, ...(asin ? { asin } : {}) },
     })
   }
+
+  test('tells one edition awaited under two titles once, the second found on a later day', async () => {
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    awaitedOf(1, '2026-09-25', { asin: 'B0ABCDEFGH', notifiedAt: new Date('2026-09-25') })
+    awaitedOf(2, '2026-09-25', { asin: 'B0ABCDEFGH' })
+
+    await AwaitedEditionUseCase.sendAlerts(now)
+
+    expect(pushed).toEqual([])
+  })
+
+  test('tells both volumes out, though a store gave them one number', async () => {
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    awaitedOf(1, '2026-09-25', { asin: 'B0ABCDEFGH', volume: 1 })
+    awaitedOf(2, '2026-09-25', { asin: 'B0ABCDEFGH', volume: 2 })
+
+    await AwaitedEditionUseCase.sendAlerts(now)
+
+    expect(pushed).toHaveLength(2)
+  })
 
   test('reads only the editions out in the grace', async () => {
     await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
