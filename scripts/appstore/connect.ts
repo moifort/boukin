@@ -18,8 +18,9 @@ const keyPath =
   process.env.ASC_KEY_PATH ??
   join(homedir(), '.appstoreconnect/private_keys', `AuthKey_${keyId}.p8`)
 
-/** A token lives twenty minutes, longer than any of these scripts. */
-const token = (() => {
+/** Apple refuses a token past twenty minutes, less than four sets of panels may take to be
+ *  processed: each request signs its own. */
+const token = () => {
   const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url')
   const now = Math.floor(Date.now() / 1000)
   const head = encode({ alg: 'ES256', kid: keyId, typ: 'JWT' })
@@ -30,7 +31,7 @@ const token = (() => {
     .sign({ key: readFileSync(keyPath, 'utf8'), dsaEncoding: 'ieee-p1363' })
     .toString('base64url')
   return `${head}.${claims}.${signature}`
-})()
+}
 
 /** What the API answers: resources carrying typed attributes. */
 type Resource<Attributes> = {
@@ -46,7 +47,7 @@ export const api = async <T>(path: string, init: RequestInit = {}): Promise<T> =
   const response = await fetch(`https://api.appstoreconnect.apple.com${path}`, {
     ...init,
     headers: {
-      Authorization: `Bearer ${token}`,
+      Authorization: `Bearer ${token()}`,
       'Content-Type': 'application/json',
       ...(init.headers ?? {}),
     },

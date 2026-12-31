@@ -42,7 +42,10 @@ const FAMILIES: Family[] = [
 /** The App Store locales the listing is written in, by capture language. */
 const LOCALES: Record<string, string> = { fr: 'fr-FR', en: 'en-US' }
 
-type Screenshot = { fileName: string; assetDeliveryState?: { state: string } }
+type Screenshot = {
+  fileName: string
+  assetDeliveryState?: { state: string; errors?: { code: string; description: string }[] }
+}
 
 /** The size a PNG declares in its header. */
 const sizeOf = async (path: string) => {
@@ -123,7 +126,9 @@ const processed = async (setId: string) => {
     const panels = (await screenshotsIn(setId)).map(({ attributes }) => attributes)
     const failed = panels.filter((p) => p.assetDeliveryState?.state === 'FAILED')
     if (failed.length > 0)
-      throw new Error(`Refused by the store: ${failed.map((p) => p.fileName).join(', ')}`)
+      throw new Error(
+        `Refused by the store: ${failed.map((p) => `${p.fileName} ${JSON.stringify(p.assetDeliveryState?.errors ?? [])}`).join(', ')}`,
+      )
     if (panels.every((p) => p.assetDeliveryState?.state === 'COMPLETE')) return
     await Bun.sleep(10_000)
   }
@@ -144,6 +149,10 @@ console.log(`Version ${version.attributes.versionString} (${version.attributes.a
 const localizations = await api<Collection<{ locale: string }>>(
   `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations?limit=50`,
 )
+
+for (const locale of Object.values(LOCALES))
+  if (!localizations.data.some((l) => l.attributes.locale === locale))
+    throw new Error(`The version has no ${locale} localization`)
 
 let missing = false
 for (const { family, locale, panels } of batches) {
