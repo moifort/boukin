@@ -89,6 +89,10 @@ struct ContentView: View {
     @State private var homeRoute: WidgetRoute?
     /// The friend an invitation just joined, celebrated on the Amis tab.
     @State private var welcomedFriend: String?
+    /// The invitations waiting for the reader's answer, counted on the Amis tab.
+    @State private var received = ReceivedInvitationsViewModel(client: .live)
+    /// Grows when an invitation's alert was tapped: the Amis tab goes to its top.
+    @State private var invitationsAsked = 0
     /// Whether the showcase played its welcome already.
     @State private var showcaseWelcomed = false
     /// Why the invitation could not be taken up: expired, spent, the reader's own.
@@ -283,6 +287,15 @@ struct ContentView: View {
                 openHomeFromAlert()
             }
             .onAppear(perform: openHomeFromAlert)
+            // An invitation tapped: its card waits in the Amis tab. On appearing too.
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenInvitations)) { _ in
+                openInvitationsFromAlert()
+            }
+            .onAppear(perform: openInvitationsFromAlert)
+            .onReceive(NotificationCenter.default.publisher(for: .shioriInvitationReceived)) { _ in
+                Task { await received.load() }
+            }
+            .task { await received.load() }
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenLibrary)) { _ in
                 pages.putAwayOpen()
                 selectedTab = .library
@@ -298,6 +311,7 @@ struct ContentView: View {
                 } else {
                     lastContentTab = tab
                 }
+                if tab == .friends { Task { await received.load() } }
                 #if DEBUG
                 welcomeInShowcase(on: tab)
                 #endif
@@ -317,6 +331,17 @@ struct ContentView: View {
         pages.putAwayOpen()
         selectedTab = .home
         homeRoute = route
+    }
+
+    private func openInvitationsFromAlert() {
+        guard PushRegistrar.shared.takePendingInvitations() else { return }
+        pendingPlayerBook = nil
+        pillPlacement.isPlayerOpen = false
+        pages.putAwayOpen()
+        // Already in front, the tab does not change, and asks nothing by itself.
+        if selectedTab == .friends { Task { await received.load() } }
+        selectedTab = .friends
+        invitationsAsked += 1
     }
 
     #if DEBUG
@@ -368,6 +393,8 @@ struct ContentView: View {
             let friend = try await client.accept(request.code)
             NotificationCenter.default.post(name: .shioriDataDidChange, object: nil)
             pages.putAwayOpen()
+            // The card of an invitation sent as well as shared goes with it.
+            if selectedTab == .friends { Task { await received.load() } }
             selectedTab = .friends
             welcomedFriend = friend.userId
         } catch {
@@ -394,6 +421,7 @@ struct ContentView: View {
               Date.now.timeIntervalSince(left) >= Self.absenceRefreshDelay
         else { return }
         NotificationCenter.default.post(name: .shioriDataDidChange, object: nil)
+        Task { await received.load() }
     }
 
     /// Whatever the share extension left, turned into the flow that suits it: a
@@ -544,11 +572,17 @@ struct ContentView: View {
             // The friends took the search's place; the search waits, hidden,
             // until it finds a new home.
             Tab(value: TabSelection.friends) {
-                FriendsScreen(friendRequest: $friendRequest, welcomedFriend: $welcomedFriend)
-                    .modifier(TabPage(tab: .friends))
+                FriendsScreen(
+                    received: received,
+                    invitationsAsked: invitationsAsked,
+                    friendRequest: $friendRequest,
+                    welcomedFriend: $welcomedFriend
+                )
+                .modifier(TabPage(tab: .friends))
             } label: {
                 TabSelection.friends.title(isWhite: hasDarkSidebar)
             }
+            .badge(received.waiting.count)
             Tab(
                 TabSelection.scan.label,
                 systemImage: TabSelection.scan.symbol,

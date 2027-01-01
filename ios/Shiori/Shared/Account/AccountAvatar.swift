@@ -349,3 +349,17 @@ func initials(of name: String?) -> String {
         .prefix(2)
     return words.compactMap(\.first).map { String($0).uppercased() }.joined()
 }
+
+extension AccountAvatar {
+    /// What somebody else wears, as the server names it; their initials on
+    /// slate without one, or with one this build does not know.
+    init(heroName: String?, colorName: String?) {
+        if let hero = heroName.flatMap(AvatarHero.init(graphQLName:)) {
+            self = .hero(hero)
+        } else if let color = colorName.flatMap({ AvatarColor(rawValue: $0.lowercased()) }) {
+            self = .tinted(color)
+        } else {
+            self = .initials
+        }
+    }
+}

@@ -37,6 +37,12 @@ struct FriendsClient: Sendable {
     var friendsOf: @Sendable (_ friendId: String) async throws -> [FriendOfFriend] = { _ in [] }
     /// Sends the reader's invitation to one of them, by a push.
     var inviteFriendOfFriend: @Sendable (_ friendId: String, _ userId: String) async throws -> Void = { _, _ in }
+    /// The invitations waiting for the reader's answer, the latest first.
+    var receivedInvitations: @Sendable () async throws -> [ReceivedInvitation] = { [] }
+    /// Turns down what somebody sent.
+    var refuseInvitation: @Sendable (_ userId: String) async throws -> Void = { _ in }
+    /// Takes no more invitations from somebody.
+    var block: @Sendable (_ userId: String) async throws -> Void = { _ in }
     /// What the friends said of a friend's book, and the reader's own note.
     var opinions: @Sendable (_ friendId: String, _ bookId: String) async throws -> FriendOpinions = { _, _ in
         FriendOpinions()
@@ -102,6 +108,9 @@ extension FriendsClient {
         statistics: { try await FriendsAPI.statistics(friendId: $0) },
         friendsOf: { try await FriendsAPI.friendsOf(friendId: $0) },
         inviteFriendOfFriend: { try await FriendsAPI.inviteFriendOfFriend(friendId: $0, userId: $1) },
+        receivedInvitations: { try await FriendsAPI.receivedInvitations() },
+        refuseInvitation: { try await FriendsAPI.refuseInvitation(from: $0) },
+        block: { try await FriendsAPI.block(userId: $0) },
         opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) },
         sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) },
         tellKnown: { try await KnownStoryAPI.tell($0, as: $1) },
@@ -127,6 +136,7 @@ extension FriendsClient {
         wishes: { _ in Wishlist.preview.wishes },
         statistics: { _ in FriendStatistics(dashboard: .preview, years: ReadingYear.preview) },
         friendsOf: { _ in FriendOfFriend.previews },
+        receivedInvitations: { ReceivedInvitation.previews },
         opinions: { _, _ in .friendBookPreview },
         sagaVolumes: { _, _ in FriendSagaShelf(volumes: FriendBook.previewSaga, spine: FriendBook.previewSpine) }
     )

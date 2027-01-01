@@ -29,6 +29,19 @@ struct PushRegistrarTests {
         #expect(route?.alert == "« Silo » est sorti.")
     }
 
+    /// Its code is not taken up: the reader answers on the card.
+    @Test func anInvitationWaitsForTheRootToOpenItsCard() {
+        let registrar = PushRegistrar()
+
+        registrar.open(link: "shiori://home", kind: "recommendation", body: "")
+        registrar.open(link: "shiori://invite/ALIX2345", kind: "invitation", body: "")
+
+        #expect(registrar.takePendingHomeRoute() == nil)
+        #expect(!registrar.takePendingNews())
+        #expect(registrar.takePendingInvitations())
+        #expect(!registrar.takePendingInvitations())
+    }
+
     @Test func theLastAlertTappedIsTheOneOpened() {
         let registrar = PushRegistrar()
 

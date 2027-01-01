@@ -14,9 +14,7 @@ struct FriendOfFriend: Identifiable, Hashable, Codable, Sendable {
     var invited = false
 
     var avatar: AccountAvatar {
-        if let hero = avatarHero.flatMap(AvatarHero.init(graphQLName:)) { return .hero(hero) }
-        if let color = avatarColor.flatMap({ AvatarColor(rawValue: $0.lowercased()) }) { return .tinted(color) }
-        return .initials
+        AccountAvatar(heroName: avatarHero, colorName: avatarColor)
     }
 
     var displayName: String {
@@ -50,9 +48,7 @@ struct Friend: Identifiable, Codable, Sendable {
 
     /// What they wear; their initials on slate without one.
     var avatar: AccountAvatar {
-        if let hero = avatarHero.flatMap(AvatarHero.init(graphQLName:)) { return .hero(hero) }
-        if let color = avatarColor.flatMap({ AvatarColor(rawValue: $0.lowercased()) }) { return .tinted(color) }
-        return .initials
+        AccountAvatar(heroName: avatarHero, colorName: avatarColor)
     }
 
     var displayName: String {
@@ -173,9 +169,7 @@ struct FriendBook: Identifiable, Hashable, Codable, Sendable {
 
     /// What the owner wears; their initials on slate without one.
     var ownerAvatar: AccountAvatar {
-        if let hero = ownerAvatarHero.flatMap(AvatarHero.init(graphQLName:)) { return .hero(hero) }
-        if let color = ownerAvatarColor.flatMap({ AvatarColor(rawValue: $0.lowercased()) }) { return .tinted(color) }
-        return .initials
+        AccountAvatar(heroName: ownerAvatarHero, colorName: ownerAvatarColor)
     }
 }
 
@@ -369,6 +363,27 @@ enum RecentActivity: Identifiable, Codable, Sendable {
         case let .reading(_, date), let .finished(_, date), let .dropped(_, date),
              let .hearted(_, date), let .added(_, date): date
         }
+    }
+}
+
+/// An invitation somebody sent the reader, waiting for their answer.
+struct ReceivedInvitation: Identifiable, Equatable, Sendable {
+    var id: String { code }
+    let code: String
+    /// Who sent it: whom a refusal and a block are about.
+    let userId: String
+    /// Nil for an account that never finished its onboarding.
+    var firstName: String?
+    var avatarHero: String?
+    var avatarColor: String?
+    /// The friend the two have in common, through whom it came. Nil once that
+    /// friend is gone.
+    var sharedFriendName: String?
+
+    var avatar: AccountAvatar { AccountAvatar(heroName: avatarHero, colorName: avatarColor) }
+
+    var displayName: String {
+        firstName ?? String(localized: "Un lecteur")
     }
 }
 
@@ -707,7 +722,45 @@ enum FriendsAPI {
         return Friend(row: data.acceptFriendInvitation.fragments.friendRow)
     }
 
-    @discardableResult
+    /// The invitations waiting for the reader's answer, the latest first.
+    static func receivedInvitations() async throws -> [ReceivedInvitation] {
+        #if DEBUG
+        if Showcase.isOn { return [] }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.ReceivedFriendInvitationsQuery()
+        )
+        return data.receivedFriendInvitations.map { row in
+            ReceivedInvitation(
+                code: row.code,
+                userId: row.userId,
+                firstName: row.firstName,
+                avatarHero: row.avatarHero?.rawValue,
+                avatarColor: row.avatarColor?.rawValue,
+                sharedFriendName: row.sharedFriendName
+            )
+        }
+    }
+
+    /// Turns an invitation down. Whoever sent it is not told.
+    static func refuseInvitation(from userId: String) async throws {
+        _ = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.RefuseFriendInvitationMutation(userId: userId),
+            changesLibrary: false
+        )
+    }
+
+    /// Takes no more invitations from somebody, who is not told.
+    static func block(userId: String) async throws {
+        _ = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.BlockReaderMutation(userId: userId),
+            changesLibrary: false
+        )
+    }
+
     /// Sends the reader's invitation to somebody a friend shares with, by a
     /// push that opens it on their phone.
     static func inviteFriendOfFriend(friendId: String, userId: String) async throws {
@@ -721,6 +774,7 @@ enum FriendsAPI {
         )
     }
 
+    @discardableResult
     static func remove(userId: String) async throws -> Bool {
         let data = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,

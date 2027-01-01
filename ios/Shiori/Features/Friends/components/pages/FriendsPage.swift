@@ -12,6 +12,10 @@ enum FriendsAction {
     case invite
     /// A friend's avatar held, "Retirer" chosen and confirmed.
     case remove(String)
+    /// An invitation received, answered from its card.
+    case accept(ReceivedInvitation)
+    case refuse(ReceivedInvitation)
+    case block(ReceivedInvitation)
     case refresh
 }
 
@@ -32,11 +36,18 @@ struct FriendsPage: View {
     let isInviting: Bool
     /// The friend an invitation just joined, welcomed in the avatars' row.
     var welcomed: String? = nil
+    /// The invitations waiting for the reader's answer, above everything.
+    var invitations: [ReceivedInvitation] = []
+    var invitationRefusals: [ReceivedInvitation.ID: Int] = [:]
+    /// Grows when an invitation's alert was tapped: back to the top, where its
+    /// card is.
+    var returnsToTop = 0
     let onAction: (FriendsAction) async -> Void
 
     /// Remember the visible book per pick, including "Tous". A refresh can
     /// reorder or remove books, so positions are entry IDs rather than offsets.
     @State private var positions: [String?: String] = [:]
+    @State private var scroll = ScrollPosition()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var readingIndex: Int {
@@ -51,7 +62,14 @@ struct FriendsPage: View {
                     await onAction(.refresh)
                 }
             } else if hasNoFriend {
-                ScrollView { FriendsEmptyInvite(myShelf: myShelf, isInviting: isInviting, onAction: onAction) }
+                ScrollView {
+                    VStack(spacing: 0) {
+                        received.padding(.top, 4)
+                        FriendsEmptyInvite(myShelf: myShelf, isInviting: isInviting, onAction: onAction)
+                    }
+                    .animation(.smooth, value: invitations)
+                }
+                .scrollPosition($scroll)
             } else {
                 content
             }
@@ -66,14 +84,26 @@ struct FriendsPage: View {
             }
         }
         .refreshable { await onAction(.refresh) }
+        .onChange(of: returnsToTop) { withAnimation(.smooth) { scroll.scrollTo(edge: .top) } }
         .overlay(alignment: .top) {
             if isWaiting { ProgressView().padding(.top, 120) }
+        }
+    }
+
+    /// Over the backdrop the page draws under its first rows.
+    @ViewBuilder private var received: some View {
+        if !invitations.isEmpty {
+            ReceivedInvitationRail(invitations: invitations, refusals: invitationRefusals, onAction: onAction)
+                .transition(.opacity)
+                .zIndex(1)
         }
     }
 
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
+                // Closer to the faces than the rails are to each other.
+                received.padding(.bottom, -10)
                 FriendAvatarPicker(
                     items: friends.map { .init(id: $0.userId, name: $0.displayName, avatar: $0.avatar) },
                     selected: selected,
@@ -141,6 +171,7 @@ struct FriendsPage: View {
             .padding(.bottom, 32)
             .animation(reduceMotion ? nil : .smooth, value: selected)
             .animation(.smooth, value: sharesNothing)
+            .animation(.smooth, value: invitations)
             .background(alignment: .top) {
                 CoverBackdrop(url: backdropURL, fadeHeight: 160, ground: Color(.systemBackground))
                     .frame(height: 760)
@@ -148,6 +179,7 @@ struct FriendsPage: View {
                     .animation(reduceMotion ? nil : .smooth, value: backdropURL)
             }
         }
+        .scrollPosition($scroll)
     }
 
     /// One friend shown speaks of them in the singular, every friend in the plural.
@@ -208,6 +240,26 @@ struct FriendsPage: View {
         FriendsPage(
             friends: Friend.previews, selected: nil, shelf: .preview, soleFriend: nil, myShelf: nil,
             hasNoFriend: false, isWaiting: false, loadFailed: nil, isInviting: false
+        ) { _ in }
+    }
+}
+
+#Preview("An invitation received") {
+    NavigationStack {
+        FriendsPage(
+            friends: Friend.previews, selected: nil, shelf: .preview, soleFriend: nil, myShelf: nil,
+            hasNoFriend: false, isWaiting: false, loadFailed: nil, isInviting: false,
+            invitations: [ReceivedInvitation.previews[0]]
+        ) { _ in }
+    }
+}
+
+#Preview("Several invitations, no friend yet") {
+    NavigationStack {
+        FriendsPage(
+            friends: [], selected: nil, shelf: FriendsShelf(), soleFriend: nil, myShelf: .preview,
+            hasNoFriend: true, isWaiting: false, loadFailed: nil, isInviting: false,
+            invitations: ReceivedInvitation.previews
         ) { _ in }
     }
 }

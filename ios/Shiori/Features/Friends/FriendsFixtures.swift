@@ -208,3 +208,15 @@ extension FriendOfFriend {
         FriendOfFriend(id: "paul", userId: "paul", firstName: "Paul", avatarColor: "orange", mutual: false, invited: true),
     ]
 }
+
+extension ReceivedInvitation {
+    static let previews: [ReceivedInvitation] = [
+        ReceivedInvitation(
+            code: "ALIX2345", userId: "alix", firstName: "Alix", avatarHero: "HERMIONE", sharedFriendName: "Camille"
+        ),
+        ReceivedInvitation(
+            code: "PAUL2345", userId: "paul", firstName: "Paul", avatarColor: "ORANGE", sharedFriendName: "Léo"
+        ),
+        ReceivedInvitation(code: "NOBO2345", userId: "nobody"),
+    ]
+}

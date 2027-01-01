@@ -22,11 +22,13 @@ struct SettingsHomeScreen: View {
     @State private var notifications: NotificationPermission = .allowed
     @State private var audibleOnly: AudibleOnlyViewModel
     @State private var libraryExport: LibraryExportViewModel
+    @State private var blocked: BlockedReadersViewModel
 
     init(client: SettingsClient = .live) {
         self.client = client
         _audibleOnly = State(initialValue: AudibleOnlyViewModel(client: client))
         _libraryExport = State(initialValue: LibraryExportViewModel(client: client))
+        _blocked = State(initialValue: BlockedReadersViewModel(client: client))
     }
 
     var body: some View {
@@ -40,6 +42,7 @@ struct SettingsHomeScreen: View {
                 audibleOnly: audibleOnly.isOn,
                 audibleOnlyRefusals: audibleOnly.refusals,
                 appearance: appearance,
+                blockedReaderCount: blocked.readers.count,
                 export: libraryExport.state,
                 appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
                 buildNumber: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
@@ -58,6 +61,10 @@ struct SettingsHomeScreen: View {
                 case .profile: ProfileSettingsScreen(client: client)
                 case .notifications: NotificationSettingsScreen(client: client)
                 case .gridSize: CoverGridSizeScreen()
+                case .blockedReaders:
+                    BlockedReadersPage(readers: blocked.readers, refusals: blocked.refusals) { userId in
+                        Task { await blocked.unblock(userId) }
+                    }
                 case .changelog: ChangelogScreen(client: client)
                 }
             }
@@ -90,7 +97,9 @@ struct SettingsHomeScreen: View {
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenLibrary)) { _ in dismiss() }
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenNews)) { _ in dismiss() }
             .onReceive(NotificationCenter.default.publisher(for: .shioriOpenHome)) { _ in dismiss() }
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenInvitations)) { _ in dismiss() }
             .task { await readNotificationPermission() }
+            .task { await blocked.load() }
             .task { await audibleOnly.load() }
             // An import closes back onto the settings: the first book makes the
             // export possible.

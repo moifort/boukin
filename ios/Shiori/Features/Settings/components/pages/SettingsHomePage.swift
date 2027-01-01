@@ -5,6 +5,7 @@ enum SettingsDestination: Hashable {
     case profile
     case notifications
     case gridSize
+    case blockedReaders
     case changelog
 }
 
@@ -38,6 +39,8 @@ struct SettingsHomePage: View {
     var audibleOnlyRefusals = 0
     /// The phone's own appearance, or the one the reader gave the app.
     var appearance = AppAppearance.system
+    /// How many readers are blocked: nobody, and the row is left out.
+    var blockedReaderCount = 0
     let export: LibraryExportState
     let appVersion: String
     let buildNumber: String
@@ -86,6 +89,16 @@ struct SettingsHomePage: View {
                     SettingsRow(icon: "square.grid.2x2.fill", title: "Taille des grilles", subtitle: gridSize.label)
                 }
                 .accessibilityIdentifier("settings-grid-size")
+
+                if blockedReaderCount > 0 {
+                    NavigationLink(value: SettingsDestination.blockedReaders) {
+                        SettingsRow(
+                            icon: "nosign", title: "Lecteurs bloqués",
+                            subtitle: blockedReaderCount.formatted()
+                        )
+                    }
+                    .accessibilityIdentifier("settings-blocked-readers")
+                }
             }
 
             Section("Sources") {
@@ -250,6 +263,16 @@ struct SettingsHomePage: View {
             firstName: "Thibaut", avatar: .hero(.carl),
             profileSubtitle: nil, isPremium: true, notifications: .blocked, audibleOnly: true, export: .ready,
             appVersion: "1.4", buildNumber: "212"
+        ) { _ in }
+    }
+}
+
+#Preview("Two readers blocked") {
+    NavigationStack {
+        SettingsHomePage(
+            firstName: "Thibaut", avatar: .hero(.carl),
+            profileSubtitle: nil, isPremium: false, notifications: .allowed, audibleOnly: false,
+            blockedReaderCount: 2, export: .ready, appVersion: "1.4", buildNumber: "212"
         ) { _ in }
     }
 }

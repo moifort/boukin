@@ -24,6 +24,10 @@ struct SettingsClient: Sendable {
     var libraryIsEmpty: @Sendable () async throws -> Bool
     /// The whole library and the wish list, as CSV.
     var libraryCsv: @Sendable () async throws -> String
+    /// Whom the reader blocked, the latest first.
+    var blockedReaders: @Sendable () async throws -> [BlockedReader]
+    /// Lets one of them invite the reader again.
+    var unblock: @Sendable (_ userId: String) async throws -> Void
 }
 
 extension SettingsClient {
@@ -40,7 +44,9 @@ extension SettingsClient {
         forgetDevice: { await PushRegistrar.shared.forgetDevice() },
         changeAvatar: { try await OnboardingAPI.changeAvatar($0) },
         libraryIsEmpty: { try await SettingsAPI.libraryIsEmpty() },
-        libraryCsv: { try await SettingsAPI.libraryCsv() }
+        libraryCsv: { try await SettingsAPI.libraryCsv() },
+        blockedReaders: { try await SettingsAPI.blockedReaders() },
+        unblock: { try await SettingsAPI.unblock(userId: $0) }
     )
 
     static let preview = SettingsClient(
@@ -60,7 +66,9 @@ extension SettingsClient {
         forgetDevice: {},
         changeAvatar: { $0 },
         libraryIsEmpty: { false },
-        libraryCsv: { "title,authors\r\nDune,Frank Herbert\r\n" }
+        libraryCsv: { "title,authors\r\nDune,Frank Herbert\r\n" },
+        blockedReaders: { BlockedReader.previews },
+        unblock: { _ in }
     )
 }
 
@@ -93,6 +101,13 @@ extension ChangelogEntry {
                 "Une nouvelle icône.",
             ]
         ),
+    ]
+}
+
+extension BlockedReader {
+    static let previews = [
+        BlockedReader(userId: "alix", firstName: "Alix", avatarHero: "HERMIONE"),
+        BlockedReader(userId: "paul", firstName: "Paul", avatarColor: "ORANGE"),
     ]
 }
 

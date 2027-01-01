@@ -168,7 +168,7 @@ struct FriendAvatarPicker: View {
         }
     }
 
-    /// One place in the row: the disc, ringed in white when picked, its name
+    /// One place in the row: the disc, ringed when picked, its name
     /// under it.
     private func label(
         _ name: String,
@@ -184,7 +184,7 @@ struct FriendAvatarPicker: View {
                 .background {
                     if isPicked {
                         Circle()
-                            .strokeBorder(.white, lineWidth: 2)
+                            .strokeBorder(.primary, lineWidth: 2)
                             .transition(ringTransition)
                     }
                 }

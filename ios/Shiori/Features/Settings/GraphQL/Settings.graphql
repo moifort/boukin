@@ -36,3 +36,17 @@ query LibraryExportCsv($timeZone: TimeZone!) {
     csv(timeZone: $timeZone)
   }
 }
+
+# Asked when the settings open: whom the reader blocked.
+query BlockedReaders {
+  blockedReaders {
+    userId
+    firstName
+    avatarHero
+    avatarColor
+  }
+}
+
+mutation UnblockReader($userId: UserId!) {
+  unblockReader(userId: $userId)
+}

@@ -11,9 +11,12 @@ extension Notification.Name {
     /// « Voir ma bibliothèque » at the end of a flow shown over a tab: the
     /// flow closes and the Library tab comes forward.
     static let shioriOpenLibrary = Notification.Name("ShioriOpenLibrary")
-    /// A friend of a friend's invitation was tapped: the app opens on it, its
-    /// code taken from `PushRegistrar.takePendingInvitation()`.
-    static let shioriOpenInvitation = Notification.Name("ShioriOpenInvitation")
+    /// An invitation's alert was tapped: the app opens on the Amis tab, where
+    /// its card waits, once `PushRegistrar.takePendingInvitations()` says so.
+    static let shioriOpenInvitations = Notification.Name("ShioriOpenInvitations")
+    /// An invitation's alert arrived with the app open: its card and the tab's
+    /// badge are asked for.
+    static let shioriInvitationReceived = Notification.Name("ShioriInvitationReceived")
 }
 
 /// Where the app meets APNs: asking permission, handing the device token to
@@ -30,9 +33,9 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
     /// The token APNs last handed this device, to forget on sign-out.
     private var currentToken: String?
     private var waitingForToken: CheckedContinuation<Void, Never>?
-    /// An invitation tapped before the app's root was there to hear it: a
-    /// notification that launched the app.
-    private var pendingInvitation: String?
+    /// An invitation's alert tapped, until the root takes it: a notification
+    /// that launched the app comes before the root exists.
+    private var pendingInvitations = false
     /// Where on the home a tapped alert leads, until the root takes it: a
     /// notification that launched the app comes before the root exists.
     private var pendingHomeRoute: WidgetRoute?
@@ -51,10 +54,10 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
         return pendingHomeRoute
     }
 
-    /// The invitation a tap launched the app on, handed over once.
-    func takePendingInvitation() -> String? {
-        defer { pendingInvitation = nil }
-        return pendingInvitation
+    /// Whether a tapped alert asked for the invitations received, said once.
+    func takePendingInvitations() -> Bool {
+        defer { pendingInvitations = false }
+        return pendingInvitations
     }
 
     /// Whether the reader allows notifications at all.
@@ -132,7 +135,12 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        if notification.request.content.threadIdentifier == "invitation" {
+            await MainActor.run {
+                NotificationCenter.default.post(name: .shioriInvitationReceived, object: nil)
+            }
+        }
+        return [.banner, .sound, .list]
     }
 
     /// The completion handler variant, not the async one: the async bridge calls
@@ -153,21 +161,24 @@ final class PushRegistrar: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Where a tapped alert leads: an invitation opens itself; a release out
+    /// Where a tapped alert leads: an invitation opens the Amis tab, where the
+    /// reader answers it (only a link tapped in a message takes one up); a release out
     /// opens the home on its hero page, a recommendation the home; every other
     /// alert Découvrir. Kept until the root takes it, then announced to the one
     /// already there.
     func open(link: String?, kind: String, body: String) {
         let url = link.flatMap(URL.init(string:))
-        if let code = url.flatMap(InvitationLink.code(from:)) {
-            pendingInvitation = code
-            NotificationCenter.default.post(name: .shioriOpenInvitation, object: nil)
+        // The last alert tapped is the one opened.
+        pendingNews = false
+        pendingHomeRoute = nil
+        pendingInvitations = false
+        if url.flatMap(InvitationLink.code(from:)) != nil {
+            pendingInvitations = true
+            NotificationCenter.default.post(name: .shioriOpenInvitations, object: nil)
         } else if url?.host() == "home" {
-            pendingNews = false
             pendingHomeRoute = kind == "translation" ? WidgetRoute(.release, alert: body) : WidgetRoute(.home)
             NotificationCenter.default.post(name: .shioriOpenHome, object: nil)
         } else {
-            pendingHomeRoute = nil
             pendingNews = true
             NotificationCenter.default.post(name: .shioriOpenNews, object: nil)
         }

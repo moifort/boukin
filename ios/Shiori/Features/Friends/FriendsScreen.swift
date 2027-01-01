@@ -17,13 +17,22 @@ struct FriendsScreen: View {
     /// The friend an invitation just joined: welcomed once they are in the
     /// row, then let go.
     @Binding var welcomedFriend: String?
+    /// The invitations waiting, which the tab's badge counts: the root's.
+    private let received: ReceivedInvitationsViewModel
+    /// Grows when an invitation's alert was tapped: the tab goes back to its
+    /// own page, at the top, on the card.
+    private let invitationsAsked: Int
 
     init(
         client: FriendsClient = .live,
+        received: ReceivedInvitationsViewModel,
+        invitationsAsked: Int = 0,
         friendRequest: Binding<String?> = .constant(nil),
         welcomedFriend: Binding<String?> = .constant(nil)
     ) {
         _viewModel = State(initialValue: FriendsViewModel(client: client))
+        self.received = received
+        self.invitationsAsked = invitationsAsked
         _friendRequest = friendRequest
         _welcomedFriend = welcomedFriend
     }
@@ -42,7 +51,10 @@ struct FriendsScreen: View {
                 isWaiting: !viewModel.hasNoFriend && viewModel.shelf.isEmpty && viewModel.isLoading,
                 loadFailed: viewModel.isEmpty ? viewModel.loadFailed : nil,
                 isInviting: viewModel.isInviting,
-                welcomed: welcomed
+                welcomed: welcomed,
+                invitations: received.waiting,
+                invitationRefusals: received.refusals,
+                returnsToTop: invitationsAsked
             ) { action in
                 switch action {
                 case let .toggle(friendId): await viewModel.toggle(friendId)
@@ -58,7 +70,16 @@ struct FriendsScreen: View {
                     openFriend = FriendPageDestination(friendId: friend.userId, name: friend.displayName, avatar: friend.avatar)
                 case .invite: await viewModel.invite()
                 case let .remove(friendId): await viewModel.remove(friendId)
-                case .refresh: await viewModel.load()
+                case let .accept(invitation):
+                    guard let friend = await received.accept(invitation) else { return }
+                    welcomedFriend = friend.userId
+                    NotificationCenter.default.post(name: .shioriDataDidChange, object: nil)
+                case let .refuse(invitation): await received.refuse(invitation)
+                case let .block(invitation): await received.block(invitation)
+                case .refresh:
+                    async let invitations: Void = received.load()
+                    await viewModel.load()
+                    await invitations
                 }
             }
             .navigationDestination(item: $route) { route in
@@ -79,11 +100,10 @@ struct FriendsScreen: View {
         .onChange(of: friendRequest, initial: true) { _, friendId in
             guard let friendId else { return }
             friendRequest = nil
-            route = nil
-            openFriend = nil
-            openedBook = nil
+            returnToRoot()
             Task { await viewModel.show(only: friendId) }
         }
+        .onChange(of: invitationsAsked) { returnToRoot() }
         // A friend added or a book taken changes what the rails say: asked
         // again on the next look (deferred while another tab is in front).
         .reloadsOnDataChange { await viewModel.load() }
@@ -98,14 +118,27 @@ struct FriendsScreen: View {
         .alert(
             "Action impossible",
             isPresented: .init(
-                get: { viewModel.errorMessage != nil },
-                set: { if !$0 { viewModel.errorMessage = nil } }
+                get: { errorMessage != nil },
+                set: { if !$0 { forgetError() } }
             )
         ) {
-            Button("OK", role: .cancel) { viewModel.errorMessage = nil }
+            Button("OK", role: .cancel) { forgetError() }
         } message: {
-            Text(viewModel.errorMessage ?? "")
+            Text(errorMessage ?? "")
         }
+    }
+
+    private var errorMessage: String? { viewModel.errorMessage ?? received.errorMessage }
+
+    private func forgetError() {
+        viewModel.errorMessage = nil
+        received.errorMessage = nil
+    }
+
+    private func returnToRoot() {
+        route = nil
+        openFriend = nil
+        openedBook = nil
     }
 
     /// The friend to welcome, once they are among the friends shown.
@@ -126,5 +159,5 @@ private struct OpenedBook: Identifiable, Hashable {
 }
 
 #Preview {
-    FriendsScreen(client: .preview)
+    FriendsScreen(client: .preview, received: ReceivedInvitationsViewModel(client: .preview))
 }

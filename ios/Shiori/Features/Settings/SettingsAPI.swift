@@ -8,6 +8,22 @@ struct ChangelogEntry: Identifiable, Codable, Sendable {
     let notes: [String]
 }
 
+/// Somebody whose invitations the reader no longer takes.
+struct BlockedReader: Identifiable, Equatable, Sendable {
+    var id: String { userId }
+    let userId: String
+    /// Nil for an account that never finished its onboarding.
+    var firstName: String?
+    var avatarHero: String?
+    var avatarColor: String?
+
+    var avatar: AccountAvatar { AccountAvatar(heroName: avatarHero, colorName: avatarColor) }
+
+    var displayName: String {
+        firstName ?? String(localized: "Un lecteur")
+    }
+}
+
 enum SettingsAPI {
     /// The release notes, served in the caller's language by the backend.
     static func changelog() async throws -> [ChangelogEntry] {
@@ -42,6 +58,29 @@ enum SettingsAPI {
         await MainActor.run {
             NotificationCenter.default.post(name: .shioriAwaitedEditionsDidChange, object: nil)
         }
+    }
+
+    /// Whom the reader blocked, the latest first.
+    static func blockedReaders() async throws -> [BlockedReader] {
+        try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.BlockedReadersQuery()
+        ).blockedReaders.map { row in
+            BlockedReader(
+                userId: row.userId,
+                firstName: row.firstName,
+                avatarHero: row.avatarHero?.rawValue,
+                avatarColor: row.avatarColor?.rawValue
+            )
+        }
+    }
+
+    static func unblock(userId: String) async throws {
+        _ = try await GraphQLHelpers.perform(
+            GraphQLClient.shared.apollo,
+            mutation: ShioriGraphQL.UnblockReaderMutation(userId: userId),
+            changesLibrary: false
+        )
     }
 
     /// Whether the reader has neither book nor wish to export.
