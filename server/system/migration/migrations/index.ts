@@ -113,6 +113,7 @@ import { booksCaughtUpOnDecember31 } from '~/system/migration/migrations/108-boo
 import { contributorsLeaveTheAuthors } from '~/system/migration/migrations/109-contributors-leave-the-authors'
 import { queuedBooksCaughtUp } from '~/system/migration/migrations/110-queued-books-caught-up'
 import { samplesStartNoBook } from '~/system/migration/migrations/111-samples-start-no-book'
+import { booksCaughtUpOnJanuary1 } from '~/system/migration/migrations/112-books-caught-up-2027-01-01'
 import type { Migration } from '~/system/migration/types'
 export const migrations: Migration[] = [
   heartsAreFiveStars,
@@ -223,4 +224,5 @@ export const migrations: Migration[] = [
   contributorsLeaveTheAuthors,
   queuedBooksCaughtUp,
   samplesStartNoBook,
+  booksCaughtUpOnJanuary1,
 ]
