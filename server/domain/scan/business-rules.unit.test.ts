@@ -12,6 +12,7 @@ import {
   isSameAuthor,
   isSamePublisher,
   isSameTitle,
+  isSocialPost,
   likeliestEdition,
   mergeShelfTiles,
   presumedShelfLanguage,
@@ -24,6 +25,37 @@ import {
 import type { LibraryEdition, SeenOnShelf } from '~/domain/scan/types'
 import { SagaKey, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
+
+describe('isSocialPost', () => {
+  test.each([
+    'https://www.tiktok.com/@lecturesdelea/video/7300000000000000000',
+    'https://vm.tiktok.com/ZN123/',
+    'https://www.instagram.com/reel/abc/',
+    'https://youtu.be/dQw4w9WgXcQ',
+    'https://m.youtube.com/shorts/abc',
+    'https://x.com/someone/status/1',
+    'https://www.threads.net/@someone/post/abc',
+    'https://fb.me/abc',
+    'https://www.pinterest.com/pin/1/',
+    'https://www.pinterest.fr/pin/1/',
+    'https://pinterest.co.uk/pin/1/',
+  ])('knows %s', (url) => {
+    expect(isSocialPost(url)).toBe(true)
+  })
+
+  test.each([
+    'https://www.amazon.fr/dp/2352948150',
+    'https://www.fnac.com/a123',
+    'https://nottiktok.com/book',
+    'https://tiktok.com.example.org/book',
+    'https://notpinterest.fr/book',
+    'https://pinterest.example.org/book',
+    'https://example.com/?from=https://www.tiktok.com/',
+    'Le Nom du vent',
+  ])('leaves %s to its own title', (url) => {
+    expect(isSocialPost(url)).toBe(false)
+  })
+})
 
 describe('boxOf', () => {
   test('turns Gemini’s [ymin, xmin, ymax, xmax] on 0–1000 into fractions of the photo', () => {

@@ -31,6 +31,45 @@ export const heldFormatOf = (
   return format ? { format } : {}
 }
 
+/** The social networks a post is shared from, each with the short hosts its share button
+ *  writes. */
+const SOCIAL_HOSTS = [
+  'tiktok.com',
+  'instagram.com',
+  'instagr.am',
+  'youtube.com',
+  'youtu.be',
+  'x.com',
+  'twitter.com',
+  't.co',
+  'threads.com',
+  'threads.net',
+  'bsky.app',
+  'facebook.com',
+  'fb.com',
+  'fb.watch',
+  'fb.me',
+  'pin.it',
+  'reddit.com',
+  'redd.it',
+  'snapchat.com',
+] as const
+
+/** Pinterest answers under each country's own domain: pinterest.fr, pinterest.co.uk. */
+const PINTEREST_HOST = /(^|\.)pinterest(\.com?)?\.[a-z]{2,3}$/
+
+/** Whether a link leads to a post on a social network, whose page never names the book it
+ *  shows: its title is the network's ("TikTok", "YouTube") or the account's. Looked up as a
+ *  title, it paid a search for a book called TikTok. */
+export const isSocialPost = (url: string): boolean => {
+  const host = URL.parse(url)?.hostname.toLowerCase()
+  if (host === undefined) return false
+  return (
+    SOCIAL_HOSTS.some((name) => host === name || host.endsWith(`.${name}`)) ||
+    PINTEREST_HOST.test(host)
+  )
+}
+
 /** How many books one photo answers at most: a safety net, never a limit a reader meets.
  *  Detection is one ungrounded call whatever the count (about 65 output tokens a book,
  *  ~20 s and ~0.002 EUR for a hundred), and what a book costs later is capped by the

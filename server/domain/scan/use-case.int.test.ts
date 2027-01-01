@@ -54,9 +54,14 @@ mock.module('~/domain/book/infrastructure/open-library', () => ({
 
 /** What a shared page answers for its title. Undefined is a page with none. */
 let pageTitle: string | undefined
+/** The pages asked for it. */
+const pagesRead: string[] = []
 mock.module('~/domain/scan/infrastructure/page-title', () => ({
   cleanedTitleOf: (title: string) => title,
-  pageTitleOf: async () => pageTitle,
+  pageTitleOf: async (url: string) => {
+    pagesRead.push(url)
+    return pageTitle
+  },
 }))
 
 const { ScanUseCase } = await import('~/domain/scan/use-case')
@@ -77,6 +82,7 @@ beforeEach(() => {
   answers = []
   calls.length = 0
   pageTitle = undefined
+  pagesRead.length = 0
   freeSearches = false
   shelfCover = async () => undefined
   // A subscriber by default: there is no free plan.
@@ -273,6 +279,19 @@ describe('a shared link', () => {
     expect(outcome).toMatchObject({ recognized: false })
     expect(calls).toHaveLength(0)
     expect(spent()).toBe(0)
+  })
+
+  // The page of a post is titled after the network or the account, never the book.
+  test('of a post on a social network is not looked up, allowance or not', async () => {
+    pageTitle = 'TikTok'
+    fake.seed('ai-quotas', quotaDoc(), { userId: reader, month: monthOf(new Date()), scans: 30 })
+
+    const outcome = await ScanUseCase.lookUpLink(reader, 'https://vm.tiktok.com/ZN123/', 'fr')
+
+    expect(outcome).toMatchObject({ recognized: false })
+    expect(pagesRead).toHaveLength(0)
+    expect(calls).toHaveLength(0)
+    expect(spent()).toBe(30)
   })
 
   test('looks the page title up as a typed one', async () => {

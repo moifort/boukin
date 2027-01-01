@@ -49,7 +49,8 @@ builder.mutationField('scanLink', (t) =>
       'stripped off it, and the rest goes through the same lookup a typed title ' +
       'does. A page that does not answer, is not a page, or has no title falls ' +
       'back to `recognized: false` rather than failing: a shared link is a ' +
-      'convenience, not a contract.\n\n' +
+      'convenience, not a contract. So does a post on a social network, whose page ' +
+      'never names the book it shows.\n\n' +
       'Spends one scan of the allowance, and only when the title was found — a ' +
       'link that led nowhere costs the reader nothing.',
     args: {

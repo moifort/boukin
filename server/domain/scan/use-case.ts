@@ -8,7 +8,7 @@ import type { SocialPlatform } from '~/domain/influencer/types'
 import { refusalOf, type WebLookup, webLookupFor } from '~/domain/quota/business-rules'
 import { QuotaCommand } from '~/domain/quota/command'
 import { QuotaQuery } from '~/domain/quota/query'
-import { presumedShelfLanguage } from '~/domain/scan/business-rules'
+import { isSocialPost, presumedShelfLanguage } from '~/domain/scan/business-rules'
 import { ScanCommand } from '~/domain/scan/command'
 import { pageTitleOf } from '~/domain/scan/infrastructure/page-title'
 import type {
@@ -327,15 +327,24 @@ export namespace ScanUseCase {
 
   /** Look a book up from a page the reader shared. A page with no title falls
    *  back to an unrecognized result and costs nothing: a shared link is a
-   *  convenience, not a contract. */
+   *  convenience, not a contract. So does a post on a social network, whose
+   *  page never names the book: neither fetched nor refused for want of
+   *  allowance, since it would spend none. */
   export const lookUpLink = async (
     userId: UserId,
     url: string,
     language: ScanLanguage,
   ): Promise<ScanOutcome> => {
+    const unrecognized: ScanOutcome = {
+      recognized: false,
+      title: '',
+      authors: [],
+      subgenres: [],
+    }
+    if (isSocialPost(url)) return unrecognized
     if (await isExhausted(userId)) return 'quota-exhausted'
     const title = await pageTitleOf(url)
-    if (!title) return { recognized: false, title: '', authors: [], subgenres: [] }
+    if (!title) return unrecognized
     return lookUpTitle(userId, BookTitle(title), language)
   }
 }
