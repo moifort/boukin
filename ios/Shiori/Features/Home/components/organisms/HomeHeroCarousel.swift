@@ -31,7 +31,8 @@ enum RecommendationTake: Equatable, Sendable {
 /// what is coming and how many are missing; or, when nothing on the shelf is
 /// rated, the page that asks for a rating, without which no selection is made.
 /// Last, one thing the
-/// reader has not set up yet: Audible, Kindle or a first friend.
+/// reader has not set up yet: Audible, Kindle or a first friend. What a shared
+/// capture brings has a page beside them, which leads while it is new.
 enum HomeHeroItem: Identifiable {
     /// A book a friend finished and recommended to the reader: it leads.
     case recommendation(ReceivedRecommendation)
@@ -91,6 +92,7 @@ enum HomeHeroItem: Identifiable {
         seen: Set<HomeRelease.ID> = [],
         told: HeroFocus? = nil,
         prompt: HomePrompt? = nil,
+        captureInvite: CaptureInvitePlace? = nil,
         today: Date = .now
     ) -> [HomeHeroItem] {
         let month = localMonth(today)
@@ -127,9 +129,12 @@ enum HomeHeroItem: Identifiable {
             ? needsRatingsMonth.map { [HomeHeroItem.needsRatings($0)] } ?? []
             : []
         let goal = discoveries.isEmpty ? selectionGoal.map { [HomeHeroItem.fewBooks($0)] } ?? [] : []
-        return recommendations.map(HomeHeroItem.recommendation)
+        let invite = [HomeHeroItem.prompt(.screenshot)]
+        return (captureInvite == .first ? invite : [])
+            + recommendations.map(HomeHeroItem.recommendation)
             + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery) + goal
             + popular.prefix(popularLimit).map(HomeHeroItem.popular) + done
+            + (captureInvite == .last ? invite : [])
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
     }
 
@@ -315,6 +320,8 @@ struct HomeHeroCarousel: View {
     @State private var takes = HeroTakes()
     /// The pages whose "+ Ajouter" has « Ne pas partager » ticked.
     @State private var hiddenTicks: Set<HomeHeroItem.ID> = []
+    /// The film of a shared capture, and how many times it is still to play.
+    @State private var captureDemo = CaptureDemoPlayback()
     /// The recommendations just turned down.
     @State private var dismissedRecommendations: Set<ReceivedRecommendation.ID> = []
     /// How tall each page's cover and text stand: the page shown sets the
@@ -1057,30 +1064,44 @@ struct HomeHeroCarousel: View {
 
     /// Something the reader has not set up yet, sold in a line: where the
     /// cover would stand, the blank covers carrying the service's logo or the
-    /// friend's symbol; beside it what it brings; under both, the way to it
-    /// and the closed eye that turns it down for good, on every device.
+    /// friend's symbol, or the film of a capture shared; beside it what it
+    /// brings; under both, the way to it and the closed eye that turns it down
+    /// for good, on every device.
     private func promptPage(_ prompt: HomePrompt, id: HomeHeroItem.ID) -> some View {
         let isDismissed = dismissedPrompts.contains(prompt)
         return layout(id: id) {
-            DoneStack(mark: prompt.mark)
-                .scaleEffect(stackScale)
-                .frame(width: coverWidth, height: coverHeight)
-                .saturation(isDismissed ? 0 : 1)
+            Group {
+                if let mark = prompt.mark {
+                    DoneStack(mark: mark)
+                        .scaleEffect(stackScale)
+                        .frame(width: coverWidth, height: coverHeight)
+                } else {
+                    CaptureShareDemo(playback: captureDemo, isShown: shownID == id && !isDismissed, width: coverWidth)
+                }
+            }
+            .saturation(isDismissed ? 0 : 1)
         } side: {
-            Text(prompt.badge)
+            PromptBadge(title: prompt.badge, logo: prompt.badgeLogo)
                 .font(.footnote.weight(.semibold))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
                 .glassEffect(.clear, in: .capsule)
             Text(prompt.title)
                 .font(.title2.weight(.bold))
-                .padding(.top, 10)
-            Text(prompt.pitch)
-                .font(.subheadline)
-                .foregroundStyle(.heroInk(0.75))
-                // Always in full: the carousel grows to the page's height.
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
+                .padding(.top, 10)
+            Group {
+                if let pitch = prompt.pitch {
+                    Text(pitch)
+                        .foregroundStyle(.heroInk(0.75))
+                        // Always in full: the carousel grows to the page's height.
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    CaptureSharePitch(playback: captureDemo)
+                }
+            }
+            .font(.subheadline)
+            .padding(.top, 8)
         } buttons: {
             // No GlassEffectContainer: it would draw the eye's glass over the
             // white that fills it.
@@ -1435,20 +1456,44 @@ private struct DoneStack: View {
     .background(Color(.systemGroupedBackground))
 }
 
+/// What a prompt is about, its network's logo before it.
+private struct PromptBadge: View {
+    let title: String
+    var logo: String?
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let logo {
+                Image(logo)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 12, height: 12)
+                    .accessibilityHidden(true)
+            }
+            Text(title)
+        }
+    }
+}
+
 private extension HomePrompt {
-    var mark: DoneStack.Mark {
+    /// Nil for the capture, whose page plays its film there.
+    var mark: DoneStack.Mark? {
         switch self {
         case .audible: .logo(ImportSource.audible.logo)
         case .kindle: .logo(ImportSource.kindle.logo)
         case .friends: .symbol("person.badge.plus")
+        case .screenshot: nil
         }
     }
+
+    var badgeLogo: String? { self == .screenshot ? "tiktok-logo" : nil }
 
     var badge: String {
         switch self {
         case .audible: "Audible"
         case .kindle: "Kindle"
         case .friends: String(localized: "Amis")
+        case .screenshot: "TikTok, Instagram…"
         }
     }
 
@@ -1457,10 +1502,12 @@ private extension HomePrompt {
         case .audible: String(localized: "Vos livres audio, ici")
         case .kindle: String(localized: "Votre Kindle, rangé")
         case .friends: String(localized: "Lisez avec vos amis")
+        case .screenshot: String(localized: "Un livre vu sur TikTok\u{00A0}?")
         }
     }
 
-    var pitch: String {
+    /// Nil for the capture, whose sentence follows its film.
+    var pitch: String? {
         switch self {
         case .audible:
             String(localized: "Connectez Audible : vos écoutes rejoignent la bibliothèque avec leur série et l'avancement, sans rien scanner.")
@@ -1468,6 +1515,7 @@ private extension HomePrompt {
             String(localized: "Connectez Kindle : vos ebooks arrivent avec couverture et série, et ceux que vous avez finis sont marqués lus.")
         case .friends:
             String(localized: "Invitez un ami : voyez ce qu'il lit et ses coups de cœur, et piochez dans sa bibliothèque.")
+        case .screenshot: nil
         }
     }
 
@@ -1476,6 +1524,7 @@ private extension HomePrompt {
         case .audible: String(localized: "Connecter Audible")
         case .kindle: String(localized: "Connecter Kindle")
         case .friends: String(localized: "Inviter")
+        case .screenshot: String(localized: "Choisir une capture")
         }
     }
 }

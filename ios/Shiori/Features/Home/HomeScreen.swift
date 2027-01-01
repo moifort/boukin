@@ -18,6 +18,8 @@ struct HomeScreen: View {
     let onScan: () -> Void
     /// The empty library's shelf photo, which opens straight on the shelf scan.
     let onScanShelf: () -> Void
+    /// A capture chosen from the hero, straight to the scan.
+    let onScanCapture: (Data) -> Void
     /// Where the "Lisez avec vos amis" card's invitation comes from.
     private let friendsClient: FriendsClient
     /// The invitation the card asked for, sent through the share sheet the
@@ -38,6 +40,8 @@ struct HomeScreen: View {
     /// dashboard rather than over it.
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var showSettings = false
+    /// The reader's captures, opened from the hero's page on what one brings.
+    @State private var choosesCapture = false
     /// Audible or Kindle, connected from the empty shelf's start rows.
     @State private var openSource: ImportSource?
     /// The Goodreads import, opened from an empty library's hero.
@@ -82,6 +86,7 @@ struct HomeScreen: View {
         onShowNews: @escaping () -> Void = {},
         onScan: @escaping () -> Void,
         onScanShelf: @escaping () -> Void,
+        onScanCapture: @escaping (Data) -> Void = { _ in },
         client: HomeClient = .live,
         friendsClient: FriendsClient = .live
     ) {
@@ -91,6 +96,7 @@ struct HomeScreen: View {
         self.onShowNews = onShowNews
         self.onScan = onScan
         self.onScanShelf = onScanShelf
+        self.onScanCapture = onScanCapture
         self.friendsClient = friendsClient
         _viewModel = State(initialValue: HomeViewModel(client: client, widgetOwner: widgetOwner))
     }
@@ -169,6 +175,11 @@ struct HomeScreen: View {
         // A recording awaited or given up comes into the releases, or leaves.
         .reloadsOnNotice(.shioriAwaitedEditionsDidChange) { await viewModel.reloadReleases() }
         .sharesInvitation($invitation)
+        .capturePicker(isPresented: $choosesCapture) { onScanCapture($0) }
+        // Not on the unfolded screen, which draws no carousel.
+        .onChange(of: !isSplit && viewModel.shownCaptureInvite != nil, initial: true) { _, isDrawn in
+            if isDrawn { viewModel.countCaptureOpening() }
+        }
         .sheet(isPresented: $showSettings) {
             SettingsHomeScreen()
         }
@@ -319,7 +330,8 @@ struct HomeScreen: View {
             popular: viewModel.popular,
             isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
             isCompact: true,
-            prompt: viewModel.shownPrompt
+            prompt: viewModel.shownPrompt,
+            captureInvite: viewModel.shownCaptureInvite
         )
     }
 
@@ -430,6 +442,7 @@ struct HomeScreen: View {
                     seenReleases: viewModel.hiddenReleases,
                     heroFocus: heroFocus,
                     prompt: viewModel.shownPrompt,
+                    captureInvite: viewModel.shownCaptureInvite,
                     discoveries: viewModel.discoveries,
                     popular: viewModel.popular,
                     isSearchingDiscoveries: viewModel.isSearchingDiscoveries,
@@ -460,8 +473,7 @@ struct HomeScreen: View {
                     case .openGenres: detail = .genres
                     case .showStatistics:
                         // Found: its bubble has nothing left to show.
-                        let tips = discoveryTips ?? .shared
-                        if tips.isWanted(.statistics) { tips.understand(.statistics) }
+                        (discoveryTips ?? .shared).understand(.statistics)
                         detail = .statistics
                     case let .finishBook(book):
                         finishedRating = nil
@@ -487,6 +499,7 @@ struct HomeScreen: View {
                     case .openPrompt(.audible): openSource = .audible
                     case .openPrompt(.kindle): openSource = .kindle
                     case .openPrompt(.friends): Task { await invite() }
+                    case .openPrompt(.screenshot): choosesCapture = true
                     case let .openRecommendation(recommendation): detail = .recommendation(recommendation)
                     case let .hideFromHero(item): viewModel.hideFromHero(item)
                     }

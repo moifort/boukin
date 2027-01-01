@@ -734,6 +734,10 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   page named by its hero takes `heroBarEdge`. Never `scrollEdgeEffectHidden` nor a hidden
   `toolbarBackground` by hand. On an iPad's whole screen the tabs float over the page on their own
   glass, and no page draws a ground behind them, in light or in dark. Sheets, forms, settings and imports keep the system's bar.
+- **A film in the home's carousel** (`CaptureShareDemo`) keeps its step in an `@Observable`
+  (`CaptureDemoPlayback`) read only by the views that move: held by the carousel, each step would
+  rebuild every page. It plays three times a launch, only while its page is the one shown, and is
+  one picture with Reduce Motion.
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
   rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ».
   `DiscoveryTips` spaces them out, or none is read: none on the first day, then one a day in the

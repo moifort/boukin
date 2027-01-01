@@ -49,7 +49,8 @@ enum HomeAction {
     case seeRelease(HomeRelease)
     /// The eye pressed again: the release put forward again.
     case unseeRelease(HomeRelease)
-    /// A hero prompt's button: the connection or the invitation.
+    /// A hero prompt's button: the connection, the invitation or the capture
+    /// to choose.
     case openPrompt(HomePrompt)
     /// A friend's recommendation, opened from the hero.
     case openRecommendation(ReceivedRecommendation)
@@ -86,6 +87,8 @@ struct HomePage: View {
     var heroFocus: HeroFocus?
     /// The one thing the hero asks the reader to set up, after its pages.
     var prompt: HomePrompt?
+    /// Where the hero shows what a shared capture brings; nil when it does not.
+    var captureInvite: CaptureInvitePlace?
     /// The month's discoveries, chosen for the reader.
     var discoveries: MonthlyDiscoveries?
     /// The popular books of the reader's genres, after the discoveries.
@@ -360,6 +363,7 @@ struct HomePage: View {
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
+            captureInvite: captureInvite,
             today: today
         )
     }
@@ -390,6 +394,7 @@ struct HomePage: View {
         isSearchingDiscoveries: Bool,
         isCompact: Bool,
         prompt: HomePrompt? = nil,
+        captureInvite: CaptureInvitePlace? = nil,
         today: Date = .now
     ) -> Bool {
         guard isCompact, let dashboard else { return false }
@@ -404,6 +409,7 @@ struct HomePage: View {
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
+            captureInvite: captureInvite,
             today: today
         )
         return !items.isEmpty || isSearchingDiscoveries || discoveries?.doneMonth(today: today) != nil
@@ -431,8 +437,14 @@ struct HomePage: View {
         ) {
             onAction(.showStatistics)
         }
-        // Before the first book read, the statistics have nothing to show.
-        .discoveryTipTarget(dashboard.readCount > 0 ? [.statistics] : [])
+        .discoveryTipTarget(offersStatisticsTip ? [.statistics] : [])
+    }
+
+    /// Before the first book read, the statistics have nothing to show. And
+    /// while the film of a shared capture leads the carousel, the bubble would
+    /// cover it: one thing to learn at a time.
+    private var offersStatisticsTip: Bool {
+        dashboard.readCount > 0 && !(isCompact && captureInvite == .first)
     }
 
     // MARK: - Rows

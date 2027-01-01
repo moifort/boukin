@@ -158,6 +158,23 @@ struct HomeHeroItemTests {
         #expect(alone.map(\.id) == ["prompt-friends"])
     }
 
+    @Test func whatACaptureBringsLeadsWhileItIsNewThenStandsBesideThePrompt() {
+        func ids(_ place: CaptureInvitePlace?) -> [HomeHeroItem.ID] {
+            HomeHeroItem.items(
+                recommendations: [.preview],
+                releases: [release(1, "2026-10-26")],
+                discoveries: MonthlyDiscoveries.preview.suggestions,
+                prompt: .kindle,
+                captureInvite: place,
+                today: today
+            ).map(\.id)
+        }
+        #expect(ids(.first).first == "prompt-screenshot")
+        #expect(ids(.first).last == "prompt-kindle")
+        #expect(ids(.last).suffix(2) == ["prompt-screenshot", "prompt-kindle"])
+        #expect(!ids(nil).contains("prompt-screenshot"))
+    }
+
     @Test func keepsLastWeekAcrossTheTurnOfTheMonth() {
         let november = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12))!
         let items = HomeHeroItem.items(

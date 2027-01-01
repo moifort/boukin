@@ -65,6 +65,8 @@ struct ScanScreen: View {
     let onExit: (Exit) -> Void
     @State private var session: ScanSession
     @State private var shouldCapture = false
+    /// The reader's captures, offered once a link shared named no book.
+    @State private var choosesCapture = false
 
     init(session: ScanSession, onExit: @escaping (Exit) -> Void) {
         self.onExit = onExit
@@ -90,6 +92,7 @@ struct ScanScreen: View {
             trigger: .scanAllowanceSpent,
             onDismiss: { onExit(.close) }
         )
+        .capturePicker(isPresented: $choosesCapture) { await scan(imageData: $0) }
         .alert(
             "Le scan a échoué",
             isPresented: .init(
@@ -192,7 +195,14 @@ struct ScanScreen: View {
                 .discoveryTips([.hideScanned])
             }
         case .noResult:
-            ScanNoResultPage(onRetake: viewModel.retake, onTypeTitle: { onExit(.typeTitle) })
+            if viewModel.sharedLink != nil {
+                ScanNoResultPage.sharedLink(
+                    onChooseCapture: { choosesCapture = true },
+                    onTypeTitle: { onExit(.typeTitle) }
+                )
+            } else {
+                ScanNoResultPage(onRetake: viewModel.retake, onTypeTitle: { onExit(.typeTitle) })
+            }
         case .failed:
             ScanFailedPage(
                 reason: viewModel.failure,

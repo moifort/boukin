@@ -18,6 +18,7 @@ struct ShowcaseScreen: View {
         "libraries-all", "goodreads-same-book", "goodreads-progress", "goodreads-not-goodreads",
         "goodreads-empty", "player-sleep", "player-queue", "settings", "preparation", "kindle", "audible",
         "kindle-library", "audible-library", "kindle-source", "audible-source", "review", "scan-no-result",
+        "scan-no-result-link",
         "settings-blocked", "settings-not-asked", "notifications", "notifications-blocked",
         "notifications-not-asked", "settings-free", "settings-audible-only", "settings-exporting",
         "settings-export-failed", "settings-export-empty", "premium-spent", "premium-member",
@@ -587,6 +588,8 @@ struct ShowcaseScreen: View {
             }
         case "scan-no-result":
             ScanNoResultPage(onRetake: {}, onTypeTitle: {})
+        case "scan-no-result-link":
+            ScanNoResultPage.sharedLink(onChooseCapture: {}, onTypeTitle: {})
         case "placeholder-covers":
             ShowcasePlaceholderCovers()
         case "shelf-checklist-hard":

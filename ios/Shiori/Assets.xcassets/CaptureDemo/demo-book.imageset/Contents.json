@@ -1,0 +1,20 @@
+{
+  "images" : [
+    {
+      "filename" : "demo-book-en.jpg",
+      "idiom" : "universal"
+    },
+    {
+      "filename" : "demo-book-fr.jpg",
+      "idiom" : "universal",
+      "locale" : "fr"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "properties" : {
+    "localizable" : true
+  }
+}

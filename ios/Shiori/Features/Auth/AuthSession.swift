@@ -81,6 +81,7 @@ final class AuthSession {
         RecentlyViewed().clear()
         SeenReleases().clear()
         SeenReleases.takenCards.clear()
+        CaptureInvite().clear()
         CoverImages.clear()
         SoftCoverWall.clear()
         SharedIntake.clear()

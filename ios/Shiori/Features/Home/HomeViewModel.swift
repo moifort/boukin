@@ -6,12 +6,17 @@ import SwiftUI
 final class HomeViewModel {
     /// - Parameter caching: off in tests, which must neither read nor leave
     ///   a snapshot on disk.
-    init(client: HomeClient, caching: Bool = true, seenStore: SeenReleases = SeenReleases(), widgetOwner: String? = nil) {
+    init(
+        client: HomeClient, caching: Bool = true, seenStore: SeenReleases = SeenReleases(),
+        captureInvite: CaptureInvite = CaptureInvite(), widgetOwner: String? = nil
+    ) {
         self.client = client
         self.caching = caching
         self.widgetOwner = widgetOwner
         self.seenStore = seenStore
         seenReleases = seenStore.all
+        self.captureInvite = captureInvite
+        capturePlace = captureInvite.place
         if caching {
             cache = SnapshotCache("dashboard", version: 5)
             releasesCache = SnapshotCache("dashboard-releases", version: 3)
@@ -22,6 +27,7 @@ final class HomeViewModel {
         dashboard = cache?.read()
         releases = releasesCache?.read() ?? []
         discoveries = discoveriesCache?.read()
+        if caching, captureInvite.isAsked { prompts = [.screenshot] }
         if caching { StatisticsViewModel.warm() }
     }
 
@@ -36,6 +42,10 @@ final class HomeViewModel {
     private let client: HomeClient
     private let caching: Bool
     private let seenStore: SeenReleases
+    private let captureInvite: CaptureInvite
+    /// Settled at launch, so the page never moves under the reader.
+    private let capturePlace: CaptureInvitePlace
+    @ObservationIgnored private var captureOpeningCounted = false
 
     /// The statistics page's reads, made the first time it opens rather than
     /// at launch: their snapshots are read then, on the page's first frame,
@@ -74,7 +84,25 @@ final class HomeViewModel {
     /// same in its own rows.
     var shownPrompt: HomePrompt? {
         guard dashboard?.libraryIsEmpty == false else { return nil }
-        return prompts.first { !dismissedPrompts.contains($0) || heldPrompts.contains($0) }
+        return prompts.first { $0 != .screenshot && isShown($0) }
+    }
+
+    /// Where the hero shows what a shared capture brings: a page of its own,
+    /// beside the prompt. Nil once the reader shared one or turned it down.
+    var shownCaptureInvite: CaptureInvitePlace? {
+        guard dashboard?.libraryIsEmpty == false, prompts.contains(.screenshot), isShown(.screenshot) else { return nil }
+        return capturePlace
+    }
+
+    /// The hero drew that page: one opening more, once a launch.
+    func countCaptureOpening() {
+        guard !captureOpeningCounted else { return }
+        captureOpeningCounted = true
+        captureInvite.countOpening()
+    }
+
+    private func isShown(_ prompt: HomePrompt) -> Bool {
+        !dismissedPrompts.contains(prompt) || heldPrompts.contains(prompt)
     }
     /// What is new in the sagas followed, read or heard: the volumes just out,
     /// the oldest first, then what is announced, the soonest first — the next
@@ -343,6 +371,8 @@ final class HomeViewModel {
                 show(top.discoveries, publish: false)
                 show(popular: top.popular)
                 withAnimation(.smooth) { prompts = top.prompts }
+                // What the next launch draws before the server answers.
+                captureInvite.ask(prompts.contains(.screenshot) && !dismissedPrompts.contains(.screenshot))
                 return top.dashboard
             } catch where GraphQLHelpers.answeredWithErrors(error) {
                 // Asked again section by section below.
@@ -535,6 +565,7 @@ final class HomeViewModel {
 
     private func setDismissed(_ prompt: HomePrompt, _ dismissed: Bool) {
         if dismissed { dismissedPrompts.insert(prompt) } else { dismissedPrompts.remove(prompt) }
+        if prompt == .screenshot { captureInvite.ask(!dismissed) }
     }
 
     /// The eye pressed again: the release is put forward again.

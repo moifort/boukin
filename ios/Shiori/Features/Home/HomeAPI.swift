@@ -61,6 +61,7 @@ enum HomeAPI {
         case .audible: .audible
         case .kindle: .kindle
         case .friends: .friends
+        case .screenshot: .screenshot
         }
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,

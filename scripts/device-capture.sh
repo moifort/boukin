@@ -56,7 +56,7 @@ screen_flag() {
       | libraries-all | goodreads-same-book | goodreads-progress | goodreads-not-goodreads \
       | goodreads-empty | player-sleep | player-queue | settings | preparation | kindle | audible \
       | kindle-library | audible-library | kindle-source | audible-source | review \
-      | scan-no-result | settings-blocked | settings-not-asked | notifications \
+      | scan-no-result | scan-no-result-link | settings-blocked | settings-not-asked | notifications \
       | notifications-blocked | notifications-not-asked | settings-free | settings-audible-only \
       | settings-exporting | settings-export-failed | settings-export-empty | premium-spent \
       | premium-member | premium-member-store | reading-progress-saving | onboarding-audible \

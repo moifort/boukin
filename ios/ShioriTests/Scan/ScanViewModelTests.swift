@@ -55,6 +55,22 @@ struct ScanViewModelTests {
         #expect(viewModel.step == .analyzing)
     }
 
+    // A video's address names no book: a capture is offered in its place.
+    @Test func aCaptureChosenAfterALinkWithoutABookReplacesIt() async {
+        var client = ScanClient.preview
+        client.lookUpLink = { _ in ScannedBook(recognized: false) }
+        client.scan = { _ in ScannedBook(recognized: false) }
+        let viewModel = ScanViewModel(opensCamera: false, client: client)
+
+        await viewModel.lookUp(link: "https://vm.tiktok.com/ZNabc123/")
+        #expect(viewModel.step == .noResult)
+        #expect(viewModel.sharedLink != nil)
+
+        await viewModel.capture(Data([1]))
+        #expect(viewModel.step == .noResult)
+        #expect(viewModel.sharedLink == nil)
+    }
+
     @Test func anotherPhotoAskedFromAShareOpensTheCamera() async {
         var client = ScanClient.preview
         client.scan = { _ in throw APIError.domain(code: "QUOTA_EXHAUSTED", messages: []) }

@@ -63,6 +63,26 @@ struct SharedIntake: Codable, Sendable {
         return nil
     }
 
+    /// Where the scan begins on it: the image, else the page, else the text,
+    /// looked up as a title. A text that carries a link is that page: TikTok
+    /// and others share a sentence around their address, and looked up as a
+    /// title it named a book "TikTok".
+    func start(image: Data?) -> ScanScreen.Start? {
+        if let image { return .photo(image) }
+        if let url, !url.isEmpty { return .link(url) }
+        guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return Self.link(in: text).map { .link($0) } ?? .title(text)
+    }
+
+    /// The first web address written out in a text. A bare "amazon.fr" is no
+    /// address: a title may hold a dot.
+    private static func link(in text: String) -> String? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue) else { return nil }
+        return detector.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+            .first { $0.lowercased().hasPrefix("http://") || $0.lowercased().hasPrefix("https://") }
+    }
+
     /// Everything the extension left, dropped. Called when the session ends:
     /// whoever signs in next must not be handed the last reader's page.
     static func clear() {

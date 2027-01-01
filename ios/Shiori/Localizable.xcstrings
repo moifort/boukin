@@ -5061,6 +5061,22 @@
         }
       }
     },
+    "Ce lien ne dit pas quel livre on y voit. Faites une capture quand la couverture est à l'écran, puis partagez-la à Boukin." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This link does not say which book it shows. Take a screenshot while the cover is on screen, then share it to Boukin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce lien ne dit pas quel livre on y voit. Faites une capture quand la couverture est à l'écran, puis partagez-la à Boukin."
+          }
+        }
+      }
+    },
     "Ce livre n'est plus dans votre bibliothèque." : {
       "localizations" : {
         "en" : {
@@ -5745,6 +5761,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir un autre fichier"
+          }
+        }
+      }
+    },
+    "Choisir une capture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a screenshot"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une capture"
           }
         }
       }
@@ -8705,6 +8737,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporter ma bibliothèque"
+          }
+        }
+      }
+    },
+    "Faites une capture," : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a screenshot,"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites une capture,"
           }
         }
       }
@@ -21253,6 +21301,22 @@
         }
       }
     },
+    "Un livre vu sur TikTok ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seen a book on TikTok?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un livre vu sur TikTok ?"
+          }
+        }
+      }
+    },
     "Un mot avec le cadeau ?" : {
       "localizations" : {
         "en" : {
@@ -21297,6 +21361,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une alerte annonce la sortie du prochain tome. La cloche l'arrête."
+          }
+        }
+      }
+    },
+    "Une capture de TikTok partagée à Boukin devient un livre, avec le compte qui le conseille" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A TikTok screenshot shared to Boukin becomes a book, with the account that recommends it"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une capture de TikTok partagée à Boukin devient un livre, avec le compte qui le conseille"
           }
         }
       }
@@ -23121,6 +23201,22 @@
         }
       }
     },
+    "le livre arrive avec le compte qui le conseille." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the book arrives with the account that recommends it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le livre arrive avec le compte qui le conseille."
+          }
+        }
+      }
+    },
     "livre" : {
       "localizations" : {
         "en" : {
@@ -23405,6 +23501,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "pages"
+          }
+        }
+      }
+    },
+    "partagez-la à Boukin :" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "share it to Boukin:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "partagez-la à Boukin :"
           }
         }
       }

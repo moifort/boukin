@@ -89,6 +89,8 @@ final class ScanViewModel {
 
     func capture(_ jpeg: Data) async {
         capturedCover = jpeg
+        typedTitle = nil
+        sharedLink = nil
         step = .analyzing
         track(.scanStarted)
         do {

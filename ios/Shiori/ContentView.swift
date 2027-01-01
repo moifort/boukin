@@ -405,17 +405,10 @@ struct ContentView: View {
         if Showcase.isOn { return }
         #endif
         guard desk.open == nil, pages.open == nil, shelfStart == nil,
-            let taken = SharedIntake.take()
+            let taken = SharedIntake.take(),
+            let start = taken.intake.start(image: taken.image)
         else { return }
-        if let image = taken.image {
-            desk.begin(.photo(image), origin: .share)
-        } else if let url = taken.intake.url, !url.isEmpty {
-            desk.begin(.link(url), origin: .share)
-        } else if let text = taken.intake.text?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !text.isEmpty
-        {
-            desk.begin(.title(text), origin: .share)
-        }
+        desk.begin(start, origin: .share)
     }
 
     /// The showcase leaves the reader's own listening alone: no pill of the
@@ -519,7 +512,8 @@ struct ContentView: View {
                     },
                     onShowNews: { selectedTab = .news },
                     onScan: { showAddSheet = true },
-                    onScanShelf: openShelf
+                    onScanShelf: openShelf,
+                    onScanCapture: { begin(.photo($0)) }
                 )
                 .modifier(TabPage(tab: .home))
             } label: {

@@ -133,11 +133,13 @@ struct HomeOpening: Sendable {
 
 /// Something the home's hero asks the reader to set up until it is done or
 /// they turn it down: their Audible library, their Kindle library, a first
-/// friend. The server decides which, from the connections and friendships.
+/// friend, a first capture of a book seen on a network. The server decides
+/// which, from the connections, the friendships and the accounts met.
 enum HomePrompt: String, Sendable, Hashable, CaseIterable {
     case audible
     case kindle
     case friends
+    case screenshot
 }
 
 /// How far a shelf just begun is from the month's selection.
