@@ -78,7 +78,8 @@ final class GenreViewModel {
     private func isActedOn(_ book: AcclaimedBook) -> Bool {
         let card = NewsCard.acclaimed(book)
         let wishes = cards.wished
-        return wishes.isTurnedDown(card) || wishes.state(of: card, isWished: wishes.contains(card.key)) != nil
+        return cards.choosing.contains(card.key) || wishes.isTurnedDown(card)
+            || wishes.state(of: card, isWished: wishes.contains(card.key)) != nil
     }
 
     private func capture<T: Sendable>(_ work: @Sendable () async throws -> T) async -> Result<T, Error> {

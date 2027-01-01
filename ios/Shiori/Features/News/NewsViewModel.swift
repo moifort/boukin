@@ -70,6 +70,9 @@ final class NewsViewModel {
     }
     /// By the card's key: its capsule pressed takes it back.
     private var made: [String: Made] = [:]
+    /// The cards whose choice is on its way while their menu folds, not said
+    /// yet: the reload the write sets off may answer first, and keeps them.
+    private(set) var choosing: Set<String> = []
     private let writes = WriteQueue()
     /// The cards of a friend's book, a release or a prize that left once taken,
     /// kept on the device: the server goes on telling them, as news, while it
@@ -248,7 +251,7 @@ final class NewsViewModel {
             // A card whose book was just taken or turned down keeps its place
             // while its button fills, though the server no longer offers the
             // book.
-            let taken = wished.takenHere.union(wished.turnedDown)
+            let taken = wished.takenHere.union(wished.turnedDown).union(choosing)
             if case let .success(favourites) = favourites {
                 liked = favourites.keeping(liked.filter { taken.contains($0.bookId) }, asIn: liked)
             }
@@ -390,11 +393,13 @@ final class NewsViewModel {
     /// The choice said at once, once the menu has folded, and sent behind; back
     /// if the server refused. What it made is kept for a second tap.
     private func take(_ key: String, as state: TakenState, _ write: @escaping () async throws -> Made) async {
+        choosing.insert(key)
         let sent = writes.send(key) { [self] in
             await perform { made[key] = try await write() }
         }
         try? await Task.sleep(for: .addMenuFold)
         withAnimation(.snappy) { wished.did(state, key) }
+        choosing.remove(key)
         guard await writes.isRefused(sent, key) else { return }
         withAnimation(.smooth) {
             wished.takeBack(key)

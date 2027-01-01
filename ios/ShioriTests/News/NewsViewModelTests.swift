@@ -509,6 +509,31 @@ struct NewsViewModelTests {
         #expect(!viewModel.dismissed.contains(card.key))
     }
 
+    /// A quick server: the list asked again, without the book, answers while
+    /// the menu still folds over its button.
+    @Test func aCardStaysThroughAReloadThatAnswersBeforeItsChoiceIsSaid() async {
+        let liked = FeedEvent.likedPreviews
+        let isTaken = Flag()
+        var client = NewsClient.preview
+        client.opening = nil
+        client.friendsLiked = { isTaken.isOn ? [] : liked }
+        client.wishFriendBook = { _, _, _ in
+            isTaken.isOn = true
+            return "wish"
+        }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        await viewModel.load()
+        let card = NewsCard.friend(FriendMove(lead: liked[0], others: []))
+
+        let wish = Task { await viewModel.wish(card) }
+        await eventually { isTaken.isOn }
+        await viewModel.load()
+        #expect(viewModel.liked.map(\.bookId) == [liked[0].bookId])
+
+        await wish.value
+        #expect(viewModel.wished.isTakenHere(card))
+    }
+
     @Test func aWishRefusedAfterItsCardLeftBringsItBack() async {
         // The server answers when told to: a delay would race a loaded machine.
         let (answers, answer) = AsyncStream<Void>.makeStream()
