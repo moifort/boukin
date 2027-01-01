@@ -5797,6 +5797,22 @@
         }
       }
     },
+    "Choisis d’après vos %lld livres, ils s’afficheront ici dans une minute environ." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chosen from your %lld books, they will appear here in about a minute."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis d’après vos %lld livres, ils s’afficheront ici dans une minute environ."
+          }
+        }
+      }
+    },
     "Choisissez le fichier goodreads_library_export.csv préparé par Goodreads." : {
       "localizations" : {
         "en" : {
@@ -8305,22 +8321,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "D’Artagnan"
-          }
-        }
-      }
-    },
-    "D’après vos %lld livres" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From your %lld books"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "D’après vos %lld livres"
           }
         }
       }
@@ -17169,22 +17169,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recherche"
-          }
-        }
-      }
-    },
-    "Recherche de vos découvertes…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finding your discoveries…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recherche de vos découvertes…"
           }
         }
       }

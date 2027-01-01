@@ -29,10 +29,11 @@ enum RecommendationTake: Equatable, Sendable {
 /// or, once the reader took or turned down every one, the page that says the
 /// month is done; or, while the shelf holds too few books, the page that shows
 /// what is coming and how many are missing; or, when nothing on the shelf is
-/// rated, the page that asks for a rating, without which no selection is made.
-/// Last, one thing the
-/// reader has not set up yet: Audible, Kindle or a first friend. What a shared
-/// capture brings has a page beside them, which leads while it is new.
+/// rated, the page that asks for a rating, without which no selection is made;
+/// or, while the month's selection is being made, the page that says so, where
+/// it will stand. Last, one thing the reader has not set up yet: Audible,
+/// Kindle or a first friend. What a shared capture brings has a page beside
+/// them, which leads while it is new.
 enum HomeHeroItem: Identifiable {
     /// A book a friend finished and recommended to the reader: it leads.
     case recommendation(ReceivedRecommendation)
@@ -47,6 +48,9 @@ enum HomeHeroItem: Identifiable {
     /// Too few books on the shelf for a selection yet: what it will bring,
     /// and how many are missing.
     case fewBooks(SelectionGoal)
+    /// The selection of the month, `YYYY-MM`, is being made: it holds the
+    /// discoveries' place until they come.
+    case arriving(String)
     /// Something to set up, after every other page.
     case prompt(HomePrompt)
 
@@ -59,7 +63,34 @@ enum HomeHeroItem: Identifiable {
         case let .needsRatings(month): "needs-ratings-\(month)"
         // Not by its count, which rolls in place as books are added.
         case let .fewBooks(goal): "few-books-\(goal.month)"
+        case let .arriving(month): Self.arrivingPrefix + month
         case let .prompt(prompt): "prompt-\(prompt.rawValue)"
+        }
+    }
+
+    /// What the id of the wait on the selection starts with: once it has left
+    /// the line, its id alone tells it was there.
+    static let arrivingPrefix = "arriving-"
+
+    var isDiscovery: Bool {
+        if case .discovery = self { true } else { false }
+    }
+
+    /// Whether the page has a row of buttons: the wait on the selection asks
+    /// nothing of the reader.
+    var hasButtons: Bool {
+        if case .arriving = self { false } else { true }
+    }
+
+    /// A page that leaves slides out as the next one comes in. The wait on the
+    /// selection and the discoveries that follow it melt into one another where
+    /// they stand: the books appear, no page turns.
+    fileprivate var transition: AnyTransition {
+        let sliding = AnyTransition.move(edge: .leading).combined(with: .opacity)
+        return switch self {
+        case .arriving: .opacity
+        case .discovery: .asymmetric(insertion: .opacity, removal: sliding)
+        default: sliding
         }
     }
 
@@ -78,7 +109,8 @@ enum HomeHeroItem: Identifiable {
     /// out within the week, the soonest first, then the discoveries. A
     /// release the reader marked seen is left out. A month with no selection
     /// for want of a rated book closes on its page, one for want of books says
-    /// so before the popular ones; one whose discoveries ran
+    /// so before the popular ones, as one whose selection is being made says it
+    /// is on its way; one whose discoveries ran
     /// out has none: the hero goes. A release out that the alert tapped told
     /// stays in the line however long ago it came out: an alert may be two
     /// weeks behind the day.
@@ -89,6 +121,7 @@ enum HomeHeroItem: Identifiable {
         popular: [AcclaimedBook] = [],
         needsRatingsMonth: String? = nil,
         selectionGoal: SelectionGoal? = nil,
+        arrivingMonth: String? = nil,
         seen: Set<HomeRelease.ID> = [],
         told: HeroFocus? = nil,
         prompt: HomePrompt? = nil,
@@ -129,10 +162,14 @@ enum HomeHeroItem: Identifiable {
             ? needsRatingsMonth.map { [HomeHeroItem.needsRatings($0)] } ?? []
             : []
         let goal = discoveries.isEmpty ? selectionGoal.map { [HomeHeroItem.fewBooks($0)] } ?? [] : []
+        // Never beside what says why no selection is made.
+        let arriving = discoveries.isEmpty && done.isEmpty && goal.isEmpty
+            ? arrivingMonth.map { [HomeHeroItem.arriving($0)] } ?? []
+            : []
         let invite = [HomeHeroItem.prompt(.screenshot)]
         return (captureInvite == .first ? invite : [])
             + recommendations.map(HomeHeroItem.recommendation)
-            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery) + goal
+            + lined.map(HomeHeroItem.release) + discoveries.map(HomeHeroItem.discovery) + goal + arriving
             + popular.prefix(popularLimit).map(HomeHeroItem.popular) + done
             + (captureInvite == .last ? invite : [])
             + (prompt.map { [HomeHeroItem.prompt($0)] } ?? [])
@@ -283,8 +320,10 @@ struct HomeHeroCarousel: View {
     /// A page whose book was turned down and not taken back in time: it
     /// leaves the line.
     var onHidden: (HomeHeroItem) -> Void = { _ in }
-    /// The cover whose colours the month's last page takes: the library's,
-    /// as the wait on the selection does.
+    /// How many books the month's selection is being chosen from, which the
+    /// page that waits on it says.
+    var bookCount = 0
+    /// The cover whose colours a page without a book takes: the library's.
     var backdropCover: URL?
     /// `YYYY-MM` the discoveries were chosen for, which their badge names.
     var discoveryMonth = MonthlyDiscoveries.month(of: .now)
@@ -302,9 +341,12 @@ struct HomeHeroCarousel: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: HomeHeroItem.ID?
-    /// Bumped as a page already swiped past leaves the line: the pager stays
-    /// on the page shown.
+    /// Bumped as pages leave or come in before the one shown: the pager stays
+    /// on it.
     @State private var pagesPassed = 0
+    /// The line as last laid out, which tells what a change does to the page
+    /// shown.
+    @State private var line = HeroLine()
     /// The alert already turned to: the task below runs again each time the
     /// home comes back on screen, and the page the reader left stays.
     @State private var turnedTo: HeroFocus?
@@ -359,7 +401,8 @@ struct HomeHeroCarousel: View {
     private var height: CGFloat {
         let top = max(coverHeight, shownID.flatMap { topHeights[$0] } ?? 0)
         // On an iPad the buttons stand beside the cover, within its height.
-        let buttons = isLarge ? 0 : Self.buttonsGap + Self.buttonsHeight
+        let hasButtons = items.first { $0.id == shownID }?.hasButtons ?? true
+        let buttons = isLarge || !hasButtons ? 0 : Self.buttonsGap + Self.buttonsHeight
         return Self.topPadding + top + buttons + Self.dotsGap + Self.dotsHeight + Self.bottomPadding
     }
 
@@ -382,13 +425,14 @@ struct HomeHeroCarousel: View {
                                 needsRatingsPage(month, id: item.id)
                             }
                         case let .fewBooks(goal): fewBooksPage(goal, id: item.id)
+                        case let .arriving(month): arrivingPage(month, id: item.id)
                         case let .prompt(prompt): promptPage(prompt, id: item.id)
                         }
                     }
                     // As tall as the carousel, which follows the page shown.
                     .containerRelativeFrame(.horizontal)
                     .frame(height: height)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .transition(item.transition)
                 }
             }
             .scrollTargetLayout()
@@ -397,12 +441,30 @@ struct HomeHeroCarousel: View {
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
         .modifier(PageHeld(shown: current, pagesPassed: pagesPassed))
+        // Unseen from a page further on, which must not slide off. Around the
+        // pager too: it ignores being put back while the change is animated.
+        .transaction(value: items.map(\.id)) { change in
+            guard shownLine.shifts(from: line) else { return }
+            change.animation = nil
+            change.disablesAnimations = true
+        }
         // The page shown left from elsewhere — its book turned down on its
         // own page, a reload: the one standing in its place is shown.
-        .onChange(of: items.map(\.id)) { old, new in
+        .onChange(of: shownLine, initial: true) { before, after in
+            line = after
+            let (old, new) = (before.pages, after.pages)
+            guard old != new else { return }
             forgetTakes(ofPagesBack: Set(new).subtracting(old))
+            if after.shifts(from: before) { pagesPassed += 1 }
             guard let shown = current, !new.contains(shown), let index = old.firstIndex(of: shown) else { return }
-            current = new.isEmpty ? nil : new[min(index, new.count - 1)]
+            let next = new.isEmpty ? nil : new[min(index, new.count - 1)]
+            // The wait over, the first discovery stands where it stood: turned
+            // to, the pager would pass by the next ones on its way.
+            guard items.first(where: { $0.id == next })?.isDiscovery == true, shown.hasPrefix(HomeHeroItem.arrivingPrefix)
+            else { return current = next }
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { current = next }
         }
         .task(id: focus) {
             guard let focus, focus != turnedTo else { return }
@@ -482,6 +544,8 @@ struct HomeHeroCarousel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var shownLine: HeroLine { .init(pages: items.map(\.id), shown: current) }
+
     /// What a page's eye does once pressed: the fill moves while the page is
     /// the one shown, then the page leaves.
     private func hiding(_ item: HomeHeroItem, showsWord: Bool = true) -> ActionToggle.Hiding {
@@ -533,7 +597,7 @@ struct HomeHeroCarousel: View {
                 hiddenTicks.remove(item.id)
             case let .discovery(suggestion): choices.forgetTaken(suggestion.id)
             case let .popular(book): choices.forgetTaken(book.id)
-            case .needsRatings, .fewBooks, .prompt: break
+            case .needsRatings, .fewBooks, .arriving, .prompt: break
             }
         }
     }
@@ -1062,6 +1126,39 @@ struct HomeHeroCarousel: View {
         .accessibilityIdentifier("home-few-books")
     }
 
+    /// The month's selection being made: where the cover would stand, the
+    /// blank covers carrying the spinner; beside it the month, that its books
+    /// are coming, and how long that takes. Nothing to press: the first
+    /// discovery takes its place.
+    private func arrivingPage(_ month: String, id: HomeHeroItem.ID) -> some View {
+        layout(id: id, hasButtons: false) {
+            DoneStack(mark: .waiting)
+                .scaleEffect(stackScale)
+                .frame(width: coverWidth, height: coverHeight)
+        } side: {
+            Text(MonthlyDiscoveries.title(month: month))
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .glassEffect(.clear, in: .capsule)
+            Text(MonthlyDiscoveries.arrivingTitle(month: month))
+                .font(.title2.weight(.bold))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 10)
+            Text("Choisis d’après vos \(bookCount) livres, ils s’afficheront ici dans une minute environ.")
+                .font(.subheadline)
+                .foregroundStyle(.heroInk(0.75))
+                // Always in full: the carousel grows to the page's height.
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        } buttons: {
+            EmptyView()
+        }
+        .background { pageBackdrop(backdropCover) }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home-arriving")
+    }
+
     /// Something the reader has not set up yet, sold in a line: where the
     /// cover would stand, the blank covers carrying the service's logo or the
     /// friend's symbol, or the film of a capture shared; beside it what it
@@ -1279,6 +1376,7 @@ struct HomeHeroCarousel: View {
     private func layout(
         id: HomeHeroItem.ID,
         leafDate: String? = nil,
+        hasButtons: Bool = true,
         @ViewBuilder cover: () -> some View,
         @ViewBuilder side: () -> some View,
         @ViewBuilder buttons: () -> some View
@@ -1289,7 +1387,7 @@ struct HomeHeroCarousel: View {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) { side() }
                         .largerText(isOn: isLarge)
-                    if isLarge {
+                    if isLarge, hasButtons {
                         Spacer(minLength: Self.buttonsGap)
                         buttons()
                             .frame(height: Self.buttonsHeight)
@@ -1310,7 +1408,7 @@ struct HomeHeroCarousel: View {
             }
             .foregroundStyle(Color.primary)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { topHeights[id] = $0 }
-            if !isLarge {
+            if !isLarge, hasButtons {
                 Spacer(minLength: Self.buttonsGap)
                 buttons()
                     .frame(height: Self.buttonsHeight)
@@ -1321,6 +1419,23 @@ struct HomeHeroCarousel: View {
         .padding(.bottom, Self.dotsGap + Self.dotsHeight + Self.bottomPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .modifier(PinnedWhilePulled(pull: pull))
+    }
+}
+
+/// The carousel's pages, and the one the reader stands on.
+struct HeroLine: Equatable {
+    var pages: [HomeHeroItem.ID] = []
+    /// None before the reader has moved.
+    var shown: HomeHeroItem.ID?
+
+    /// Whether the reader stays on a page whose place changed: others left or
+    /// came in before it. Not when they are taken to another page, as one that
+    /// is hidden does: that slides.
+    func shifts(from old: HeroLine) -> Bool {
+        guard let shown, shown == old.shown,
+              let before = old.pages.firstIndex(of: shown), let after = pages.firstIndex(of: shown)
+        else { return false }
+        return before != after
     }
 }
 
@@ -1346,7 +1461,9 @@ private struct PullGrowth: ViewModifier {
 /// Puts the page shown back in place when the carousel changes width: a
 /// rotation, the sidebar, a window resized. A tab coming back after a rotation
 /// goes through two widths in one pass, and the pager settles on the first
-/// alone: it would stand between two pages.
+/// alone: it would stand between two pages. Likewise when pages leave or come in
+/// before it, the selection once made: the pager keeps its offset, and would
+/// show one of its neighbours.
 private struct PageHeld: ViewModifier {
     let shown: HomeHeroItem.ID?
     let pagesPassed: Int
@@ -1385,13 +1502,16 @@ private struct PageColumn: Shape {
 
 /// The month's covers gone through, in the cover's room: three glass covers
 /// fanned out as the empty shelf draws its stack, a check on the front one —
-/// or a star, when the month waits on a rating, or what a prompt sets up.
+/// or a star, when the month waits on a rating, or what a prompt sets up, or
+/// the spinner while the month's books are being chosen.
 private struct DoneStack: View {
     /// What the front cover carries.
     enum Mark {
         case symbol(String)
         /// A service's logo of the asset catalogue.
         case logo(String)
+        /// The month's books being chosen.
+        case waiting
     }
 
     var mark: Mark = .symbol("checkmark")
@@ -1415,6 +1535,8 @@ private struct DoneStack: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 60, height: 60)
+                        case .waiting:
+                            VapourSpinner()
                         }
                     }
                     .foregroundStyle(Color.primary.opacity(0.92))
@@ -1434,6 +1556,22 @@ private struct DoneStack: View {
             onOpen: { _ in },
             onChoice: { _, _ in true },
             choices: DiscoveryChoices()
+        )
+        Color.clear.frame(height: 600)
+    }
+    .background(Color(.systemGroupedBackground))
+}
+
+#Preview("Selection on its way") {
+    ScrollView {
+        HomeHeroCarousel(
+            items: [.arriving("2027-01")],
+            onOpenRelease: { _ in },
+            onOpen: { _ in },
+            onChoice: { _, _ in true },
+            choices: DiscoveryChoices(),
+            bookCount: 312,
+            backdropCover: Book.preview.coverURL
         )
         Color.clear.frame(height: 600)
     }

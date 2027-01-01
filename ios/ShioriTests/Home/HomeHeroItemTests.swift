@@ -146,6 +146,52 @@ struct HomeHeroItemTests {
         #expect(done.doneMonth(today: today) == "2026-10")
     }
 
+    /// The reader sees that their books are coming, where they will stand.
+    @Test func aSelectionBeingMadeHoldsThePlaceOfTheDiscoveries() {
+        func items(_ discoveries: [Suggestion] = [], needsRatings: String? = nil, goal: SelectionGoal? = nil) -> [String] {
+            HomeHeroItem.items(
+                releases: [release(1, "2026-10-26")],
+                discoveries: discoveries,
+                popular: Array(AcclaimedBook.previews.prefix(1)),
+                needsRatingsMonth: needsRatings,
+                selectionGoal: goal,
+                arrivingMonth: "2026-10",
+                prompt: .kindle,
+                today: today
+            ).map(\.id)
+        }
+        let waiting = items()
+        // After what came out, before the popular books.
+        #expect(waiting.count == 4)
+        #expect(waiting[1] == "arriving-2026-10")
+        #expect(waiting.last == "prompt-kindle")
+        // The books there, or the reason none is chosen: no wait beside them.
+        let goal = MonthlyDiscoveries(
+            month: "2026-10", status: .none, suggestions: [], booksNeeded: 3, booksRequired: 10
+        ).selectionGoal
+        #expect(!items(MonthlyDiscoveries.preview.suggestions).contains("arriving-2026-10"))
+        #expect(!items(needsRatings: "2026-10").contains("arriving-2026-10"))
+        #expect(goal != nil && !items(goal: goal).contains("arriving-2026-10"))
+    }
+
+    /// Pages that leave or come in before the one shown must not push the
+    /// reader onto its neighbour.
+    @Test func aPageShownIsHeldWhenItsPlaceChanges() {
+        let waiting = HeroLine(pages: ["release", "arriving", "popular", "prompt"], shown: "popular")
+        #expect(HeroLine(pages: ["release", "a", "b", "popular", "prompt"], shown: "popular").shifts(from: waiting))
+        #expect(HeroLine(pages: ["release", "popular", "prompt"], shown: "popular").shifts(from: waiting))
+        // Nothing moved before it.
+        #expect(!HeroLine(pages: ["release", "arriving", "popular"], shown: "popular").shifts(from: waiting))
+        // Hidden: the next one slides in.
+        #expect(!HeroLine(pages: ["release", "arriving", "prompt"], shown: "prompt").shifts(from: waiting))
+        #expect(!HeroLine(pages: ["a", "release"], shown: nil).shifts(from: HeroLine(pages: ["release"])))
+    }
+
+    @Test func onlyTheWaitHasNoButtons() {
+        #expect(!HomeHeroItem.arriving("2026-10").hasButtons)
+        #expect(HomeHeroItem.prompt(.kindle).hasButtons)
+    }
+
     @Test func aPromptClosesTheLineAndStandsAloneWhenNothingElseDoes() {
         let items = HomeHeroItem.items(
             releases: [release(1, "2026-10-26")],

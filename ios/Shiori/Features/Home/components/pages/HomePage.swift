@@ -93,7 +93,7 @@ struct HomePage: View {
     var discoveries: MonthlyDiscoveries?
     /// The popular books of the reader's genres, after the discoveries.
     var popular: [AcclaimedBook] = []
-    /// The month's selection is being made: a phone's hero waits on it.
+    /// The month's selection is being made: a page of the carousel says so.
     var isSearchingDiscoveries = false
     /// Whether the page has the Duo's inner screen to itself.
     var isSideBySide = false
@@ -168,8 +168,8 @@ struct HomePage: View {
         let heroItems = isCompact ? self.heroItems : []
         let showsCarousel = isCompact && !heroItems.isEmpty
         let doneMonth = discoveries?.doneMonth(today: today)
-        let opensOnHero = isCompact && (dashboard.libraryIsEmpty || !heroItems.isEmpty || isSearchingDiscoveries || doneMonth != nil)
-        let opensOnBareBackdrop = opensOnHero && !showsCarousel && !dashboard.libraryIsEmpty && !isSearchingDiscoveries && doneMonth != nil
+        let opensOnHero = isCompact && (dashboard.libraryIsEmpty || !heroItems.isEmpty || doneMonth != nil)
+        let opensOnBareBackdrop = opensOnHero && !showsCarousel && !dashboard.libraryIsEmpty && doneMonth != nil
         // The hero's colours run on behind an iPad's figures and fade out past them.
         let backdropDrop = isTablet ? figuresHeight + Self.backdropTail : 0
         ScrollView {
@@ -209,6 +209,7 @@ struct HomePage: View {
                         onTakeRecommendation: onTakeRecommendation,
                         onDismissRecommendation: onDismissRecommendation,
                         onHidden: { onAction(.hideFromHero($0)) },
+                        bookCount: dashboard.readCount + dashboard.reading.count + dashboard.toReadCount,
                         backdropCover: dashboard.leadCoverURL,
                         discoveryMonth: discoveries?.month ?? MonthlyDiscoveries.month(of: today),
                         pull: pull,
@@ -226,13 +227,6 @@ struct HomePage: View {
                 } else if opensOnBareBackdrop {
                     // No hero: the figures above lead straight into the rows.
                     EmptyView()
-                } else if opensOnHero {
-                    HomeSearchingHero(
-                        month: discoveries?.month ?? MonthlyDiscoveries.month(of: today),
-                        bookCount: dashboard.readCount + dashboard.reading.count + dashboard.toReadCount,
-                        backdropCover: dashboard.leadCoverURL,
-                        backdropDrop: backdropDrop
-                    )
                 } else if !isTablet {
                     HomeHero(
                         discoveries: shownDiscoveries,
@@ -351,7 +345,7 @@ struct HomePage: View {
     }
 
     /// What the carousel shows: the releases just out and due this week,
-    /// then the discoveries.
+    /// then the discoveries, or the page that says they are being chosen.
     private var heroItems: [HomeHeroItem] {
         HomeHeroItem.items(
             recommendations: recommendations,
@@ -360,6 +354,7 @@ struct HomePage: View {
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
             selectionGoal: discoveries?.selectionGoal,
+            arrivingMonth: isSearchingDiscoveries ? MonthlyDiscoveries.month(of: today) : nil,
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
@@ -406,13 +401,14 @@ struct HomePage: View {
             popular: popular,
             needsRatingsMonth: discoveries?.needsRatingsMonth,
             selectionGoal: discoveries?.selectionGoal,
+            arrivingMonth: isSearchingDiscoveries ? MonthlyDiscoveries.month(of: today) : nil,
             seen: seenReleases,
             told: heroFocus,
             prompt: prompt,
             captureInvite: captureInvite,
             today: today
         )
-        return !items.isEmpty || isSearchingDiscoveries || discoveries?.doneMonth(today: today) != nil
+        return !items.isEmpty || discoveries?.doneMonth(today: today) != nil
     }
 
     /// A phone heads its rows as the TV app does, the chevron after the title.

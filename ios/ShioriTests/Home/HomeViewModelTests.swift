@@ -600,6 +600,76 @@ struct HomeViewModelTests {
         #expect(viewModel.isSearchingDiscoveries == false)
     }
 
+    /// Holds an answer back until the test opens it.
+    private final class Gate: Sendable {
+        private let stream: AsyncStream<Void>
+        private let continuation: AsyncStream<Void>.Continuation
+        init() { (stream, continuation) = AsyncStream.makeStream(of: Void.self) }
+        func open() { continuation.finish() }
+        func wait() async { for await _ in stream {} }
+    }
+
+    /// A home whose look for the month's selection waits on the gate.
+    private func looking(
+        _ status: MonthlyDiscoveries.Status, gate: Gate, calls: Calls = Calls(), shownAfter: Duration,
+        answer: @escaping @Sendable () throws -> MonthlyDiscoveries
+    ) -> HomeViewModel {
+        let month = MonthlyDiscoveries.month(of: .now)
+        var client = HomeClient.preview
+        client.discoveries = { MonthlyDiscoveries(month: month, status: status, suggestions: []) }
+        client.lookUpDiscoveries = {
+            calls.record("lookUp")
+            await gate.wait()
+            return try answer()
+        }
+        return HomeViewModel(client: client, caching: false, searchShownAfter: shownAfter)
+    }
+
+    @Test func selectionBeingMadeIsSaidUntilItComes() async {
+        let gate = Gate()
+        let viewModel = looking(.none, gate: gate, shownAfter: .milliseconds(20)) {
+            MonthlyDiscoveries(month: MonthlyDiscoveries.month(of: .now), status: .ready, suggestions: [.preview])
+        }
+
+        await viewModel.load()
+        await eventually { viewModel.isSearchingDiscoveries }
+        #expect(viewModel.isSearchingDiscoveries)
+
+        gate.open()
+        await eventually { viewModel.discoveries?.status == .ready && !viewModel.isSearchingDiscoveries }
+        #expect(!viewModel.isSearchingDiscoveries)
+        #expect(viewModel.discoveries?.suggestions.count == 1)
+    }
+
+    /// A server with nothing to make answers at once: the page would flash.
+    @Test func aLookJustAskedIsNotYetSaid() async {
+        let gate = Gate()
+        let calls = Calls()
+        let viewModel = looking(.none, gate: gate, calls: calls, shownAfter: .seconds(3600)) { throw CancellationError() }
+
+        await viewModel.load()
+        await eventually { calls.all.contains("lookUp") }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(calls.all.contains("lookUp"))
+        #expect(!viewModel.isSearchingDiscoveries)
+        gate.open()
+    }
+
+    /// Made elsewhere already: no need to wait to know it. Given up on, the
+    /// page leaves.
+    @Test func aSelectionKnownToBeMadeIsSaidAtOnceAndLeavesWithTheLook() async {
+        let gate = Gate()
+        let viewModel = looking(.searching, gate: gate, shownAfter: .seconds(3600)) { throw CancellationError() }
+
+        await viewModel.load()
+        await eventually { viewModel.isSearchingDiscoveries }
+        #expect(viewModel.isSearchingDiscoveries)
+
+        gate.open()
+        await eventually { !viewModel.isSearchingDiscoveries }
+        #expect(!viewModel.isSearchingDiscoveries)
+    }
+
     @Test func selectionIsNotDueWhileBooksOrRatingsAreMissing() {
         let month = MonthlyDiscoveries.month(of: .now)
         func isDue(needsRatings: Bool, booksNeeded: Int) -> Bool {

@@ -8,9 +8,11 @@ final class HomeViewModel {
     ///   a snapshot on disk.
     init(
         client: HomeClient, caching: Bool = true, seenStore: SeenReleases = SeenReleases(),
-        captureInvite: CaptureInvite = CaptureInvite(), widgetOwner: String? = nil
+        captureInvite: CaptureInvite = CaptureInvite(), widgetOwner: String? = nil,
+        searchShownAfter: Duration = .seconds(1)
     ) {
         self.client = client
+        self.searchShownAfter = searchShownAfter
         self.caching = caching
         self.widgetOwner = widgetOwner
         self.seenStore = seenStore
@@ -135,14 +137,15 @@ final class HomeViewModel {
     private var heldPopular: [AcclaimedBook] = []
     /// The month's selection is being made at the home's request: the first
     /// look of a month waits for the model, about a minute.
-    private(set) var isLookingUpDiscoveries = false
+    private var isLookingUpDiscoveries = false
 
     /// Whether the month's selection is on its way, asked for here or
-    /// elsewhere: the hero waits on it.
-    var isSearchingDiscoveries: Bool {
-        isLookingUpDiscoveries
-            || (discoveries?.month == MonthlyDiscoveries.month(of: .now) && discoveries?.status == .searching)
-    }
+    /// elsewhere: a page of the hero says so, where it will stand.
+    private(set) var isSearchingDiscoveries = false
+    /// How long a look goes unanswered before it is taken for a selection
+    /// being made: a server with none to make answers sooner, and the page
+    /// would only flash.
+    private let searchShownAfter: Duration
 
     /// How often a look that found the selection being made asks again, and
     /// for how long at most: a generation runs about a minute and a half.
@@ -432,7 +435,18 @@ final class HomeViewModel {
             Self.selectionIsDue(discoveries)
         else { return }
         isLookingUpDiscoveries = true
-        defer { isLookingUpDiscoveries = false }
+        let isSearching = discoveries?.month == MonthlyDiscoveries.month(of: .now) && discoveries?.status == .searching
+        let wait = Task {
+            if !isSearching { try await Task.sleep(for: searchShownAfter) }
+            // Answered just as the wait ended: nothing would take the page away.
+            try Task.checkCancellation()
+            withAnimation(.smooth) { isSearchingDiscoveries = true }
+        }
+        defer {
+            wait.cancel()
+            isLookingUpDiscoveries = false
+            withAnimation(.smooth) { isSearchingDiscoveries = false }
+        }
         // A request given up on while the server still makes the selection
         // — a slow generation outlasting the app's wait — is asked again a
         // few times before it is left to the next look.
@@ -526,7 +540,7 @@ final class HomeViewModel {
                 booksRequired: shown.booksRequired
             )
         // No eye on these.
-        case .needsRatings, .fewBooks: break
+        case .needsRatings, .fewBooks, .arriving: break
         }
     }
 
