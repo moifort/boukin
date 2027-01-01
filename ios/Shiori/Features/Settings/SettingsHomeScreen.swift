@@ -85,6 +85,11 @@ struct SettingsHomeScreen: View {
                     ToolbarIconButton(title: "Fermer", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
             }
+            // A page asked for elsewhere in the app opens under this sheet: « Voir ma
+            // bibliothèque » at the end of an import, an alert tapped. It makes way.
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenLibrary)) { _ in dismiss() }
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenNews)) { _ in dismiss() }
+            .onReceive(NotificationCenter.default.publisher(for: .shioriOpenHome)) { _ in dismiss() }
             .task { await readNotificationPermission() }
             .task { await audibleOnly.load() }
             // An import closes back onto the settings: the first book makes the
