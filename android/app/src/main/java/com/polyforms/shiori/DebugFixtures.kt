@@ -109,7 +109,8 @@ object DebugFixtures {
                 state = AwaitedState.AVAILABLE, watched = false, date = null, coverURL = cover("neuromancien"), storeURL = null,
                 awaitableFormats = listOf(ReleaseFormat.AUDIOBOOK), awaitedEditionId = null,
             ),
-        ),
+            // Keyed as the server keys them, so their lines open.
+        ).map { it.copy(release = it.release.copy(authorKeys = it.authors.map { name -> name.lowercase().replace(Regex("[^a-z]+"), "-") })) },
     )
 
     val genreInsights = com.polyforms.shiori.features.home.GenreInsights(
@@ -292,6 +293,9 @@ object DebugFixtures {
     val recordingToCome = com.polyforms.shiori.features.authors.AuthorWork(
         "L'Éveil d'Endymion", null, null, format = com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK,
         date = java.time.LocalDate.now().plusDays(12).toString(),
+        people = com.polyforms.shiori.features.authors.WorkPeople(
+            listOf("Dan Simmons"), listOf("dan-simmons"), listOf("Matthieu Dahan"), listOf("matthieu-dahan"),
+        ),
     )
 
     val narratorPage = com.polyforms.shiori.features.narrators.NarratorPage(
