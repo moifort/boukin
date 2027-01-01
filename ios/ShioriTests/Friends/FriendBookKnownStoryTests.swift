@@ -3,7 +3,7 @@ import Testing
 @testable import Shiori
 
 @MainActor
-struct FriendBookViewModelTests {
+struct FriendBookKnownStoryTests {
     /// Taken back while the server still records it: forgotten once it has.
     @Test func aStoryToldKnownAndTakenBackAtOnceIsForgotten() async {
         let (answer, server) = AsyncStream.makeStream(of: Void.self)
