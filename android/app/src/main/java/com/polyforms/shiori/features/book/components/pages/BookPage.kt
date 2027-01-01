@@ -470,7 +470,7 @@ private fun factTiles(book: Book, onEdit: () -> Unit, onEditGenre: () -> Unit, o
     add(FactTile("publisher", L("Éditeur"), book.publisher, action = onEdit, isPending = pending(book.publisher)))
     add(FactTile("firstPublishedIn", L("Parution"), book.firstPublishedIn?.toString(), action = { onEditField(BookField.FIRST_PUBLISHED_IN) }, isPending = pending(book.firstPublishedIn)))
     val duration = book.durationLabel
-    if (duration != null) {
+    if (duration != null || book.format == BookFormat.AUDIOBOOK) {
         add(FactTile("duration", L("Durée"), duration))
     } else {
         add(FactTile("pageCount", L("Pages"), book.pageCount?.toString(), action = { onEditField(BookField.PAGE_COUNT) }, isPending = pending(book.pageCount)))

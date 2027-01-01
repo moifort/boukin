@@ -80,6 +80,7 @@ import com.polyforms.shiori.shared.book.BookSynopsisBlock
 import com.polyforms.shiori.shared.book.FactGrid
 import com.polyforms.shiori.shared.book.FactGroup
 import com.polyforms.shiori.shared.book.FactTile
+import com.polyforms.shiori.shared.book.PersonDestination
 import com.polyforms.shiori.shared.book.PosterCover
 import com.polyforms.shiori.shared.book.authorDestinations
 import com.polyforms.shiori.shared.components.atoms.RatingStars
@@ -225,7 +226,9 @@ private fun Catalogue(
     val heldNumbers = remember(owned) { owned.mapNotNull { if (it.series?.kind == VolumeKind.MAIN) it.series.volume else null }.toSet() }
     val colors = Shiori.colors
     Column(Modifier.fillMaxSize().background(colors.groupedBackground).heroBarEdge().verticalScroll(rememberScrollState())) {
-        val authorDestination = owned.flatMap { it.authorDestinations }.firstOrNull { it.name == series.author } ?: owned.firstOrNull()?.authorDestinations?.firstOrNull()
+        // The catalogue's key, else a held volume's that names the author.
+        val authorDestination = series.authorKey?.let { PersonDestination(it, series.author) }
+            ?: owned.flatMap { it.authorDestinations }.firstOrNull { it.name == series.author } ?: owned.firstOrNull()?.authorDestinations?.firstOrNull()
         val fanVolumes = remember(series, owned, language) {
             series.spine.map { volume ->
                 // Dated or not: a volume announced with no date has its cover too.
@@ -400,7 +403,7 @@ private fun PosterView(
                     indication = null,
                     enabled = addingTitle == null,
                     onLongClick = offerToAdd,
-                ) { act(SeriesAction.OpenAnnex(AnnexVolume(volume, title, coverURL, series.author, takenFormat))) }
+                ) { act(SeriesAction.OpenAnnex(AnnexVolume(volume, title, coverURL, series.author, takenFormat, series.authorKey))) }
                 else -> Modifier
             },
         ),

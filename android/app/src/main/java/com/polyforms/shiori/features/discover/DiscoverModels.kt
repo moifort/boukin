@@ -56,6 +56,9 @@ data class DiscoveredWork(
     val audibleURL: String? = null,
     val seriesName: String?,
     val volume: Int?,
+    /** Who reads the recording, and the key of each one's page. Null in a snapshot kept before the server said it. */
+    val narrators: List<String>? = null,
+    val narratorKeys: List<String>? = null,
 ) {
     val id: String get() = title
 }

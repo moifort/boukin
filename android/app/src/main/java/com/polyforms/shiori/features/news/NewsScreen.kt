@@ -89,7 +89,8 @@ fun NewsScreen(client: NewsClient = NewsClient.live) {
             is NewsAction.OpenLibrary -> navigator.push { LibraryDestinationScreen(action.destination) }
             is NewsAction.OpenPerson -> when (val target = action.target) {
                 is NewsPersonTarget.Friend -> router.showFriend(target.friendId)
-                is NewsPersonTarget.Author -> navigator.push { AuthorScreen(target.author.key, target.author.name) }
+                // Hearted from Découvrir, they may have no book in the library.
+                is NewsPersonTarget.Author -> navigator.push { AuthorScreen(target.author.key, target.author.name, isOffered = true) }
                 is NewsPersonTarget.Narrator -> navigator.push { NarratorScreen(target.narrator.key, target.narrator.name) }
             }
             is NewsAction.Heart -> viewModel.heart(action.person, action.isHearted)
@@ -123,10 +124,8 @@ private fun Navigator.open(card: NewsCard, setHidden: (Boolean, NewsCard) -> Uni
         is NewsCard.Upcoming -> UpcomingReleaseScreen(card.release)
         is NewsCard.Discovery -> if (card.suggestion.chartKey == null) SuggestionScreen(card.suggestion, onTurnedDown = { setHidden(it, card) })
                 else card.suggestion.let { pick ->
-                    val release = pick.release
                     com.polyforms.shiori.features.authors.AuthorWorkScreen(
-                        com.polyforms.shiori.features.authors.AuthorWork(pick.title, release.firstPublishedIn, pick.coverURL,
-                            release.language, release.series, pick.authors.firstOrNull(), pick.format),
+                        pick.work,
                         com.polyforms.shiori.features.discover.ReleaseItem.AcclaimedBook(requireNotNull(pick.chartKey), pick.format),
                         pick.authors.firstOrNull().orEmpty(),
                     )

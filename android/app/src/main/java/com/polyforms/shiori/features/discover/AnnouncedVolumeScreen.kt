@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.DiscoveryTip
 import com.polyforms.shiori.shared.shell.DiscoveryTipHost
@@ -267,6 +268,7 @@ fun AnnouncedVolumeScreen(
     LaunchedEffect(Unit) { viewModel.loadOffer() }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
     // Taken up again, it is no longer over its saga's page: it links to it.
+    OpensBookPeople {
     PutsAway(
         "volume-${viewModel.opened.id}",
         viewModel.shown,
@@ -299,6 +301,7 @@ fun AnnouncedVolumeScreen(
             is AnnouncedVolumeAction.OpenVolume -> navigator.push { BookScreen(action.book.id, seed = action.book) }
             is AnnouncedVolumeAction.OpenLacking -> navigator.push { AnnouncedVolumeScreen(saga, action.volume, linksToSaga) }
         }
+    }
     }
     }
     }

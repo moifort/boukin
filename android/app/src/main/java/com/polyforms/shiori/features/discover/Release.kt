@@ -79,6 +79,8 @@ data class Release(
     val subgenres: List<String> = emptyList(),
     val pageCount: Int? = null,
     val narrators: List<String> = emptyList(),
+    /** The key of each narrator's page, one per name in `narrators`. Null in a list kept before the server said it. */
+    val narratorKeys: List<String>? = null,
     val durationMinutes: Int? = null,
     /** Whether its page's description is kept and fresh; false, opening its page asks for it. */
     val described: Boolean = false,
@@ -92,6 +94,8 @@ data class Release(
         id = id,
         title = title,
         authors = authors,
+        // What the hero's author and « Lu par » lines open.
+        authorKeys = authorKeys,
         format = format,
         media = if (format == BookFormat.AUDIOBOOK) emptyList() else listOf(BookMedium.PRINT),
         coverURL = coverURL,
@@ -106,6 +110,7 @@ data class Release(
         language = language,
         series = series,
         narrators = narrators,
+        narratorKeys = narratorKeys,
         durationMinutes = durationMinutes,
     )
 
@@ -179,6 +184,7 @@ val ReleaseFields.asRelease: Release
         subgenres = subgenres,
         pageCount = pageCount,
         narrators = narrators,
+        narratorKeys = narratorKeys,
         durationMinutes = durationMinutes,
         described = described,
     )

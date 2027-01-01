@@ -173,6 +173,7 @@ val SeriesCatalogue.asSeries: BookSeries
         isAwaitingCatalogue = awaitingCatalogue,
         isAudio = audio,
         catalogedAt = parseISO8601(catalogedAt),
+        authorKey = authorKey,
     )
 
 val FollowedSeriesRow.asFollowed: FollowedSeries

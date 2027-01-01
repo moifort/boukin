@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.polyforms.shiori.features.authors.AuthorScreen
 import com.polyforms.shiori.features.authors.AuthorWorkScreen
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedEditionScreen
 import com.polyforms.shiori.features.discover.ReleaseFormat
@@ -26,8 +27,7 @@ import com.polyforms.shiori.shared.reportError
  * A release opened from a list, connected: pushed in the frame of the tap on `PendingReleasePage`,
  * the cover and title the list already had, while it looks the release up among the release
  * watches; then the page it opens in its place — the announced volume, the awaited edition, the
- * author's work, the narrator. An author's work or a narrator's page needs no lookup and is drawn at
- * once.
+ * author's work, the narrator's recording. A work or a recording needs no lookup and is drawn at once.
  */
 @Composable
 fun UpcomingReleaseScreen(release: UpcomingRelease, lookup: UpcomingReleaseDestination.Lookup = UpcomingReleaseDestination.Lookup.live) {
@@ -46,17 +46,23 @@ fun UpcomingReleaseScreen(release: UpcomingRelease, lookup: UpcomingReleaseDesti
     when (val destination = found) {
         is UpcomingReleaseDestination.Announced -> AnnouncedVolumeScreen(destination.volume.saga, destination.volume.volume)
         is UpcomingReleaseDestination.Awaited -> AwaitedEditionScreen(destination.edition) {}
-        is UpcomingReleaseDestination.Author -> AuthorScreen(destination.author.key, destination.author.name)
+        // Hearted from Découvrir, they may have no book in the library.
+        is UpcomingReleaseDestination.Author -> AuthorScreen(destination.author.key, destination.author.name, isOffered = true)
         is UpcomingReleaseDestination.Work -> AuthorWorkScreen(
             destination.work,
             ReleaseItem.AuthorWork(destination.author.key, destination.work.title, destination.work.format ?: ReleaseFormat.BOOK),
             destination.author.name,
         )
+        is UpcomingReleaseDestination.Recording -> AuthorWorkScreen(
+            destination.work,
+            ReleaseItem.NarratorWork(destination.narratorKey, destination.work.title),
+            destination.author,
+        )
         is UpcomingReleaseDestination.Narrator -> NarratorScreen(destination.narrator.key, destination.narrator.name)
         null -> {
             LaunchedEffect(release.id) { resolve() }
             Box(Modifier.fillMaxSize()) {
-                PendingReleasePage(release, phase) { resolve() }
+                OpensBookPeople { PendingReleasePage(release, phase) { resolve() } }
                 ScreenBar()
             }
         }

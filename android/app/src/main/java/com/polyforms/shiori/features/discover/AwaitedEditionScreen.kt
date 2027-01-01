@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
@@ -195,6 +196,7 @@ fun AwaitedEditionScreen(
         portrait.load(recommender?.accountName)
     }
     // Taken up again, the page that opened it may be gone: it stops the wait itself.
+    OpensBookPeople {
     PutsAway("awaited-${edition.id}", viewModel.shown, page = { AwaitedEditionScreen(edition, client, coverClient, viewModel, portrait) }) {
     AwaitedEditionPage(
         edition = viewModel.edition,
@@ -228,6 +230,7 @@ fun AwaitedEditionScreen(
             AwaitedEditionAction.EditRecommendation -> editsRecommendation = true
             is AwaitedEditionAction.OpenRecommender -> openRecommender(action.recommender.resolved(Recommender.friendsKept))
         }
+    }
     }
     }
     if (choosesCover) {

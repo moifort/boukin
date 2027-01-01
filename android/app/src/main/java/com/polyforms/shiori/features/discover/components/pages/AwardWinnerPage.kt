@@ -59,6 +59,7 @@ import com.polyforms.shiori.shared.components.molecules.GeneratingPillHost
 import com.polyforms.shiori.shared.components.molecules.OwnedCapsule
 import com.polyforms.shiori.shared.components.molecules.RowHeader
 import com.polyforms.shiori.shared.components.styles.Shiori
+import com.polyforms.shiori.shared.components.styles.heroInk
 import com.polyforms.shiori.shared.components.styles.plainClickable
 import com.polyforms.shiori.shared.platform.ScreenBar
 import kotlinx.coroutines.launch
@@ -133,7 +134,7 @@ fun AwardWinnerPage(
                 shown,
                 state = state,
                 stateTag = if (winner.watched && winner.state == AwaitedState.UNANNOUNCED) L("Pas annoncé") else null,
-                overTitle = winner.mentions.firstOrNull()?.let { mention -> { AwardLaurels(mention) } },
+                overTitle = winner.mentions.firstOrNull()?.let { mention -> { AwardLaurels(mention, ink = heroInk()) } },
                 status = if (isTurnedDown) HeroStatus.notInterested else null,
                 isSetAside = isTurnedDown,
             ) {

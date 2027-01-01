@@ -53,13 +53,28 @@ data class ReceivedRecommendation(
     val awaitableFormats: List<ReleaseFormat> = emptyList(),
     /** The formats it may be wished for in: its recording only once that recording exists, out or announced — the server's rule. */
     val wishableFormats: List<ReleaseFormat> = listOf(ReleaseFormat.BOOK),
+    /** The key of each author's page, in the order of `authors`. */
+    val authorKeys: List<String>? = null,
+    /** Who reads the recording, and the key of each one's page. */
+    val narrators: List<String>? = null,
+    val narratorKeys: List<String>? = null,
 ) {
     val avatar: AccountAvatar
         get() = avatarHero?.let { AccountAvatar.Hero(it) } ?: avatarColor?.let { AccountAvatar.Tinted(it) } ?: AccountAvatar.Initials
 
     /** Drawn as the Books tab draws a book, the "Audio" tag on a recording. */
     val cover: Book
-        get() = Book(id = "recommended-$id", title = title, authors = authors, format = format, coverURL = coverURL, status = ReadingStatus.TO_READ)
+        get() = Book(
+            id = "recommended-$id",
+            title = title,
+            authors = authors,
+            authorKeys = authorKeys,
+            format = format,
+            narrators = narrators ?: emptyList(),
+            narratorKeys = narratorKeys,
+            coverURL = coverURL,
+            status = ReadingStatus.TO_READ,
+        )
 
     companion object {
         /** Sophie's advice on Projet Dernière Chance, for previews. */
@@ -75,6 +90,7 @@ data class ReceivedRecommendation(
             format = BookFormat.BOOK,
             coverURL = "https://covers.openlibrary.org/b/isbn/9780593135204-L.jpg",
             awaitableFormats = listOf(ReleaseFormat.AUDIOBOOK),
+            authorKeys = listOf("andy-weir"),
         )
     }
 }
@@ -128,5 +144,8 @@ private val ReceivedRecommendationFields.asDomain: ReceivedRecommendation?
             wished = wished,
             awaitableFormats = awaitableFormats.mapNotNull { ReleaseFormat.of(it) },
             wishableFormats = wishableFormats.mapNotNull { ReleaseFormat.of(it) },
+            authorKeys = authorKeys,
+            narrators = narrators,
+            narratorKeys = narratorKeys,
         )
     }

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
@@ -141,6 +142,7 @@ fun SuggestionScreen(
         wasTurnedDown = isTurnedDown
     }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    OpensBookPeople {
     PutsAway(
         "suggestion-${suggestion.id}",
         viewModel.shown,
@@ -171,6 +173,7 @@ fun SuggestionScreen(
             is SuggestionAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is SuggestionAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     }
     }

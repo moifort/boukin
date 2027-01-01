@@ -59,11 +59,14 @@ import com.polyforms.shiori.features.home.HomeRelease
 import com.polyforms.shiori.features.home.HomePrompt
 import com.polyforms.shiori.features.home.components.organisms.BACKDROP_RISE
 import com.polyforms.shiori.features.listening.ListeningButtonState
+import com.polyforms.shiori.features.narrators.NarratorDestination
+import com.polyforms.shiori.shared.book.BookPerson
 import com.polyforms.shiori.shared.book.CoverBackdrop
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.requiredHeight
 import com.polyforms.shiori.features.home.components.organisms.HomeEmptyHero
+import com.polyforms.shiori.features.home.components.organisms.HomeEmptyWall
 import com.polyforms.shiori.features.home.components.organisms.HomeFiguresLine
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroCarousel
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
@@ -106,6 +109,8 @@ sealed interface HomeAction {
     /** A cover of "Liste d'envies": the wish's page. */
     data class OpenWish(val wish: Wish) : HomeAction
     data object ShowStatistics : HomeAction
+    /** The Découvrir tab, from « Prochaines sorties ». */
+    data object ShowNews : HomeAction
     data class FinishBook(val book: Book) : HomeAction
     data class RecordProgress(val book: Book) : HomeAction
     /** Stars given to the last book finished, from the hero's rating page. */
@@ -120,8 +125,10 @@ sealed interface HomeAction {
     /** An empty library's Goodreads import. */
     data object ImportGoodreads : HomeAction
     data class OpenRelease(val release: HomeRelease) : HomeAction
-    /** A release's author line: the author's page. */
+    /** A hero page's author line: the author's page. */
     data class OpenAuthor(val author: AuthorDestination) : HomeAction
+    /** A recording's « Lu par » line: the narrator's page. */
+    data class OpenNarrator(val narrator: NarratorDestination) : HomeAction
     data class OpenDiscovery(val suggestion: Suggestion) : HomeAction
     data class SeeRelease(val release: HomeRelease) : HomeAction
     data class UnseeRelease(val release: HomeRelease) : HomeAction
@@ -271,6 +278,8 @@ fun HomePage(
             refreshing = false
         }
     }, Modifier.fillMaxSize()) {
+        // Put while the page scrolls over it.
+        if (dashboard.libraryIsEmpty && items.isEmpty()) HomeEmptyWall()
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = pageEndRoom())) {
             if (onBareBackdrop) {
                 Box {
@@ -320,7 +329,14 @@ fun HomePage(
                         onTakeRecommendation = onTakeRecommendation,
                         onTakeRelease = onTakeRelease,
                         onDismissRecommendation = onDismissRecommendation,
-                        onOpenAuthor = { onAction(HomeAction.OpenAuthor(it)) },
+                        onOpenPerson = { person ->
+                            onAction(
+                                when (person) {
+                                    is BookPerson.Author -> HomeAction.OpenAuthor(AuthorDestination(person.person.key, person.person.name))
+                                    is BookPerson.Narrator -> HomeAction.OpenNarrator(NarratorDestination(person.person.key, person.person.name))
+                                },
+                            )
+                        },
                         backdropCover = dashboard.leadCoverURL,
                         discoveryMonth = month,
                         focus = heroFocus,
@@ -360,7 +376,7 @@ fun HomePage(
                     }
                 }
                 if (releases.isNotEmpty() && !dashboard.libraryIsEmpty) {
-                    Section(L("Prochaines sorties")) {
+                    Section(L("Prochaines sorties"), onTitle = { onAction(HomeAction.ShowNews) }) {
                         PosterRow(
                             releases.map { release ->
                                 PosterRowItem(releaseTile(release), release.posterLabel) { onAction(HomeAction.OpenRelease(release)) }

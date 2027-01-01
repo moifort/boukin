@@ -25,11 +25,22 @@ data class AnnexVolume(
     val author: String,
     /** The format a "+" takes it in: the saga's. */
     val format: BookFormat,
+    /** The key of the author's page. */
+    val authorKey: String? = null,
 ) {
     val id: String get() = volume.id
 
     /** Drawn as a book to have is. */
-    val book: Book get() = Book(id = "annex-$id", title = title, authors = listOf(author), format = format, coverURL = coverURL, status = ReadingStatus.TO_READ)
+    val book: Book
+        get() = Book(
+            id = "annex-$id",
+            title = title,
+            authors = listOf(author),
+            authorKeys = authorKey?.let { listOf(it) },
+            format = format,
+            coverURL = coverURL,
+            status = ReadingStatus.TO_READ,
+        )
 }
 
 /**

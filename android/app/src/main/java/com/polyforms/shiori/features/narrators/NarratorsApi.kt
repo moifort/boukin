@@ -91,6 +91,7 @@ val NarratorPageFields.asDomain: NarratorPage
                 },
                 author = recording.author,
                 format = com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK,
+                narrator = narrator.name,
             )
         },
     )

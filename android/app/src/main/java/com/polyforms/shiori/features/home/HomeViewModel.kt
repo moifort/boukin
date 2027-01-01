@@ -522,6 +522,7 @@ class HomeViewModel(
         val recentAwaited = awaited
             .filter { edition -> edition.state == AwaitedState.AVAILABLE && edition.date?.let { it.length == 10 && it >= since } == true }
             .map { HomeRelease.Awaited(it) }
+        // Newest first, so the ones kept are the latest out; the line itself reads oldest first.
         val recent = (recentVolumes + recentAwaited).sortedWith { a, b ->
             val byDate = (b.date ?: "").compareTo(a.date ?: "")
             if (byDate != 0) byDate else collator.compare(a.name, b.name)

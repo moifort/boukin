@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.authors
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.components.pages.UnownedBookStore
@@ -16,6 +17,7 @@ import com.polyforms.shiori.features.authors.components.pages.AuthorWorkPage
 import com.polyforms.shiori.features.book.BookDraft
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.DiscoverClient
+import com.polyforms.shiori.features.discover.Release
 import com.polyforms.shiori.features.discover.ReleaseDescriber
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.ReleaseItem
@@ -42,7 +44,7 @@ import com.polyforms.shiori.shared.reportError
  */
 class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, author: String, private val client: DiscoverClient) {
     val author: String = work.author ?: author
-    private val describer = ReleaseDescriber(work.release(author)) { client.describe(item) }
+    private val describer = ReleaseDescriber(work.release(author).naming(item)) { client.describe(item) }
 
     /** The work as the rail drew it, then as the server described it. */
     val releaseKey get() = describer.release.key
@@ -98,7 +100,8 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         val shown = shown
         return BookDraft(
             title = shown.title,
-            authors = listOf(author),
+            // Everybody its page named; else whose list it came from, when anybody is known.
+            authors = shown.authors.filter { it.isNotEmpty() }.ifEmpty { listOf(author).filter { it.isNotEmpty() } },
             format = selected,
             media = if (isAudio) emptyList() else BookDraft(shown.title).media,
             language = shown.language ?: work.language,
@@ -170,6 +173,13 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
     }
 }
 
+/** The work with the key of whose list offers it, known before the server describes it: its author's, or its narrator's. */
+private fun Release.naming(item: ReleaseItem): Release = when {
+    item is ReleaseItem.AuthorWork && authorKeys == null -> copy(authorKeys = listOf(item.authorKey))
+    item is ReleaseItem.NarratorWork && narratorKeys == null && narrators.size == 1 -> copy(narratorKeys = listOf(item.narratorKey))
+    else -> this
+}
+
 /**
  * A book an author's page offers to discover, or a recording a narrator's page does, connected:
  * opened from its « À découvrir » rail. Describes it as it opens; what the reader makes of it stays
@@ -195,6 +205,7 @@ fun AuthorWorkScreen(
     if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
         viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
     )
+    OpensBookPeople {
     PutsAway("work-$item", viewModel.shown, page = { AuthorWorkScreen(work, item, author, client, onChanged, viewModel) }) {
     AuthorWorkPage(
         onChooseCover = { pickingCover = true },
@@ -217,6 +228,7 @@ fun AuthorWorkScreen(
         onOpenSagaVolume = { viewModel.saga.open(ReleaseSaga.Destination.Volume(it), navigator) },
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
     )
+    }
     }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

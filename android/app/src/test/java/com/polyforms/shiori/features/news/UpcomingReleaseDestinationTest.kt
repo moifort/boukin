@@ -2,7 +2,11 @@ package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.discover.ReleaseFormat
+import com.polyforms.shiori.features.narrators.NarratorDestination
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.book.PersonDestination
+import com.polyforms.shiori.shared.book.authorDestinations
+import com.polyforms.shiori.shared.book.narratorDestinations
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -49,6 +53,57 @@ class UpcomingReleaseDestinationTest {
     @Test
     fun `a work with no title yet opens its author`() {
         assertEquals(UpcomingReleaseDestination.Author(author), UpcomingReleaseDestination.immediate(release(ReleaseSource.AUTHOR, null)))
+    }
+
+    private val recording = release(ReleaseSource.NARRATOR, "Fondation").copy(
+        id = "narrator~kneip~fondation",
+        format = BookFormat.AUDIOBOOK,
+        authors = listOf("Isaac Asimov"),
+        author = null,
+        narrator = "Frédéric Kneip",
+        authorKeys = listOf("isaac-asimov"),
+    )
+
+    @Test
+    fun `a narrator's recording opens on its own page, and its pill on the narrator`() {
+        val opened = UpcomingReleaseDestination.immediate(recording) as UpcomingReleaseDestination.Recording
+        assertEquals("Fondation", opened.work.title)
+        assertEquals(ReleaseFormat.AUDIOBOOK, opened.work.format)
+        assertEquals("kneip", opened.narratorKey)
+        assertEquals("Isaac Asimov", opened.author)
+        assertEquals(NarratorDestination("kneip", "Frédéric Kneip"), UpcomingReleaseDestination.narrator(recording))
+    }
+
+    @Test
+    fun `a recording announced without its title opens its narrator`() {
+        assertEquals(
+            UpcomingReleaseDestination.Narrator(NarratorDestination("kneip", "Frédéric Kneip")),
+            UpcomingReleaseDestination.immediate(recording.copy(title = null)),
+        )
+    }
+
+    /** The author's line of a recording opens whoever wrote it, held in the library or not. */
+    @Test
+    fun `a recording's page draws its people from the first frame`() {
+        val opened = UpcomingReleaseDestination.immediate(recording) as UpcomingReleaseDestination.Recording
+        for (book in listOf(recording.cover, opened.work.release(opened.author).book("opened"))) {
+            assertEquals(listOf(PersonDestination("isaac-asimov", "Isaac Asimov")), book.authorDestinations)
+            assertEquals(listOf(PersonDestination("kneip", "Frédéric Kneip")), book.narratorDestinations)
+        }
+    }
+
+    @Test
+    fun `an author's recording names everybody who reads it`() {
+        val announced = release(ReleaseSource.AUTHOR, "Platform Decay").copy(
+            format = BookFormat.AUDIOBOOK,
+            narrators = listOf("Matthieu Dahan", "Kelly Marot"),
+            narratorKeys = listOf("matthieu-dahan", "kelly-marot"),
+        )
+        val opened = UpcomingReleaseDestination.immediate(announced) as UpcomingReleaseDestination.Work
+        for (book in listOf(announced.cover, opened.work.release(opened.author.name).book("opened"))) {
+            assertEquals(listOf("martha-wells"), book.authorDestinations.map { it.key })
+            assertEquals(listOf("matthieu-dahan", "kelly-marot"), book.narratorDestinations.map { it.key })
+        }
     }
 
     @Test

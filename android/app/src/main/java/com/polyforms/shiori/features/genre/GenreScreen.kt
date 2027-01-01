@@ -9,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import com.polyforms.shiori.features.authors.AuthorWork
 import com.polyforms.shiori.features.authors.AuthorWorkScreen
 import com.polyforms.shiori.features.discover.AwardWinnerScreen
 import com.polyforms.shiori.features.discover.ReleaseItem
@@ -82,11 +81,9 @@ fun GenreScreen(genre: BookGenre, client: GenreClient = GenreClient.live, cards:
 /** A popular book on the page Découvrir opens it on. */
 @Composable
 private fun PopularBookScreen(pick: Suggestion) {
-    val release = pick.release
-    val author = pick.authors.firstOrNull()
     AuthorWorkScreen(
-        AuthorWork(pick.title, release.firstPublishedIn, pick.coverURL, release.language, release.series, author, pick.format),
+        pick.work,
         ReleaseItem.AcclaimedBook(requireNotNull(pick.chartKey), pick.format),
-        author.orEmpty(),
+        pick.authors.firstOrNull().orEmpty(),
     )
 }

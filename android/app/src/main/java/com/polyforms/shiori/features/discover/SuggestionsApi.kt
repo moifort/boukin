@@ -18,6 +18,8 @@ import com.polyforms.shiori.shared.L
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.ReleaseDateText
 import com.polyforms.shiori.shared.Showcase
+import com.polyforms.shiori.features.authors.AuthorWork
+import com.polyforms.shiori.features.authors.WorkPeople
 import com.polyforms.shiori.shared.SystemTint
 import com.polyforms.shiori.shared.asDomain
 import kotlinx.serialization.Serializable
@@ -66,6 +68,13 @@ data class Suggestion(
     val chartRating: com.polyforms.shiori.shared.CommunityRating? = null,
 ) : Discovery {
     override val wishableFormats: List<ReleaseFormat> get() = wishable ?: listOf(ReleaseFormat.BOOK)
+
+    /** A popular book as the page Découvrir opens it on takes it, with the people its list already names. */
+    val work: AuthorWork
+        get() = AuthorWork(
+            title, release.firstPublishedIn, coverURL, release.language, release.series, authors.firstOrNull(), format,
+            people = WorkPeople(authors, release.authorKeys, release.narrators, release.narratorKeys),
+        )
 
     /** A drawn story is taken as what it is, a manga as a manga, and has no recording to take. */
     override val takenFormats: List<BookFormat> get() = (drawnFormat ?: BookFormat.BOOK).takenAs
