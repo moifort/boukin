@@ -33,6 +33,24 @@ enum BookAPI {
         return data.bookPublicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }
     }
 
+    /// Where a book of the library is sold in its other format.
+    static func otherEdition(bookId: String) async throws -> OtherEdition? {
+        #if DEBUG
+        if Showcase.isOn { return nil }
+        #endif
+        let data = try await GraphQLHelpers.fetch(
+            GraphQLClient.shared.apollo,
+            query: ShioriGraphQL.BookOtherEditionQuery(id: bookId)
+        )
+        guard let edition = data.bookOtherEdition, let url = URL(string: edition.url) else { return nil }
+        // A store this build does not know draws no line.
+        switch edition.store.value {
+        case .audible: return OtherEdition(store: .audible, url: url, takesFormat: edition.takesFormat)
+        case .amazon: return OtherEdition(store: .amazon, url: url, takesFormat: edition.takesFormat)
+        case nil: return nil
+        }
+    }
+
     /// What readers make of any book, named by its title, first author and
     /// language — of a recording, Audible's listeners. Nil for a book with no
     /// title yet.

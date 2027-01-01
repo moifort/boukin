@@ -83,6 +83,8 @@ struct BookPage: View {
     /// What the reader's friends said of the story, set among the reader's
     /// own note at the foot of the page. Nobody until it arrives.
     var friendOpinions = FriendOpinions()
+    /// Where the book is sold in its other format: a line under its own store.
+    var otherEdition: OtherEdition? = nil
     /// What of the book is still on its way, drawn as placeholders where it
     /// will stand. Nil once the page holds everything.
     var completion: BookCompletion? = nil
@@ -468,7 +470,7 @@ struct BookPage: View {
                     FactGroup(tiles: dayTiles, columns: 3),
                     FactGroup(tiles: factTiles),
                 ],
-                links: book.storeFactLinks
+                links: book.storeFactLinks + [otherEdition?.factLink(isLiked: book.isLiked)].compactMap { $0 }
             )
         }
     }
@@ -802,6 +804,7 @@ extension BookPage {
         previewing book: Book, volumes: [SeriesStripItem] = [], isComposingNote: Bool = false,
         recommends: Bool = false, hasRecommended: Bool = false,
         friendOpinions: FriendOpinions = FriendOpinions(),
+        otherEdition: OtherEdition? = nil,
         recommenderAvatar: AccountAvatar? = nil,
         recommenderPortrait: URL? = nil,
         giverAvatar: AccountAvatar? = nil,
@@ -827,8 +830,15 @@ extension BookPage {
             onRecommendToFriend: recommends ? {} : nil,
             hasRecommended: hasRecommended,
             friendOpinions: friendOpinions,
+            otherEdition: otherEdition,
             completion: completion
         )
+    }
+}
+
+#Preview("Sold in audio too") {
+    NavigationStack {
+        BookPage(previewing: .previewPaper, otherEdition: .previewAudio)
     }
 }
 

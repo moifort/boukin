@@ -2158,6 +2158,15 @@ type EditionOffer {
   formats: [ReleaseFormat!]!
 }
 
+"""Who sells the other edition of a book."""
+enum EditionStore {
+  """Amazon, for a printed book."""
+  AMAZON
+
+  """Audible, for a recording."""
+  AUDIBLE
+}
+
 """
 What the account is entitled to, and what the App Store sold to get there.
 
@@ -5305,6 +5314,22 @@ type NotificationSettings {
   deviceCount: Int!
 }
 
+"""The other format a book of the library is sold in, and where."""
+type OtherEdition {
+  """Who sells it."""
+  store: EditionStore!
+
+  """
+  Whether the reader already holds a book in that format: the page then points the line out on a book they liked.
+  """
+  takesFormat: Boolean!
+
+  """
+  The recording's page on the Audible store of its language, or the book among amazon.fr’s, carrying the Associates tag on amazon.fr and audible.fr.
+  """
+  url: String!
+}
+
 """
 Page count of this edition, 1 to 20000. Absent when unknown — never zero, which would read as a real count of nothing. Example: 662.
 """
@@ -5582,6 +5607,11 @@ type Query {
   What the page of one of the reader’s own books offers to await in the app’s language. Null for a book that is not theirs.
   """
   bookEditionOffer(bookId: BookId!): EditionOffer
+
+  """
+  Where a book of the library is sold in its other format: the recording of a book on Audible, the printed book of a recording on Amazon. Looked up once for every reader in free catalogues. Asked by the page once open, so the page never waits on one. Null when nobody sells it, when the reader already holds it, on a drawn story, or when the book is not theirs.
+  """
+  bookOtherEdition(id: BookId!): OtherEdition
 
   """
   What readers make of a book of the library, for the line under its author: what its record holds, else looked up once — Goodreads’ search for its title and first author, Amazon’s when it rates no such book — and written on the record for good. Asked by the page once open, so the page never waits on a store. Null when the reader does not own the book, or no store rates it.

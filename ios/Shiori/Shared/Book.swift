@@ -911,3 +911,8 @@ struct FollowedSeries: Identifiable, Codable, Sendable {
         return ([openedFormat].compactMap { $0 } + volumes.map(\.format)).first(where: \.isDrawn) ?? .book
     }
 }
+
+extension Book {
+    /// Hearted or given four stars or more, as the server judges a book liked.
+    var isLiked: Bool { favorite || (rating ?? 0) >= 4 }
+}

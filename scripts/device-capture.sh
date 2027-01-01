@@ -72,7 +72,7 @@ screen_flag() {
       | demo-sync-done | demo-scan | placeholder-covers | shelf-checklist-hard | tip-statistics \
       | tip-author | tip-narrator | tip-series | tip-series-allowed | tip-listen | tip-long-press \
       | tip-await-audio-add | tip-await-audio | tip-await-translation | tip-report-error \
-      | tip-report-error-wish \
+      | tip-report-error-wish | tip-liked-audio | tip-liked-print \
       | tip-hide-scan | tip-hide-shelf | tip-hide-kindle | tip-hide-audible | tip-hide-goodreads)
       echo -showcase-screen ;;
     *) echo "error: unknown screen '$1' (home, library, news, friends, goodreads…)" >&2; exit 2 ;;

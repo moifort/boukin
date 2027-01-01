@@ -182,6 +182,18 @@ export namespace DiscoveryUseCase {
     narrator?: string,
   ) => audibleProductTitled(title, author, language, { narrator })
 
+  /** The recording a reader of the book may buy: the whole one, else its first
+   *  part when Audible sells it in several, unless the title is its saga's
+   *  (`isWholeTitle` false), whose "1" is another volume. Never one only
+   *  announced on `today`. Free. */
+  export const recordingToBuy = (
+    title: string,
+    author: string,
+    language: BookLanguage,
+    isWholeTitle: boolean,
+    today: string,
+  ) => audibleProductTitled(title, author, language, { orFirstPart: isWholeTitle, outOn: today })
+
   /** An author's recording a watch named without its ASIN, as Audible sells it
    *  under that title, kept on the watch once found. As the watch names it when
    *  Audible sells none or could not be asked. Free. */

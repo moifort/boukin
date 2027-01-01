@@ -196,6 +196,7 @@ struct BookScreen: View {
                     onRecommendToFriend: canRecommend(book) ? { openRecommendToFriend() } : nil,
                     hasRecommended: viewModel.hasRecommended,
                     friendOpinions: viewModel.friendOpinions,
+                    otherEdition: viewModel.otherEdition,
                     completion: viewModel.completion
                 )
                 .safeAreaInset(edge: .bottom) {
@@ -241,7 +242,7 @@ struct BookScreen: View {
         .discoveryTipUsed(.listen, when: player?.title != nil)
         .discoveryTipUsed(.awaitAudio, when: viewModel.offer.awaits(.awaitAudio))
         .discoveryTipUsed(.awaitTranslation, when: viewModel.offer.awaits(.awaitTranslation))
-        .discoveryTips([.listen, .awaitTranslation, .awaitAudio, .reportError])
+        .discoveryTips([.listen, .likedBookInAudio, .likedAudioInPrint, .awaitTranslation, .awaitAudio, .reportError])
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {
                 Task { await viewModel.stopAwaiting(edition) }
@@ -433,6 +434,7 @@ struct BookScreen: View {
         }
         .task { await viewModel.loadOffer() }
         .task { await viewModel.loadFriendOpinions() }
+        .task(id: viewModel.otherEditionSubject) { await viewModel.loadOtherEdition() }
         .task(id: viewModel.book?.recommendation?.recommenderName) {
             await portrait.load(name: viewModel.book?.recommendation?.recommenderName)
         }
@@ -459,6 +461,7 @@ struct BookScreen: View {
         .reloadsOnWideChange {
             await viewModel.refresh()
             await viewModel.loadOffer()
+            await viewModel.loadOtherEdition()
             await viewModel.refreshSagaVolumes()
         }
     }

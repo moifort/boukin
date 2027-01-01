@@ -68,6 +68,8 @@ final class BookViewModel {
     /// What the reader's friends said of the story, and the day of the
     /// reader's own note, for the conversation at the foot of the page.
     private(set) var friendOpinions = FriendOpinions()
+    /// Where the book is sold in its other format, once known.
+    private(set) var otherEdition: OtherEdition?
     /// An await refused, said in its own alert.
     var awaitFailed: String?
 
@@ -186,6 +188,26 @@ final class BookViewModel {
     func loadFriendOpinions() async {
         guard let fetched = try? await client.friendOpinions(bookId) else { return }
         withAnimation(.smooth) { friendOpinions = fetched }
+    }
+
+    /// What the other format is looked for from, once the record is whole.
+    var otherEditionSubject: OtherEdition.Subject? {
+        isPartial ? nil : book.map(OtherEdition.Subject.init)
+    }
+
+    /// The other format's line, after the book: the page draws without it, a
+    /// failure leaves it as it was, and an edition no longer offered takes it
+    /// away.
+    func loadOtherEdition() async {
+        guard let asked = otherEditionSubject else { return }
+        do {
+            let fetched = try await client.otherEdition(bookId)
+            // An answer about the book as it was is another book's.
+            guard asked == otherEditionSubject else { return }
+            withAnimation(.smooth) { otherEdition = fetched }
+        } catch {
+            _ = reportError(error)
+        }
     }
 
     /// Describes a book added from a shelf photo, the first time its page

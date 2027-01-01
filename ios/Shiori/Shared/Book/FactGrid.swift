@@ -53,6 +53,11 @@ struct FactLink: Identifiable {
     /// The service's logo in the asset catalogue, as a template image.
     let logo: String
     let url: URL
+    /// The first-time bubble about the line: opened once, the line has taught
+    /// what it says.
+    var tip: DiscoveryTip?
+    /// Whether that bubble may point at it: it is true of this book.
+    var pointsTip = false
 }
 
 /// Tiles laid out so many to a row: two for a book's facts, three for the
@@ -103,7 +108,7 @@ struct FactGrid: View {
             }
             ForEach(links) { link in
                 GridRow {
-                    linkCell(link).gridCellColumns(span)
+                    FactLinkCell(link: link).gridCellColumns(span)
                 }
             }
         }
@@ -187,31 +192,6 @@ struct FactGrid: View {
         }
     }
 
-    private func linkCell(_ link: FactLink) -> some View {
-        Link(destination: link.url) {
-            HStack(spacing: 12) {
-                // One box for both marks, wide enough for Amazon's smile
-                // and tall enough for Audible's book.
-                ServiceLogo(name: link.logo, width: 30, height: 22)
-                    .foregroundStyle(.primary)
-                Text(link.title)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.up.right")
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(.tertiary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(Color(.secondarySystemGroupedBackground))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("book-store-link-\(link.id)")
-    }
-
     @ViewBuilder
     private func value(_ tile: FactTile) -> some View {
         if tile.isPending {
@@ -246,6 +226,54 @@ struct FactGrid: View {
                     .foregroundStyle(.tertiary)
             }
         }
+    }
+}
+
+private struct FactLinkCell: View {
+    let link: FactLink
+
+    /// The line came on screen whole, and did not leave it since: its bubble
+    /// may come. Under the fold, it would spend its day unseen.
+    @State private var isSeen = false
+    @State private var wasOpened = false
+
+    private var tips: [DiscoveryTip] { link.pointsTip ? [link.tip].compactMap { $0 } : [] }
+
+    var body: some View {
+        Link(destination: link.url) {
+            HStack(spacing: 12) {
+                // One box for both marks, wide enough for Amazon's smile
+                // and tall enough for Audible's book.
+                ServiceLogo(name: link.logo, width: 30, height: 22)
+                    .foregroundStyle(.primary)
+                Text(link.title)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color(.secondarySystemGroupedBackground))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .environment(\.openURL, OpenURLAction { _ in
+            wasOpened = true
+            return .systemAction
+        })
+        .onScrollVisibilityChange(threshold: 0.95) { if $0 { isSeen = true } }
+        .onScrollVisibilityChange(threshold: 0.05) { if !$0 { isSeen = false } }
+        .discoveryTipTarget(isSeen ? tips : [])
+        .background {
+            if let tip = link.tip {
+                Color.clear.discoveryTipUsed(tip, when: wasOpened)
+            }
+        }
+        .accessibilityIdentifier("book-store-link-\(link.id)")
     }
 }
 

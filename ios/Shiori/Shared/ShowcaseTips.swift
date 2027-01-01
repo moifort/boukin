@@ -10,6 +10,7 @@ struct ShowcaseTips: View {
         "tip-author", "tip-narrator", "tip-series", "tip-series-allowed", "tip-listen", "tip-long-press",
         "tip-statistics",
         "tip-await-audio-add", "tip-await-audio", "tip-await-translation", "tip-report-error", "tip-report-error-wish",
+        "tip-liked-audio", "tip-liked-print",
         "tip-hide-scan", "tip-hide-shelf", "tip-hide-kindle", "tip-hide-audible", "tip-hide-goodreads",
     ]
 
@@ -40,7 +41,15 @@ struct ShowcaseTips: View {
             }
         }
         .environment(player)
-        .environment(\.discoveryTips, name == "tip-series-allowed" ? .capturedAllowed : .captured)
+        .environment(\.discoveryTips, tips)
+    }
+
+    private var tips: DiscoveryTips {
+        switch name {
+        case "tip-series-allowed": .capturedAllowed
+        case "tip-liked-audio", "tip-liked-print": .capturedUnderTheFold
+        default: .captured
+        }
     }
 
     @ViewBuilder private var page: some View {
@@ -87,6 +96,11 @@ struct ShowcaseTips: View {
                 wish: Wish.previews[0], client: .preview, discover: .preview, coverClient: .preview,
                 influencers: .preview
             )
+        // Under the fold: the bubble comes once the page is scrolled to the line.
+        case "tip-liked-audio":
+            BookScreen(bookId: "dungeon-crawler-carl-5", client: Self.client(offering: [], other: .previewAudio))
+        case "tip-liked-print":
+            BookScreen(bookId: "cantos-hyperion-3", client: Self.client(offering: [], other: .previewPrint))
         case "tip-await-translation":
             BookScreen(bookId: "dungeon-crawler-carl-5", client: Self.client(offering: [.book, .audiobook]))
         default:
@@ -94,9 +108,19 @@ struct ShowcaseTips: View {
         }
     }
 
-    private static func client(offering formats: [ReleaseFormat]) -> BookClient {
+    private static func client(offering formats: [ReleaseFormat], other: OtherEdition? = nil) -> BookClient {
         var client = BookClient.live
         client.offer = { _ in EditionOffer(formats: formats) }
+        client.otherEdition = { _ in other }
+        // Its bubble comes on a book liked alone.
+        if other != nil {
+            let read = client.book
+            client.book = { id in
+                var book = try await read(id)
+                book?.favorite = true
+                return book
+            }
+        }
         return client
     }
 }

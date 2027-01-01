@@ -19,7 +19,7 @@ import type { ReleaseDate as ReleaseDateType } from '~/domain/series/types'
 import { authorsAmongCredits } from '~/domain/shared/author-credit'
 import { plainTextOf } from '~/domain/shared/plain-text'
 import { AudibleAsin, AuthorName, BookTitle } from '~/domain/shared/primitives'
-import { daysFromRelease, SAME_RELEASE_DAYS } from '~/domain/shared/release-date'
+import { daysFromRelease, isUpcoming, SAME_RELEASE_DAYS } from '~/domain/shared/release-date'
 import { withoutEditionMention } from '~/domain/shared/saga-title'
 import type { BookTitle as BookTitleType } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
@@ -140,14 +140,21 @@ export const audibleProductTitled = async (
   )
   if (answer === 'unreachable') return answer
   const expected = AUDIBLE_LANGUAGES[language]
-  const { narrator, announcedFor } = reading
+  const { narrator, announcedFor, orFirstPart, outOn } = reading
+  const wanted = slugify(withoutEditionMention(title))
+  const isFirstPart = (named: string) =>
+    orFirstPart === true &&
+    named.startsWith(`${wanted}-`) &&
+    FIRST_PART.test(named.slice(wanted.length + 1))
   const [first] = (answer.products ?? [])
     .filter(
       (product) =>
         !isPlaceholder(product) &&
+        !(outOn && isUpcoming(product.release_date, outOn)) &&
         (!expected || product.language === expected) &&
-        slugify(withoutEditionMention(product.title ?? '')) ===
-          slugify(withoutEditionMention(title)) &&
+        [slugify(withoutEditionMention(product.title ?? ''))].some(
+          (named) => named === wanted || isFirstPart(named),
+        ) &&
         authorsAmongCredits(creditedNames(product.authors)).some(
           (name) => slugify(name) === slugify(author),
         ) &&
@@ -181,9 +188,12 @@ export const audibleProductTitled = async (
     )
     .sort(
       (left, right) =>
+        // The book read whole, before its first part.
+        Number(slugify(left.title) !== wanted) - Number(slugify(right.title) !== wanted) ||
         (announcedFor
           ? distanceTo(announcedFor, left.releaseDate) - distanceTo(announcedFor, right.releaseDate)
-          : 0) || (left.releaseDate ?? '9999').localeCompare(right.releaseDate ?? '9999'),
+          : 0) ||
+        (left.releaseDate ?? '9999').localeCompare(right.releaseDate ?? '9999'),
     )
   return first ?? 'unknown'
 }
@@ -196,7 +206,18 @@ type WantedReading = {
   /** The day, month or year it was announced for: the reading out nearest to
    *  it, and never one out long before or after. */
   announcedFor?: string
+  /** Whether the first part will do for a book recorded in several: "Le Nom du
+   *  Vent 1", "La Peur du Sage - Première partie". Never for a title its saga
+   *  shares, whose "1" is another volume. */
+  orFirstPart?: boolean
+  /** A day: what is only announced by then is left out, so a new reading to
+   *  come never hides the one on sale. */
+  outOn?: string
 }
+
+/** What follows a title on the first part of its recording, as a slug:
+ *  "1", "premiere-partie", "livre-premier-et-livre-second". */
+const FIRST_PART = /^(1|(1re|premiere)-partie|partie-1|livre-premier(-.+)?|part-(1|one))$/
 
 const distanceTo = (announcedFor: string, releaseDate: string | undefined) =>
   releaseDate ? daysFromRelease(releaseDate, announcedFor) : Number.POSITIVE_INFINITY

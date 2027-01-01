@@ -85,6 +85,7 @@ const shared = new Set([
   'narrator-watches',
   'narrator-watches-index',
   'narrators',
+  'other-editions',
   'public-ratings',
   'release-descriptions',
   'release-keys',

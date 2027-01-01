@@ -853,7 +853,7 @@ export const awaitedByAuthorOf = (
 
 /** The Audible store that sells the recordings of each language, for a reader
  *  with no Audible account to take the store from. */
-const AUDIBLE_DOMAINS: Partial<Record<BookLanguage, string>> = {
+export const AUDIBLE_DOMAINS: Partial<Record<BookLanguage, string>> = {
   fr: 'audible.fr',
   en: 'audible.com',
   de: 'audible.de',

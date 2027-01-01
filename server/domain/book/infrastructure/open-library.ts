@@ -151,7 +151,16 @@ type WorkAnswer = {
  *  ranks them. For a book known by title, author and language alone, whose
  *  match the caller checks rather than trusts. Never throws. */
 export const openLibraryWorksOf = async (book: PrintedBook): Promise<OpenLibraryWork[]> => {
-  if (hasTimedOut('open-library-search')) return []
+  const works = await openLibraryWorksAsked(book)
+  return works === 'unreachable' ? [] : works
+}
+
+/** The same works, `unreachable` when Open Library did not answer: for a
+ *  caller that keeps « there is none » and must not keep a silence as one. */
+export const openLibraryWorksAsked = async (
+  book: PrintedBook,
+): Promise<OpenLibraryWork[] | 'unreachable'> => {
+  if (hasTimedOut('open-library-search')) return 'unreachable'
   const title = book.volume ? `${book.title} ${book.volume}` : book.title
   try {
     const answer = await searchOpenLibrary<WorkAnswer>(
@@ -185,7 +194,7 @@ export const openLibraryWorksOf = async (book: PrintedBook): Promise<OpenLibrary
       if (isThrottled(error)) rememberThrottling('open-library-search')
       logger.warn('Open Library work search failed', { error, typed: { title: book.title } })
     }
-    return []
+    return 'unreachable'
   }
 }
 

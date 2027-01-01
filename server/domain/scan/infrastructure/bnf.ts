@@ -49,8 +49,17 @@ const sruUrlOf = (query: string) =>
   })}`
 
 export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEdition[]> => {
+  const editions = await bnfEditionsAsked(book)
+  return editions === 'unreachable' ? [] : editions
+}
+
+/** The same editions, `unreachable` when the catalogue did not answer: for a
+ *  caller that keeps « there is none » and must not keep a silence as one. */
+export const bnfEditionsAsked = async (
+  book: CataloguedBook,
+): Promise<LibraryEdition[] | 'unreachable'> => {
   // One lookup asks up to three times: to describe the book, for its ISBN, for its cover.
-  if (hasTimedOut('bnf')) return []
+  if (hasTimedOut('bnf')) return 'unreachable'
   const words = `${book.title}${book.volume !== undefined ? ` ${book.volume}` : ''}`
   const query = `bib.title all "${cqlWords(words)}" and bib.author all "${cqlWords(surnameOf(book.author))}"`
   try {
@@ -58,7 +67,7 @@ export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEditio
     if (response.status === 429) rememberThrottling('bnf')
     if (!response.ok) {
       logger.warn('BnF lookup failed', { status: response.status, typed: { title: book.title } })
-      return []
+      return 'unreachable'
     }
     return editionsIn(await response.text())
   } catch (error) {
@@ -67,7 +76,7 @@ export const bnfEditionsOf = async (book: CataloguedBook): Promise<LibraryEditio
       rememberTimeout('bnf')
       logger.info('BnF lookup timed out', { typed: { title: book.title } })
     } else logger.warn('BnF lookup failed', { error, typed: { title: book.title } })
-    return []
+    return 'unreachable'
   }
 }
 

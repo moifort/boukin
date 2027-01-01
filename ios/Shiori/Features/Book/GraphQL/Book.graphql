@@ -246,6 +246,16 @@ query BookPublicRating($id: BookId!) {
   }
 }
 
+# Where a book of the library is sold in its other format: asked by its page
+# once open.
+query BookOtherEdition($id: BookId!) {
+  bookOtherEdition(id: $id) {
+    store
+    url
+    takesFormat
+  }
+}
+
 # What readers make of any book, named rather than owned: a wish, a
 # suggestion, a friend's book. A recording asks Audible's listeners. When
 # `releaseKey` is passed, the rating found is also written onto that release.

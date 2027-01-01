@@ -38,6 +38,8 @@ struct BookClient: Sendable {
     /// The same row with the saga's catalogue built when nobody had: one
     /// grounded model call, paid once for every reader. None by default.
     var cataloguedSagaVolumes: @Sendable (_ seriesId: String, BookLanguage?, SeriesProposal?) async throws -> [SeriesStripItem] = { _, _, _ in [] }
+    /// Where the book is sold in its other format. None by default.
+    var otherEdition: @Sendable (_ bookId: String) async throws -> OtherEdition? = { _ in nil }
     /// The reader's friends, whom a book read may be recommended to. None by
     /// What the reader's friends said of the story. Nobody by default: a
     /// test or a preview that does not care draws the page without them.
@@ -74,6 +76,7 @@ extension BookClient {
         stopAwaiting: { try await AwaitedAPI.stop(id: $0) },
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
         cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) },
+        otherEdition: { try await BookAPI.otherEdition(bookId: $0) },
         friendOpinions: { try await BookAPI.friendOpinions(bookId: $0) },
         friends: { try await FriendsAPI.friends() },
         recommendedTo: { try await RecommendationAPI.recommendedTo(bookId: $0) },

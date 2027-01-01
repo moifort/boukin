@@ -376,6 +376,47 @@ struct BookViewModelTests {
         #expect(viewModel.offer.awaited.isEmpty)
     }
 
+    @Test func theOtherEditionStaysWhenAskingFailsAndLeavesOnceNotSold() async {
+        let answers = OtherEditionAnswers([.success(.previewAudio), .failure(Boom()), .success(nil)])
+        var client = BookClient.preview
+        client.otherEdition = { _ in try await answers.next() }
+        let viewModel = BookViewModel(bookId: "preview", client: client, caching: false)
+
+        await viewModel.loadOtherEdition()
+        #expect(viewModel.otherEdition == nil, "nothing is asked before the book is known")
+
+        await viewModel.load()
+        await viewModel.loadOtherEdition()
+        #expect(viewModel.otherEdition == .previewAudio)
+
+        await viewModel.loadOtherEdition()
+        #expect(viewModel.otherEdition == .previewAudio)
+
+        await viewModel.loadOtherEdition()
+        #expect(viewModel.otherEdition == nil)
+    }
+
+    @Test func theOtherEditionIsPointedOutOnABookLikedToWhoTakesThatFormat() {
+        #expect(OtherEdition.previewAudio.factLink(isLiked: true).pointsTip)
+        #expect(!OtherEdition.previewAudio.factLink(isLiked: false).pointsTip)
+        var plain = OtherEdition.previewPrint
+        plain.takesFormat = false
+        #expect(!plain.factLink(isLiked: true).pointsTip)
+        #expect(plain.factLink(isLiked: true).tip == .likedAudioInPrint)
+    }
+
+    @Test func aBookIsLikedWithAHeartOrFourStars() {
+        var book = Book.preview
+        book.favorite = false
+        book.rating = 3.5
+        #expect(!book.isLiked)
+        book.rating = 4
+        #expect(book.isLiked)
+        book.rating = nil
+        book.favorite = true
+        #expect(book.isLiked)
+    }
+
     @Test func refusedAwaitIsTakenBackAndSaid() async {
         var client = BookClient.preview
         client.awaitEdition = { _, _ in throw Boom() }
@@ -395,4 +436,11 @@ struct BookViewModelTests {
 private actor Sent {
     private(set) var urls: [URL?] = []
     func record(_ url: URL?) { urls.append(url) }
+}
+
+/// The other edition as the server answers it, call after call.
+private actor OtherEditionAnswers {
+    private var answers: [Result<OtherEdition?, any Error>]
+    init(_ answers: [Result<OtherEdition?, any Error>]) { self.answers = answers }
+    func next() throws -> OtherEdition? { try answers.removeFirst().get() }
 }

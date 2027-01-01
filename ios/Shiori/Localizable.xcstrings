@@ -21909,6 +21909,22 @@
         }
       }
     },
+    "Voir sur Audible" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View on Audible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir sur Audible"
+          }
+        }
+      }
+    },
     "Vos achats et vos lectures arrivent chaque nuit, sans rien faire." : {
       "localizations" : {
         "en" : {
@@ -22641,6 +22657,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous"
+          }
+        }
+      }
+    },
+    "Vous allez sûrement aimer le livre !" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll probably love the book!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous allez sûrement aimer le livre !"
+          }
+        }
+      }
+    },
+    "Vous allez sûrement aimer le livre audio !" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You'll probably love the audiobook!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous allez sûrement aimer le livre audio !"
+          }
+        }
+      }
+    },
+    "Vous avez aimé le livre" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You loved the book"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez aimé le livre"
+          }
+        }
+      }
+    },
+    "Vous avez aimé le livre audio" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You loved the audiobook"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez aimé le livre audio"
           }
         }
       }

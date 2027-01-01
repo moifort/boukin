@@ -29,6 +29,10 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     case hideImported
     /// The menu of a book's page, whoever holds it: « Signaler une erreur ».
     case reportError
+    /// « Voir sur Audible », on a book the reader liked, who listens to some.
+    case likedBookInAudio
+    /// « Voir sur Amazon », on a recording they liked, who reads some.
+    case likedAudioInPrint
 
     /// What "Compris" is remembered under: the two audio bubbles say one
     /// thing from two buttons, and one "Compris" settles both.
@@ -49,6 +53,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .awaitAudioToAdd, .awaitAudio, .awaitTranslation: "binoculars"
         case .hideScanned, .hideImported: "lock"
         case .reportError: "exclamationmark.bubble"
+        case .likedBookInAudio: "headphones"
+        case .likedAudioInPrint: "book"
         }
     }
 
@@ -65,6 +71,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .awaitTranslation: "Pas encore en français ?"
         case .hideScanned, .hideImported: "Ne pas partager"
         case .reportError: "Une erreur sur la fiche ?"
+        case .likedBookInAudio: "Vous avez aimé le livre"
+        case .likedAudioInPrint: "Vous avez aimé le livre audio"
         }
     }
 
@@ -82,6 +90,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .hideScanned: "Coché en tête du menu, il cache aux amis le livre ajouté."
         case .hideImported: "Un cadenas fermé cache le livre aux amis. Le menu les ferme tous."
         case .reportError: "Couverture, résumé, série… Signalée depuis le menu, elle sera résolue dans les 24 heures."
+        case .likedBookInAudio: "Vous allez sûrement aimer le livre audio !"
+        case .likedAudioInPrint: "Vous allez sûrement aimer le livre !"
         }
     }
 
@@ -90,7 +100,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var endsInAnAlert: Bool {
         switch self {
         case .series, .awaitAudioToAdd, .awaitAudio, .awaitTranslation: true
-        case .author, .narrator, .listen, .longPress, .statistics, .hideScanned, .hideImported, .reportError: false
+        case .author, .narrator, .listen, .longPress, .statistics, .hideScanned, .hideImported, .reportError,
+             .likedBookInAudio, .likedAudioInPrint: false
         }
     }
 
@@ -102,7 +113,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var isInBar: Bool {
         switch self {
         case .author, .narrator, .awaitAudio, .awaitTranslation, .reportError: true
-        case .series, .listen, .longPress, .statistics, .awaitAudioToAdd, .hideScanned, .hideImported: false
+        case .series, .listen, .longPress, .statistics, .awaitAudioToAdd, .hideScanned, .hideImported,
+             .likedBookInAudio, .likedAudioInPrint: false
         }
     }
 }
@@ -242,6 +254,14 @@ final class DiscoveryTips {
     static let captured = DiscoveryTips(defaults: nil, delay: .zero, mayAskForAlerts: { true })
     /// The same with the alerts allowed already.
     static let capturedAllowed = DiscoveryTips(defaults: nil, delay: .zero)
+    /// For a bubble under the fold: those of the page's head understood, or
+    /// one of them would come first.
+    static let capturedUnderTheFold: DiscoveryTips = {
+        let tips = DiscoveryTips(defaults: nil, delay: .zero)
+        tips.understand(.listen)
+        tips.understand(.reportError)
+        return tips
+    }()
     #endif
 }
 
@@ -266,6 +286,8 @@ final class DiscoveryTipAnchor {
 
     func place(_ tip: DiscoveryTip, at frame: CGRect?) {
         if frames[tip] != frame { frames[tip] = frame }
+        // True again: it may be withdrawn again.
+        if withdrawn == tip, frame != nil { withdrawn = nil }
         if let frame, !frame.isEmpty {
             if !present.contains(tip) { present.insert(tip) }
         } else if present.contains(tip) {

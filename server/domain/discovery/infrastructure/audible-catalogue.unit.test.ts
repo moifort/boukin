@@ -46,6 +46,27 @@ afterEach(() => {
   ;(globalThis.fetch as unknown as { mockRestore?: () => void }).mockRestore?.()
 })
 
+describe('a recording sold in parts', () => {
+  const asked = async (title: string, orFirstPart: boolean) => {
+    storesAnswer({ fr: { search: [neuromancien('B000000001', { title })] } })
+    const found = await audibleProductTitled('Neuromancien', 'William Gibson', 'fr', {
+      orFirstPart,
+    })
+    return typeof found !== 'string'
+  }
+
+  test.each([
+    ['Neuromancien 1', true],
+    ['Neuromancien - Première partie', true],
+    ['Neuromancien - Livre premier et livre second', true],
+    ['Neuromancien - Seconde partie', false],
+    ['Neuromancien 12', false],
+  ])('%s', async (title, isFirst) => {
+    expect(await asked(title, true)).toBe(isFirst)
+    expect(await asked(title, false)).toBe(false)
+  })
+})
+
 describe('audibleProductTitled', () => {
   const read = (asin: string, releaseDate: string, narrator: string, extra = {}) => ({
     asin,

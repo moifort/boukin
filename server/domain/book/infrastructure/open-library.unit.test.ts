@@ -4,6 +4,7 @@ import {
   openLibraryCoverByTitle,
   openLibraryCoverOf,
   openLibraryIsbnsOf,
+  openLibraryWorksAsked,
   openLibraryWorksOf,
 } from '~/domain/book/infrastructure/open-library'
 import { Isbn13 } from '~/domain/book/primitives'
@@ -149,5 +150,12 @@ describe('a slow Open Library search', () => {
 
     expect(requests).toHaveLength(asked)
     expect(reports).toHaveBeenCalledTimes(asked)
+  })
+
+  test('is no empty answer', async () => {
+    openLibraryAnswers(503)
+    expect(
+      await openLibraryWorksAsked({ title: 'Dune', author: 'Frank Herbert', language: 'en' }),
+    ).toBe('unreachable')
   })
 })

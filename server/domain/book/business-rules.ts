@@ -1140,7 +1140,7 @@ export const lastAddedOf = <Added extends Pick<Book, 'addedAt'>>(
  *  Spanish counts Latin America's groups beside Spain's, and Serbian
  *  Montenegro's beside Serbia's: a Serbian shelf found no cover at all while its
  *  language had no group (2026-12-11). */
-const ISBN_GROUPS: Partial<Record<BookLanguage, string[]>> = {
+export const ISBN_GROUPS: Partial<Record<BookLanguage, string[]>> = {
   fr: ['9782', '97910'],
   en: ['9780', '9781', '9798'],
   de: ['9783'],

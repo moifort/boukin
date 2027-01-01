@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test'
 import * as Sentry from '@sentry/bun'
 import {
+  bnfEditionsAsked,
   bnfEditionsOf,
   editionsIn,
   isbn13Of,
@@ -367,4 +368,21 @@ describe('reading the French translations of a book', () => {
     )
     expect(translationsIn(answer(recording), 'The Forever War')).toEqual([])
   })
+})
+
+test('a catalogue that does not answer is no empty catalogue', async () => {
+  const resolver = spyOn(dnsOverHttps, 'addressFromCloudflare').mockResolvedValue(undefined)
+  const fetched = spyOn(globalThis, 'fetch').mockImplementation(
+    (async () => new Response('', { status: 429 })) as unknown as typeof fetch,
+  )
+  const book = { title: 'Dune', author: 'Frank Herbert' }
+
+  await withTimeoutsRemembered(async () => {
+    expect(await bnfEditionsAsked(book)).toBe('unreachable')
+    expect(await bnfEditionsAsked(book)).toBe('unreachable')
+  })
+
+  expect(fetched).toHaveBeenCalledTimes(1)
+  fetched.mockRestore()
+  resolver.mockRestore()
 })
