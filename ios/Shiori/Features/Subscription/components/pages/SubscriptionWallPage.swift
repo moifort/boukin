@@ -36,7 +36,12 @@ struct SubscriptionWallPage: View {
                 header
                 promise
                 offersView
-                if kind == .lapsed {
+                switch kind {
+                // The terms follow the price in the page: held at the foot with the button,
+                // they are drawn over it on a screen too short for both.
+                case .trial:
+                    legal
+                case .lapsed:
                     VStack(spacing: 14) {
                         action
                         legal
@@ -47,17 +52,15 @@ struct SubscriptionWallPage: View {
             .readableColumn()
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom) {
-            // The free month sits in the onboarding as its other pages do: the
-            // terms, then the button, held at the foot of the screen.
+        .safeAreaBar(edge: .bottom) {
+            // The free month sits in the onboarding as its other pages do: the button is held
+            // at the foot of the screen, and what scrolls under it is blurred.
             if kind == .trial {
-                VStack(spacing: 14) {
-                    legal
-                    action
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 8)
-                .readableColumn()
+                action
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 8)
+                    .readableColumn()
             }
         }
     }
