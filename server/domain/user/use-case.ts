@@ -17,6 +17,7 @@ import { GoodreadsCommand } from '~/domain/goodreads/command'
 import { InfluencerCommand } from '~/domain/influencer/command'
 import { KindleCommand } from '~/domain/kindle/command'
 import { KindleQuery } from '~/domain/kindle/query'
+import { KnownStoryCommand } from '~/domain/known-story/command'
 import { NarratorCommand } from '~/domain/narrator/command'
 import { NotificationCommand } from '~/domain/notification/command'
 import { QuotaCommand } from '~/domain/quota/command'
@@ -157,6 +158,7 @@ export namespace UserUseCase {
       AwardCommand.deleteAllForUser(userId),
       AcclaimedCommand.deleteAllForUser(userId),
       SuggestionCommand.deleteAllForUser(userId),
+      KnownStoryCommand.deleteAllForUser(userId),
       InfluencerCommand.deleteAllForUser(userId),
     ])
     await Promise.all([

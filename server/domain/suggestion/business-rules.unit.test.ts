@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { EditionWatch } from '~/domain/awaited-edition/types'
 import type { Book, BookId, CoverUrl, StarRating } from '~/domain/book/types'
+import type { KnownStory } from '~/domain/known-story/types'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import { seriesIdOf } from '~/domain/series/primitives'
 import type { ReleaseDate, SagaKey, SeriesName } from '~/domain/series/types'
@@ -160,6 +161,41 @@ describe('statusOf', () => {
       ),
     ).toBe('searching')
     expect(statusOf({ month: '2026-10', language: 'fr' }, now, 'en')).toBe('ready')
+  })
+})
+
+describe('the stories known, in the digest', () => {
+  const known = (title: string, liked?: boolean) =>
+    ({
+      title,
+      authors: ['Hugh Howey'],
+      how: 'watched',
+      ...(liked === undefined ? {} : { liked }),
+      knownAt: new Date('2027-01-01'),
+    }) as unknown as KnownStory
+
+  test('tell a taste by what the reader made of them on a screen', () => {
+    const digest = tasteDigestOf([], [], [], [known('Silo', true), known('Dune', false)])
+
+    const [liked, disliked] = digest.split('\n\n')
+    expect(liked).toContain('histoire aimée')
+    expect(liked).toContain('« Silo » — Hugh Howey')
+    expect(disliked).toContain('histoire pas aimée')
+    expect(disliked).toContain('« Dune »')
+  })
+
+  test('leave the word to the book once it is shelved', () => {
+    const shelf = [book('Silo', 'Hugh Howey', { rating: 5 })]
+    const digest = tasteDigestOf(shelf, [], [], [known('Silo', false)])
+
+    expect(digest.match(/« Silo »/g)).toHaveLength(1)
+    expect(digest).not.toContain('histoire pas aimée')
+  })
+
+  test('make no digest alone when nothing was said of them', () => {
+    expect(tasteDigestOf([], [], [], [known('Silo')])).toBe('')
+    const shelf = [book('Ubik', 'Philip K. Dick', { rating: 5 })]
+    expect(tasteDigestOf(shelf, [], [], [known('Silo')])).toContain('« Silo »')
   })
 })
 

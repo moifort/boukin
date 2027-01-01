@@ -32,8 +32,10 @@ mock.module('~/system/apns', () => ({
 
 const { FriendshipCommand } = await import('~/domain/friendship/command')
 const { FriendshipUseCase } = await import('~/domain/friendship/use-case')
+const { KnownStoryCommand } = await import('~/domain/known-story/command')
 const { NotificationCommand } = await import('~/domain/notification/command')
 const { DeviceToken } = await import('~/domain/notification/primitives')
+const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 
 const reader = 'reader' as UserId
 const friend = 'friend' as UserId
@@ -82,7 +84,7 @@ beforeEach(() => {
 describe('the friends’ hearts, asked for together', () => {
   /** The dashboard's news and Découvrir's shelf, each as its own request.
    *  Each scans the friendships and the reader's library — one document and
-   *  two — and reads the friend's projection of their hearts; the first one
+   *  two —, the shelf their known stories too, and reads the friend's projection of their hearts; the first one
    *  finds none and builds it from the friend's shelf and saga opinions —
    *  three documents and none. */
   const favorites = () => FriendshipUseCase.recentFavorites(reader, now)
@@ -96,7 +98,7 @@ describe('the friends’ hearts, asked for together', () => {
     await inConcurrentFakeRequests([recommendations])
 
     expect(hearts).toHaveLength(1)
-    expect(fake.queryReads - before.queries).toBe(2 + 2 + 2)
+    expect(fake.queryReads - before.queries).toBe(2 + 2 + 3)
     expect(fake.queriedDocs - before.docs).toBe(1 + 2 + 3 + (1 + 2))
   })
 
@@ -109,7 +111,7 @@ describe('the friends’ hearts, asked for together', () => {
 
     // `favorites` hits the cached `names` tier (1 friendships query);
     // `recommendations` upgrades to the shelf tier once (friendships + library).
-    expect(fake.queryReads - before.queries).toBe(1 + 2)
+    expect(fake.queryReads - before.queries).toBe(1 + 3)
     expect(fake.queriedDocs - before.docs).toBe(1 + (1 + 2))
   })
 
@@ -119,7 +121,7 @@ describe('the friends’ hearts, asked for together', () => {
 
     await inConcurrentFakeRequests<unknown>([recommendations, favorites])
 
-    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queryReads - before.queries).toBe(5)
     expect(fake.queriedDocs - before.docs).toBe(1 + 2 + 3)
   })
 
@@ -133,7 +135,7 @@ describe('the friends’ hearts, asked for together', () => {
 
     await inConcurrentFakeRequests<unknown>([favorites, recommendations])
 
-    expect(fake.queryReads - before.queries).toBe(5)
+    expect(fake.queryReads - before.queries).toBe(6)
     expect(fake.queriedDocs - before.docs).toBe(1 + 2 + 3 + 2)
   })
 })
@@ -226,6 +228,22 @@ describe('a friend’s wishlist', () => {
 
     expect(wishes?.map((wish) => String(wish.title))).toEqual(['Carrion Comfort', 'Olympos'])
     expect(wishes?.map((wish) => wish.origin)).toEqual([{ kind: 'award' }, { kind: 'friend' }])
+  })
+
+  test('leaves out what the friend told known since', async () => {
+    wish(friend, 'Olympos', yesterday, { kind: 'scan' })
+    wish(friend, 'Carrion Comfort', now, { kind: 'scan' })
+    await KnownStoryCommand.tell(
+      friend,
+      { title: BookTitle('Olympos'), authors: [AuthorName('Dan Simmons')] },
+      'read',
+      undefined,
+      now,
+    )
+
+    const wishes = await FriendshipUseCase.wishes(reader, friend)
+
+    expect(wishes?.map((wish) => String(wish.title))).toEqual(['Carrion Comfort'])
   })
 
   test('never says who recommended a book to the friend', async () => {

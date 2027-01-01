@@ -14,6 +14,7 @@ import { DiscoveryQuery } from '~/domain/discovery/query'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { FriendshipUseCase } from '~/domain/friendship/use-case'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { NarratorUseCase } from '~/domain/narrator/use-case'
 import {
@@ -78,8 +79,12 @@ export namespace NewsUseCase {
   /** The books the reader's friends liked that the reader does not hold. The
    *  same reads as the feed, shared with it within one request. */
   export const friendsLiked = async (userId: UserId): Promise<FeedEvent[]> => {
-    const [friends, library] = await Promise.all([friendsOf(userId), BookQuery.shelf(userId)])
-    return likedEventsOf(friends, storiesKeptBy(library), LIKED_SHOWN)
+    const [friends, library, known] = await Promise.all([
+      friendsOf(userId),
+      BookQuery.shelf(userId),
+      KnownStoryQuery.standIns(userId),
+    ])
+    return likedEventsOf(friends, storiesKeptBy([...library, ...known]), LIKED_SHOWN)
   }
 
   /** Everything announced across the sagas the reader follows, the authors they
@@ -246,14 +251,15 @@ const narratedOf = async (userId: UserId, now: Date) => {
   if (watches.size === 0 || [...watches.values()].every((watch) => watch.works.length === 0))
     return { upcoming: [], recent: [] }
   const today = todayOf(now)
-  const [library, audibleOnly] = await Promise.all([
+  const [library, audibleOnly, known] = await Promise.all([
     BookQuery.shelf(userId),
     UserQuery.isAudibleOnly(userId),
+    KnownStoryQuery.standIns(userId),
   ])
   const narrated = [...watches.values()]
   return narratedWorksOf(
     audibleOnly ? narrated.map((watch) => narratorWatchOnAudible(watch, today)) : narrated,
-    storiesKeptBy(library),
+    storiesKeptBy([...library, ...known]),
     today,
   )
 }

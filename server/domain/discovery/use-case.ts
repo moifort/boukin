@@ -4,6 +4,7 @@ import { AuthorUseCase } from '~/domain/author/use-case'
 import { awaitedByAuthorOf, viewOf } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEditionView } from '~/domain/awaited-edition/types'
+import { titlesKeptOf } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
 import {
   type Book,
@@ -15,6 +16,7 @@ import {
   alertDaysOf,
   alertOf,
   type Announcement,
+  answeredVolumesOf,
   authorReleasesOf,
   authorWatchKeyOf,
   authorWatchOnAudible,
@@ -35,6 +37,7 @@ import {
   isFollowedAuthor,
   isProjectionFresh,
   isRecordingSoldElsewhere,
+  isVolumeKnown,
   likelyLanguageOf,
   looksLeftToday,
   mayBeBehindOf,
@@ -118,6 +121,8 @@ import {
   withSeller as withSellerOf,
 } from '~/domain/discovery/web-lookups'
 import { EntitlementQuery } from '~/domain/entitlement/query'
+import { type StandIn, standInsBy, toldKnownSince } from '~/domain/known-story/business-rules'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { shelvedNarratorsOf } from '~/domain/narrator/business-rules'
 import { NarratorQuery } from '~/domain/narrator/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
@@ -504,9 +509,10 @@ export namespace DiscoveryUseCase {
     format: ReleaseFormat,
     now = new Date(),
   ): Promise<AuthorReleases> => {
-    const [authors, awaitedViews] = await Promise.all([
+    const [authors, awaitedViews, known] = await Promise.all([
       AuthorUseCase.shelvedAuthors(userId),
       awaitedOf(userId, now),
+      KnownStoryQuery.standIns(userId),
     ])
     const shelved = authors.find((author) => author.key === authorKey)
     if (!shelved) return { recent: [], awaited: [] }
@@ -530,7 +536,7 @@ export namespace DiscoveryUseCase {
       sagaNames,
       watch && audibleOnly ? authorWatchOnAudible(watch, today) : watch,
       today,
-      titlesOf(awaited),
+      new Set([...titlesOf(awaited), ...knownTitlesOf(known, shelved.name)]),
     )
     const [row] = await withListedCovers(
       [{ ...releases, author: shelved, language: watched.language }],
@@ -894,7 +900,12 @@ export namespace DiscoveryUseCase {
     for (const reader of readers) {
       const sold = reader.audibleOnly ? onAudible : every
       try {
-        const volumes = dueAlertsOf(reader, sold.sagas, today)
+        const out = dueAlertsOf(reader, sold.sagas, today)
+        const told =
+          out.length === 0
+            ? []
+            : await withRequestCacheScope(() => KnownStoryQuery.standIns(reader.userId))
+        const volumes = out.filter((alert) => !isVolumeKnown(alert, told))
         const unread = dueWorkAlertsOf(reader, sold.authors, sold.narrators, NO_WORK_CONTEXT, today)
         const works =
           unread.length === 0
@@ -914,11 +925,11 @@ export namespace DiscoveryUseCase {
                   today,
                 )
               })
-        // A work left out by what the reader holds or awaits, or by an author
-        // they did not heart, is settled unheard: left due, it read their
+        // A volume or a work left out by what the reader holds, knows or awaits,
+        // or by an author they did not heart, is settled unheard: left due, it read their
         // whole shelf again every morning of its two weeks of grace.
-        const kept = new Set(works.map((release) => release.key))
-        const passedOver = unread.flatMap(({ key }) => (kept.has(key) ? [] : [key]))
+        const kept = new Set([...volumes, ...works].map(({ key }) => key))
+        const passedOver = [...out, ...unread].flatMap(({ key }) => (kept.has(key) ? [] : [key]))
         const due = [
           ...volumes.map((alert) => ({ key: alert.key, ...alertOf(alert, reader.language) })),
           ...works.map((release) => ({
@@ -965,16 +976,17 @@ export namespace DiscoveryUseCase {
     for (const reader of readers) {
       try {
         const announced = new Set(reader.announced ?? [])
-        const [followed, context, editions, hearted] = await withRequestCacheScope(() =>
+        const [followed, context, editions, hearted, told] = await withRequestCacheScope(() =>
           Promise.all([
             SeriesUseCase.followed(reader.userId),
             workContextOf(reader.userId, now),
             announcedEditionsOf(reader.userId, now),
             AuthorQuery.favoriteKeys(reader.userId),
+            KnownStoryQuery.standIns(reader.userId),
           ]),
         )
         const due = inAnnouncementOrder([
-          ...newAnnouncementsOf(followed, watches, announced, today),
+          ...newAnnouncementsOf(followed, watches, announced, today, told),
           // Named only for an author Actualités shows them under.
           ...newWorkAnnouncementsOf(
             withHeartedAuthorsOf(reader, hearted),
@@ -1023,15 +1035,20 @@ const everyWatchOf = (readers: readonly DiscoveryReader[]) =>
     ),
   ])
 
-/** What a reader holds and awaits, folded, to tell a work they care for from
+/** What a reader holds, knows and awaits, folded, to tell a work they care for from
  *  one named by another alert. */
 const workContextOf = async (userId: UserId, now: Date): Promise<WorkContext> => {
-  const [books, awaited] = await Promise.all([BookQuery.shelf(userId), awaitedOf(userId, now)])
+  const [books, awaited, known] = await Promise.all([
+    BookQuery.shelf(userId),
+    awaitedOf(userId, now),
+    KnownStoryQuery.standIns(userId),
+  ])
+  // A story known is, in either format.
   const titlesIn = (format: ReleaseFormat) =>
     new Set(
-      books
-        .filter((book) => releaseFormatOf(book.format) === format)
-        .map((book) => slugify(book.title)),
+      [...books.filter((book) => releaseFormatOf(book.format) === format), ...known].map((book) =>
+        slugify(book.title),
+      ),
     )
   return {
     sagaNames: new Set(books.flatMap((book) => (book.series ? [slugify(book.series.name)] : []))),
@@ -1074,6 +1091,8 @@ type Library = {
   known: DiscoveryReader | undefined
   /** Whether the reader wants a recording said out only once Audible sells it. */
   audibleOnly: boolean
+  /** The stories they know without a book, left out of what is offered. */
+  knownStories: StandIn[]
 }
 
 type ReaderContext = { library: Library; awaited: AwaitedEditionView[] }
@@ -1177,19 +1196,30 @@ const withHeartsOf = (discovery: Discovery, hearted: ReadonlySet<AuthorKey>): Di
 /** The reader's sagas and authors, and what the passes know of them. The
  *  library is read once, shared by the sagas and the authors. */
 const libraryOf = async (userId: UserId, known?: DiscoveryReader): Promise<Library> => {
-  const [followed, shelved, reader, books, opinions, hearted, heartedNarrators, audibleOnly] =
-    await Promise.all([
-      SeriesUseCase.followed(userId),
-      AuthorUseCase.shelvedAuthors(userId),
-      known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
-      BookQuery.shelf(userId),
-      SeriesOpinionQuery.all(userId),
-      AuthorQuery.favoriteKeys(userId),
-      NarratorQuery.favoriteKeys(userId),
-      UserQuery.isAudibleOnly(userId),
-    ])
+  const [
+    followed,
+    shelved,
+    reader,
+    books,
+    opinions,
+    hearted,
+    heartedNarrators,
+    audibleOnly,
+    knownStories,
+  ] = await Promise.all([
+    SeriesUseCase.followed(userId),
+    AuthorUseCase.shelvedAuthors(userId),
+    known ? Promise.resolve(known) : DiscoveryQuery.reader(userId),
+    BookQuery.shelf(userId),
+    SeriesOpinionQuery.all(userId),
+    AuthorQuery.favoriteKeys(userId),
+    NarratorQuery.favoriteKeys(userId),
+    UserQuery.isAudibleOnly(userId),
+    KnownStoryQuery.standIns(userId),
+  ])
   return {
     audibleOnly,
+    knownStories,
     followed,
     shelved,
     sagas: watchedSagasOf(followed),
@@ -1220,7 +1250,10 @@ const watchesOf = async (library: Library, format: ReleaseFormat) => {
  *  and an author's page add the ones announced or out to the works the web
  *  found. */
 const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[]> => {
-  const awaited = await AwaitedEditionQuery.byUser(userId)
+  const [awaited, known] = await Promise.all([
+    AwaitedEditionQuery.byUser(userId),
+    KnownStoryQuery.byUser(userId),
+  ])
   const [releases, audibleOnly] = await Promise.all([
     ReleaseQuery.watchSummaries(awaited.map((edition) => edition.watchKey)),
     UserQuery.isAudibleOnly(userId),
@@ -1228,7 +1261,12 @@ const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[
   const today = todayOf(now)
   return AwaitedEditionQuery.named(
     userId,
-    awaited.map((edition) => viewOf(edition, releases.get(edition.watchKey), today, audibleOnly)),
+    awaited
+      .map((edition) => viewOf(edition, releases.get(edition.watchKey), today, audibleOnly))
+      .filter(
+        ({ source, found, awaitedAt }) =>
+          !toldKnownSince([source.title, found?.title], source.authors[0], awaitedAt, known),
+      ),
   )
 }
 
@@ -1236,6 +1274,10 @@ const awaitedOf = async (userId: UserId, now: Date): Promise<AwaitedEditionView[
  *  under the same title is the same book, drawn once. */
 const titlesOf = (awaited: readonly AwaitedEditionView[]): Set<string> =>
   new Set(awaited.map((view) => slugify(view.found?.title ?? view.source.title)))
+
+/** The folded titles of an author's stories the reader knows without a book. */
+const knownTitlesOf = (known: readonly StandIn[], author: string): string[] =>
+  standInsBy(known, author).flatMap(titlesKeptOf).map(slugify)
 
 /** The tab in one format out of the reader's library and the watches. */
 const discoveryOf = async (
@@ -1274,16 +1316,17 @@ const discoveryOf = async (
           yearVolumes.push({ series: summary, volume: shownVolumeOf(watch, volume), format })
       }
     }
-    const releases = releasesOf(series.books, watch, series.catalogue, today)
+    const answered = answeredVolumesOf(series, watch, library.knownStories)
+    const releases = releasesOf(answered, watch, series.catalogue, today)
     if (!releases.watched) unwatched += 1
-    const recent = recentReleasesOf(series.books, watch, series.catalogue, today).filter(isSold)
+    const recent = recentReleasesOf(answered, watch, series.catalogue, today).filter(isSold)
     if (!releases.next && recent.length === 0) return []
     // The catalogue keeps volumes Audible's own listing dropped from the watch:
     // on Audible alone, only the ones the watch has there are missing.
     const onAudible = new Set(
       watch?.volumes.filter((volume) => volume.asin).map((volume) => volume.number),
     )
-    const missing = missingVolumesOf(series.books, watch, series.catalogue, today).filter(
+    const missing = missingVolumesOf(answered, watch, series.catalogue, today).filter(
       (number) => !library.audibleOnly || format !== 'audiobook' || onAudible.has(number),
     )
     return [{ ...releases, series, missing, recent }]
@@ -1355,7 +1398,11 @@ const authorRowsOf = async (
       sagaNames,
       watch,
       today,
-      new Set([...titlesOf(awaited), ...sagaTitles]),
+      new Set([
+        ...titlesOf(awaited),
+        ...sagaTitles,
+        ...knownTitlesOf(library.knownStories, author.name),
+      ]),
     )
     const quiet = !releases.next && releases.recent.length === 0
     if (quiet && awaited.length === 0 && sagas.length === 0) return []

@@ -62,7 +62,8 @@ describe('exporting the library', () => {
 
     await LibraryExportUseCase.csv(reader, paris, 'fr')
 
-    expect(fake.queryReads - before.queries).toBe(2)
+    // The books, the wishes and the stories known, whose wish is left out.
+    expect(fake.queryReads - before.queries).toBe(3)
     // The library's version, and the wish's release.
     expect(fake.docReads - before.docs).toBe(2)
   })

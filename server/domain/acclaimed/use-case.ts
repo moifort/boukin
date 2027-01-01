@@ -28,6 +28,7 @@ import { AwardQuery } from '~/domain/award/query'
 import { BookQuery } from '~/domain/book/query'
 import type { Book, Genre } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
@@ -178,13 +179,14 @@ const offeredOf = async (
   // A book turned down anywhere in Découvrir is turned down here too: a
   // month's discovery by its title and author, a prize winner by its key,
   // which names the book as this rail's does.
-  const [dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed, keptCharts] =
+  const [dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed, known, keptCharts] =
     await Promise.all([
       AcclaimedQuery.dismissedKeys(userId),
       WishQuery.byUser(userId),
       AwaitedEditionQuery.byUser(userId),
       SuggestionQuery.dismissals(userId),
       AwardQuery.dismissedKeys(userId),
+      KnownStoryQuery.standIns(userId),
       AcclaimedQuery.chartsByIds(picked.map(({ chart }) => chart.id)),
     ])
   const charts = new Map(keptCharts.map((chart) => [chart.id, chart]))
@@ -198,7 +200,7 @@ const offeredOf = async (
   )
   return railOf(
     shown,
-    [...books, ...wishes, ...discoveriesDismissed],
+    [...books, ...wishes, ...discoveriesDismissed, ...known],
     new Set<string>([...dismissed, ...prizesDismissed]),
     appLanguage,
     new Set(awaitedByKey.keys()),

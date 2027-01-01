@@ -279,6 +279,7 @@ describe('friendPicksOf', () => {
         shelf(bob, [book('Fondation', 'Asimov', { favoritedAt: day(15) })]),
       ],
       [],
+      [],
       2,
     )
 
@@ -289,8 +290,18 @@ describe('friendPicksOf', () => {
   test('leaves out a hearted book named as the series whose first volume is held', () => {
     const hearted = [shelf(alice, [book('Dune', 'Frank Herbert', { favoritedAt: day(10) })])]
     const held = [book('Dune, première partie', 'Frank Herbert', { seriesId: dune })]
-    expect(friendPicksOf(hearted, held, 2).books).toEqual([])
-    expect(friendPicksOf(hearted, [], 2).books).toHaveLength(1)
+    expect(friendPicksOf(hearted, held, [], 2).books).toEqual([])
+    expect(friendPicksOf(hearted, [], [], 2).books).toHaveLength(1)
+  })
+
+  test('leaves out a book the reader knows without one, never its author', () => {
+    const hearted = [shelf(alice, [book('Silo', 'Hugh Howey', { favoritedAt: day(10) })])]
+    const known = [{ title: BookTitle('Silo'), authors: [AuthorName('Hugh Howey')] }]
+
+    const picks = friendPicksOf(hearted, [], known, 2)
+
+    expect(picks.books).toEqual([])
+    expect(picks.authors).toHaveLength(1)
   })
 
   // The story counts, not the format: the reader holding it heard need not
@@ -321,6 +332,7 @@ describe('friendPicksOf', () => {
           },
         },
       ],
+      [],
       10,
     )
 
@@ -337,6 +349,7 @@ describe('friendPicksOf', () => {
         shelf(bob, [book('Hyperion', 'Dan Simmons', { favoritedAt: day(18) })]),
         shelf(carol, []),
       ],
+      [],
       [],
       10,
     )
@@ -371,6 +384,7 @@ describe('friendPicksOf', () => {
         shelf('gus' as UserId, []),
       ],
       [],
+      [],
       10,
     )
 
@@ -393,6 +407,7 @@ describe('friendPicksOf', () => {
         shelf(bob, [book('Four', 'D', { favoritedAt: day(10) })]),
       ],
       [],
+      [],
       10,
     )
 
@@ -409,6 +424,7 @@ describe('friendPicksOf', () => {
           book(`${friendId} old`, `${friendId} B`, { favoritedAt: day(20 - index) }),
         ]),
       ),
+      [],
       [],
       20,
     )
@@ -432,6 +448,7 @@ describe('friendPicksOf', () => {
           book('Dated', 'Somebody', { favoritedAt: day(3) }),
         ]),
       ],
+      [],
       [],
       10,
     )

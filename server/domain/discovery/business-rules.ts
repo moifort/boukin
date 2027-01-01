@@ -25,6 +25,7 @@ import type {
   WatchedSaga,
   WatchKeys,
 } from '~/domain/discovery/types'
+import { type StandIn, volumesKnownIn } from '~/domain/known-story/business-rules'
 import type { NarratorKey, ShelvedNarrator } from '~/domain/narrator/types'
 import { releaseKeyOf } from '~/domain/release/business-rules'
 import type { ReleaseIdentity, ReleaseShown, ReleaseView } from '~/domain/release/types'
@@ -651,8 +652,29 @@ export const catalogueVolumesOf = (watch: SagaWatch): CatalogueVolume[] =>
 
 // MARK: - What the reader sees
 
+/** A volume the reader has had their answer on: a book they hold, or a story
+ *  they know. */
+type AnsweredVolume = { series?: Pick<NonNullable<Book['series']>, 'volume' | 'kind'> }
+
+/** The volumes of a saga the reader has had their answer on: the books they
+ *  hold, and the stories they know, named as the saga's catalogue or its watch
+ *  names them. */
+export const answeredVolumesOf = (
+  series: Pick<FollowedSeries, 'name' | 'author' | 'books' | 'catalogue'>,
+  watch: Pick<SagaWatch, 'volumes'> | undefined,
+  known: readonly StandIn[],
+): AnsweredVolume[] => {
+  const catalogued = (series.catalogue?.volumes ?? []).flatMap(({ kind, number, title, titles }) =>
+    kind === 'main' && number !== undefined
+      ? [title, ...Object.values(titles ?? {})].map((one) => ({ number, title: one }))
+      : [],
+  )
+  const told = volumesKnownIn(series, [...catalogued, ...(watch?.volumes ?? [])], known)
+  return [...series.books, ...told.map((volume) => ({ series: { volume, kind: 'main' as const } }))]
+}
+
 /** The numbered volumes the reader holds of the saga, in its language. */
-const heldNumbersOf = (books: readonly Pick<Book, 'series'>[]): Set<number> =>
+const heldNumbersOf = (books: readonly AnsweredVolume[]): Set<number> =>
   new Set(
     books.flatMap((book) =>
       book.series?.volume !== undefined && book.series.kind === 'main' ? [book.series.volume] : [],
@@ -732,7 +754,7 @@ const withoutRepeatedEditions = <Volume extends Pick<FoundVolume, 'number' | 'ti
  *  draws — a volume counts as announced by the same rule its strip is drawn
  *  by. */
 export const releasesOf = (
-  books: readonly Pick<Book, 'series'>[],
+  books: readonly AnsweredVolume[],
   watch: SagaWatch | undefined,
   catalogue: Series | undefined,
   today: string,
@@ -871,7 +893,7 @@ export const volumeIdentityOf = (volume: ShownVolume): ReleaseIdentity => ({
  *  the same rule the Series tab's strip draws them missing: what Découvrir says
  *  can be added. Nothing before the saga was ever looked up. */
 export const missingVolumesOf = (
-  books: readonly Pick<Book, 'series'>[],
+  books: readonly AnsweredVolume[],
   watch: SagaWatch | undefined,
   catalogue: Series | undefined,
   today: string,
@@ -962,7 +984,7 @@ export const sagaWatchOnAudible = (watch: SagaWatch, today: string): SagaWatch =
  *  with no new look on the web, and stays that day even held already or not
  *  yet in a store: the home screen always says what comes out today. */
 export const recentReleasesOf = (
-  books: readonly Pick<Book, 'series'>[],
+  books: readonly AnsweredVolume[],
   watch: SagaWatch | undefined,
   catalogue: Series | undefined,
   today: string,
@@ -1145,6 +1167,10 @@ export const dueAlertsOf = (
   })
 }
 
+/** Whether the reader said they know the story of a volume that came out. */
+export const isVolumeKnown = ({ watch, volume }: DueAlert, known: readonly StandIn[]): boolean =>
+  volumesKnownIn(watch, watch.volumes, known).includes(volume.number)
+
 /** The alert for one volume, in the reader's language. Worded for the day it
  *  goes out, which may be a little after the volume did. */
 export const alertOf = (
@@ -1309,20 +1335,21 @@ type VolumeAnnouncement = Extract<Announcement, { kind: 'volume' }>
 
 /** The volumes to name in a reader's weekly digest: announced for a known
  *  date — a day, a month or a year — by the rule Découvrir lists them by, of a
- *  saga they follow, not held, and never named in a digest before. The
- *  soonest first. */
+ *  saga they follow, neither held nor known, and never named in a digest
+ *  before. The soonest first. */
 export const newAnnouncementsOf = (
   followed: readonly FollowedSeries[],
   watches: ReadonlyMap<string, SagaWatch>,
   announced: ReadonlySet<string>,
   today: string,
+  known: readonly StandIn[] = [],
 ): VolumeAnnouncement[] =>
   followed
     .flatMap((series): VolumeAnnouncement[] => {
       if (!isDiscoverable(series)) return []
       const watch = watches.get(watchKeyOf({ seriesId: series.saga, language: series.language }))
       if (!watch) return []
-      const held = heldNumbersOf(series.books)
+      const held = heldNumbersOf(answeredVolumesOf(series, watch, known))
       return candidatesOf(watch, series.catalogue, today).flatMap(({ volume, upcoming }) => {
         const key = `${watch.key}--${volume.number}`
         return upcoming && volume.date && !held.has(volume.number) && !announced.has(key)

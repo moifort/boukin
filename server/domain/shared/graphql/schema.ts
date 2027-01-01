@@ -158,6 +158,8 @@ import '~/domain/acclaimed/infrastructure/graphql/mutations'
 import '~/domain/suggestion/infrastructure/graphql/types'
 import '~/domain/suggestion/infrastructure/graphql/queries'
 import '~/domain/suggestion/infrastructure/graphql/mutations'
+// The stories known without a book, left out of every list above.
+import '~/domain/known-story/infrastructure/graphql/mutations'
 
 // Releases (what every list and its page draw of a book the reader does not
 // hold). After the four kinds of item that show one, whose types it describes.

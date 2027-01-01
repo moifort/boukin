@@ -20,6 +20,7 @@ const CACHED_USER_COLLECTIONS = [
   'suggestion-dismissals',
   'acclaimed-dismissals',
   'award-dismissals',
+  'known-stories',
   'wishes',
 ] as const
 

@@ -131,7 +131,8 @@ describe('the news feed', () => {
     const both = await measure(() =>
       Promise.all([NewsUseCase.feed(reader, 20), NewsUseCase.friendsLiked(reader)]),
     )
-    expect(both).toEqual(feed)
+    // What they liked also reads the stories the reader knows.
+    expect(both).toEqual({ ...feed, queries: feed.queries + 1 })
   })
 
   test('narratorNews skips reading the library when no narrator is hearted', async () => {

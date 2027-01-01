@@ -10,6 +10,7 @@ import {
   storiesKeptBy,
 } from '~/domain/book/business-rules'
 import type { Book, Genre, TaggedSubgenre } from '~/domain/book/types'
+import type { StandIn } from '~/domain/known-story/business-rules'
 import { sagaKeyFor } from '~/domain/series/primitives'
 import type { SagaKey, SeriesState } from '~/domain/series/types'
 import type { AuthorName, UserId } from '~/domain/shared/types'
@@ -210,7 +211,8 @@ type PickedBook = Pick<
  *  Held is judged on the story, never on the format: a book the reader owns in
  *  any format, a saga they hold a volume of read or heard, an author they hold
  *  any book of. A friend's recording is a story the reader may take on paper,
- *  and the other way round. A heart given before its date was kept ranks on
+ *  and the other way round. A story they `know` without a book leaves the books
+ *  alone: its saga and its author may still be told of. A heart given before its date was kept ranks on
  *  the last activity of what it is on, older than any dated heart. */
 export const friendPicksOf = <
   Favorite extends PickedBook,
@@ -223,13 +225,14 @@ export const friendPicksOf = <
     favoriteSagas: ReadonlyMap<SagaKey, Date | undefined>
   }[],
   held: readonly Pick<Book, 'title' | 'authors' | 'series'>[],
+  known: readonly StandIn[],
   limit: number,
 ): {
   books: FriendPick<Favorite>[]
   sagas: FriendPick<Saga>[]
   authors: FriendPick<PickedAuthor>[]
 } => {
-  const heldStories = storiesKeptBy(held)
+  const heldStories = storiesKeptBy([...held, ...known])
   const heldSagas = new Set(
     held.flatMap((book) => (book.series ? [sagaKeyFor(book.series.saga, 'book')] : [])),
   )

@@ -63,6 +63,7 @@ import type {
   FriendOfFriend,
   FriendOpinion,
 } from '~/domain/friendship/types'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
@@ -547,10 +548,19 @@ export namespace FriendshipUseCase {
 
   /** A friend's wishlist — or the reader's own, previewed — the latest wished
    *  first, each wish without whom or what it came from. Undefined for a
-   *  stranger. One friendship read, then one read per wish (500 at most). */
+   *  stranger. A story they said since that they know is wished for no more, here
+   *  as on their own list. One friendship read, then one read per wish (500 at
+   *  most) and per story known. */
   export const wishes = async (viewerId: UserId, ownerId: UserId): Promise<Wish[] | undefined> => {
     if (!(await canRead(viewerId, ownerId))) return undefined
-    return newestFirst(await WishQuery.byUser(ownerId)).map(sharedWishOf)
+    const [wishes, known] = await Promise.all([
+      WishQuery.byUser(ownerId),
+      KnownStoryQuery.standIns(ownerId),
+    ])
+    const answered = shelfKeysOf(known)
+    return newestFirst(wishes)
+      .filter((wish) => !answered.has(shelfKeyOf(wish.title, wish.authors[0])))
+      .map(sharedWishOf)
   }
 
   /** One of a friend's wishes described for its page, as the reader's own
@@ -758,12 +768,13 @@ export namespace FriendshipUseCase {
   ): Promise<FriendRecommendations> => {
     const friendIds = await FriendshipQuery.friendsOf(userId)
     if (friendIds.length === 0) return { books: [], sagas: [], authors: [] }
-    const [names, held, shelves] = await Promise.all([
+    const [names, held, known, shelves] = await Promise.all([
       UserQuery.namesOf(friendIds),
       BookQuery.shelf(userId),
+      KnownStoryQuery.standIns(userId),
       heartShelvesOf(friendIds, now),
     ])
-    const picks = friendPicksOf(shelves, held, RECOMMENDATIONS_SHOWN)
+    const picks = friendPicksOf(shelves, held, known, RECOMMENDATIONS_SHOWN)
     const byFriend = new Map(shelves.map((shelf) => [shelf.friendId, shelf]))
     const loved = <Item, Shown>(pick: FriendPick<Item>, item: Shown): FriendLoved<Shown> => {
       const { friendIds, ...rest } = pick

@@ -508,10 +508,10 @@ describe('Découvrir opening', () => {
 
     for (const section of opening) await inConcurrentFakeRequests<unknown>([section])
 
-    // The library once (served from the cross-request cache to the next
+    // The stories known, once; the library once (served from the cross-request cache to the next
     // section), the awaited editions once (cached across requests too), and
     // the award winners and winners turned down, once.
-    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queryReads - before.queries).toBe(5)
     expect(fake.queriedDocs - before.docs).toBe(library + awaitedEditions)
   })
 
@@ -525,7 +525,7 @@ describe('Découvrir opening', () => {
 
     // Both the library and the awaited editions are served from the cross-request
     // cache once read, so each is scanned once across the opening sections.
-    expect(fake.queryReads - before.queries).toBe(4)
+    expect(fake.queryReads - before.queries).toBe(5)
     expect(fake.queriedDocs - before.docs).toBe(library + awaitedEditions)
   })
 })

@@ -71,6 +71,7 @@ const OWNED = [
   'suggestion-dismissals',
   'award-dismissals',
   'acclaimed-dismissals',
+  'known-stories',
 ]
 // Facts about books, shared by every reader and holding no reference to any (CLAUDE.md).
 const SHARED = [

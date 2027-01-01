@@ -69,6 +69,10 @@ import { todayOf } from '~/domain/discovery/business-rules'
 import type { ReleaseFormat, WithNamedSeller } from '~/domain/discovery/types'
 import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { EntitlementQuery } from '~/domain/entitlement/query'
+import { toldKnownSince } from '~/domain/known-story/business-rules'
+import { KnownStoryCommand } from '~/domain/known-story/command'
+import { KnownStoryQuery } from '~/domain/known-story/query'
+import type { KnownStory } from '~/domain/known-story/types'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { QuotaCommand } from '~/domain/quota/command'
 import { correctedOriginalLanguage } from '~/domain/release/business-rules'
@@ -182,14 +186,17 @@ export namespace AwaitedEditionUseCase {
     draft: AwaitedBook,
     appLanguage: Language,
   ): Promise<ReleaseFormat[]> => {
-    const [wishes, awaited] = await Promise.all([
+    const [wishes, awaited, known] = await Promise.all([
       WishQuery.byUser(userId),
       awaitedAsBook(userId, draft, appLanguage),
+      KnownStoryQuery.byUser(userId),
     ])
     const wishId = wishIdOf(userId, draft)
+    const isWanted = (askedAt: Date) =>
+      !toldKnownSince([draft.title], draft.authors[0], askedAt, known)
     return wantedFormatsOf(
-      wishes.find((wish) => wish.id === wishId),
-      awaited,
+      wishes.find((wish) => wish.id === wishId && isWanted(wish.wishedAt)),
+      awaited.filter((edition) => isWanted(edition.awaitedAt)),
     )
   }
 
@@ -348,6 +355,8 @@ export namespace AwaitedEditionUseCase {
   ): Promise<AwaitOutcome> => {
     const watchKey = editionWatchKeyOf(source, format, appLanguage)
     const id = awaitedIdOf(userId, watchKey)
+    // Wanted after all, as a wish says it.
+    await KnownStoryCommand.forgetStory(userId, source)
     const already = await AwaitedEditionQuery.byUser(userId)
     const today = todayOf(now)
     const [watches, audibleOnly] = await Promise.all([
@@ -661,6 +670,10 @@ export namespace AwaitedEditionUseCase {
           (other) => other.userId === view.userId && isOneAwaited(other, view),
         )
         if (alertIsDue(view, today) && !isTold) {
+          if (isToldKnown(view, await KnownStoryQuery.byUser(awaited.userId))) {
+            await AwaitedEditionCommand.markNotified(awaited, now)
+            continue
+          }
           const delivery = await NotificationUseCase.notify(awaited.userId, {
             kind: 'translation',
             ...alertOf(
@@ -779,6 +792,19 @@ const editionsForThePass = async (now: Date) => {
   }
 }
 
+/** The reader said since that they know the story: its edition is drawn and
+ *  told no more, and is back once that is taken back. */
+const isToldKnown = (
+  view: Pick<AwaitedEditionView, 'source' | 'found' | 'awaitedAt'>,
+  known: readonly KnownStory[],
+): boolean =>
+  toldKnownSince(
+    [view.source.title, view.found?.title],
+    view.source.authors[0],
+    view.awaitedAt,
+    known,
+  )
+
 /** The given awaited editions as they stand. The ones the library now holds —
  *  bought and brought in by the Audible sync, or added by hand — are no longer
  *  awaited, and go; so does one that repeats another of them, found since to be
@@ -791,14 +817,17 @@ const viewsFor = async (
   asChosen = true,
 ): Promise<AwaitedEditionView[]> => {
   if (editions.length === 0) return []
-  const [releases, audibleOnly] = await Promise.all([
+  const [releases, audibleOnly, known] = await Promise.all([
     ReleaseQuery.watchSummaries(editions.map((awaited) => awaited.watchKey)),
     asChosen && UserQuery.isAudibleOnly(userId),
+    asChosen ? KnownStoryQuery.byUser(userId) : [],
   ])
   const today = todayOf(now)
   const views = await AwaitedEditionQuery.named(
     userId,
-    editions.map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today, audibleOnly)),
+    editions
+      .map((awaited) => viewOf(awaited, releases.get(awaited.watchKey), today, audibleOnly))
+      .filter((view) => !isToldKnown(view, known)),
   )
   if (!views.some((view) => view.found)) return views
   const books = await BookQuery.shelf(userId)

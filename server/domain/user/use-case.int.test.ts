@@ -52,6 +52,7 @@ const perReader: Record<string, (userId: UserId) => string> = {
   recommendations: (userId) => `${userId}~friend~story`,
   'award-dismissals': (userId) => `${userId}~award`,
   'acclaimed-dismissals': (userId) => `${userId}~acclaimed`,
+  'known-stories': (userId) => `${userId}~known`,
   'suggestion-queues': (userId) => userId,
   'suggestion-dismissals': (userId) => `${userId}~book`,
   'influencer-sightings': (userId) => `${userId}~@lecturesdelea`,

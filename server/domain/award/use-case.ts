@@ -44,6 +44,8 @@ import { BookQuery } from '~/domain/book/query'
 import type { Book, Genre } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
 import { RELEASE_FORMATS, type ReleaseFormat } from '~/domain/discovery/types'
+import type { StandIn } from '~/domain/known-story/business-rules'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseIdentity, ReleaseView, WatchSummary } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
@@ -96,14 +98,16 @@ export namespace AwardUseCase {
     appLanguage: Language,
     now = new Date(),
   ): Promise<AwardedWorkView[]> => {
-    const [books, dismissed] = await Promise.all([
+    const [books, dismissed, known] = await Promise.all([
       BookQuery.shelf(userId),
       AwardQuery.dismissedKeys(userId),
+      KnownStoryQuery.standIns(userId),
     ])
     return offeredOf(
       readersChoiceFor(readersChoiceWorksOf(), books),
       userId,
       books,
+      known,
       dismissed,
       format,
       appLanguage,
@@ -236,16 +240,17 @@ const sectionsOf = async (
   appLanguage: Language,
   now: Date,
 ): Promise<AwardSection[]> => {
-  const [books, dismissed] = await Promise.all([
+  const [books, dismissed, known] = await Promise.all([
     BookQuery.shelf(userId),
     AwardQuery.dismissedKeys(userId),
+    KnownStoryQuery.standIns(userId),
   ])
   const genres = genresIn(books)
   if (genres.length === 0) return []
   const works = await latestWorksOf([
     ...new Set(genres.flatMap((genre) => AWARDS_BY_GENRE[genre] ?? [])),
   ])
-  const shown = await offeredOf(works, userId, books, dismissed, format, appLanguage, now)
+  const shown = await offeredOf(works, userId, books, known, dismissed, format, appLanguage, now)
   const picked = genres.map((genre) => ({
     genre,
     winners: shown
@@ -256,11 +261,12 @@ const sectionsOf = async (
 }
 
 /** These works as the reader is shown them, in their order, less the ones they
- *  hold in that format or turned down. */
+ *  hold in that format, know already or turned down. */
 const offeredOf = async (
   works: readonly AwardedWork[],
   userId: UserId,
   books: readonly Book[],
+  known: readonly StandIn[],
   dismissed: ReadonlySet<AwardWorkKey>,
   format: ReleaseFormat,
   appLanguage: Language,
@@ -271,7 +277,11 @@ const offeredOf = async (
   return works.flatMap((work) => {
     const base = viewOf(work, format, appLanguage, editions, today)
     const view = { ...base, inLibrary: isInLibrary(work, base.watch?.found, books) }
-    return dismissed.has(work.key) || isHeld(work, format, view.watch?.found, books) ? [] : [view]
+    const isAnswered =
+      dismissed.has(work.key) ||
+      isHeld(work, format, view.watch?.found, books) ||
+      isInLibrary(work, view.watch?.found, known)
+    return isAnswered ? [] : [view]
   })
 }
 

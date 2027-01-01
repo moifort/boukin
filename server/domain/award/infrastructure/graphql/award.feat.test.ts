@@ -164,8 +164,8 @@ describe('readersChoice', () => {
   test('reads the library once, whatever the number of winners', async () => {
     const before = { queries: fake.queryReads, docs: fake.docReads }
     await winners()
-    // The library, the dismissals, the editions awaited and the plan.
-    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(4)
+    // The library, the dismissals, the stories known, the editions awaited and the plan.
+    expect(fake.queryReads - before.queries).toBeLessThanOrEqual(5)
     expect(fake.docReads - before.docs).toBeLessThanOrEqual(4)
   })
 })

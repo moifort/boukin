@@ -16,6 +16,9 @@ import type { Book, ShelfBook } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
 import { RELEASE_FORMATS, type ReleaseFormat } from '~/domain/discovery/types'
 import { EntitlementQuery } from '~/domain/entitlement/query'
+import { standInsOf } from '~/domain/known-story/business-rules'
+import { KnownStoryQuery } from '~/domain/known-story/query'
+import type { KnownStory } from '~/domain/known-story/types'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
@@ -111,9 +114,9 @@ export namespace SuggestionUseCase {
         return { month, status, suggestions: [], needsRatings, booksNeeded }
     }
     const library = await libraryOf(userId)
-    const { books, opinions, dismissals, awaited } = library
+    const { books, opinions, dismissals, awaited, known } = library
     const booksNeeded = booksNeededOf(books)
-    const needsRatings = books.length > 0 && !tasteDigestOf(books, opinions, dismissals)
+    const needsRatings = books.length > 0 && !tasteDigestOf(books, opinions, dismissals, known)
     let suggestions =
       queue?.month === month ? await keptOf(queue.suggestions, library, appLanguage) : []
     let nextStatus = status
@@ -296,6 +299,8 @@ type Library = {
   dismissals: Dismissal[]
   awaited: Awaited<ReturnType<typeof AwaitedEditionQuery.byUser>>
   wishes: Wish[]
+  /** The stories they read, heard or saw without keeping a book of them. */
+  known: KnownStory[]
   /** The keys of the books turned down in « Populaires » and the prizes:
    *  `shelfKeyOf(title, author)`, the book in either of its titles. */
   turnedDownElsewhere: Set<string>
@@ -307,11 +312,12 @@ type Library = {
  *  no monthly queue exists yet. */
 const hasTasteDigest = async (userId: UserId, books: readonly ShelfBook[]): Promise<boolean> => {
   if (tasteDigestOf(books, [], [])) return true
-  const [opinions, dismissals] = await Promise.all([
+  const [opinions, dismissals, known] = await Promise.all([
     SeriesOpinionQuery.all(userId),
     SuggestionQuery.dismissals(userId),
+    KnownStoryQuery.byUser(userId),
   ])
-  return Boolean(tasteDigestOf(books, opinions, dismissals))
+  return Boolean(tasteDigestOf(books, opinions, dismissals, known))
 }
 
 /** Whether the library holds enough books, and says enough of the reader, for
@@ -323,30 +329,31 @@ const isReadyForSelection = async (userId: UserId): Promise<boolean> => {
 
 /** What the selection is made from and checked against. */
 const libraryOf = async (userId: UserId): Promise<Library> => {
-  const [books, opinions, dismissals, awaited, wishes, popularDismissed, prizesDismissed] =
+  const [books, opinions, dismissals, awaited, wishes, known, popularDismissed, prizesDismissed] =
     await Promise.all([
       BookQuery.shelf(userId),
       SeriesOpinionQuery.all(userId),
       SuggestionQuery.dismissals(userId),
       AwaitedEditionQuery.byUser(userId),
       WishQuery.byUser(userId),
+      KnownStoryQuery.byUser(userId),
       AcclaimedQuery.dismissedKeys(userId),
       AwardQuery.dismissedKeys(userId),
     ])
   const turnedDownElsewhere = new Set<string>([...popularDismissed, ...prizesDismissed])
-  return { books, opinions, dismissals, awaited, wishes, turnedDownElsewhere }
+  return { books, opinions, dismissals, awaited, wishes, known, turnedDownElsewhere }
 }
 
-/** The suggestions the reader neither holds, dismissed here or elsewhere in
+/** The suggestions the reader neither holds, knows, dismissed here or elsewhere in
  *  Découvrir nor awaits in any format, under either of their titles. */
 const keptOf = async (
   candidates: readonly Suggestion[],
-  { books, dismissals, awaited, wishes, turnedDownElsewhere }: Library,
+  { books, dismissals, awaited, wishes, known, turnedDownElsewhere }: Library,
   language: Language,
 ): Promise<Suggestion[]> => {
   const dismissed = new Set(dismissals.map((dismissal) => dismissal.key))
-  // A book on the wishlist has had its answer, as one on the shelf has.
-  const shown = shownOf(candidates, [...books, ...wishes], dismissed)
+  // A book on the wishlist or known already has had its answer, as one on the shelf has.
+  const shown = shownOf(candidates, [...books, ...wishes, ...standInsOf(known)], dismissed)
   const titledOf = ({ title, originalTitle, authors }: Suggestion) => [
     { title: originalTitle, authors },
     { title, authors },
@@ -374,7 +381,7 @@ const newSelection = async (
   language: Language,
   now: Date,
 ): Promise<Suggestion[] | undefined> => {
-  const answered = await generated(library.books, library.opinions, library.dismissals, language)
+  const answered = await generated(library, language)
   if (!answered) {
     await SuggestionCommand.endGeneration(userId)
     return undefined
@@ -417,12 +424,10 @@ export const translationIdentitiesOf = (
  *  nothing ranked, dropped or dismissed, gives it nothing to go on, and it answers
  *  asking for the list instead of suggesting. */
 const generated = async (
-  books: readonly Book[],
-  opinions: readonly SeriesOpinion[],
-  dismissals: readonly Dismissal[],
+  { books, opinions, dismissals, known }: Library,
   appLanguage: Language,
 ): Promise<Suggestion[] | undefined> => {
-  const digest = tasteDigestOf(books, opinions, dismissals)
+  const digest = tasteDigestOf(books, opinions, dismissals, known)
   if (!digest || booksNeededOf(books) > 0) return undefined
   try {
     const prompt = suggestionsPrompt(digest, readerProfileOf(books), appLanguage)

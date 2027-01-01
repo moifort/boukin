@@ -288,13 +288,13 @@ describe('the projections the feeds read', () => {
     // the three authors' faces (1 doc read instead of 3). Warm it once so the
     // loop measures steady-state reads. `favorites` hits the cached `names`
     // tier (1 query, 3 friendships); `recommendations` needs the full shelf
-    // once, upgrading the cache so a subsequent `recommendations` reads no
+    // and the stories known once, upgrading the cache so a subsequent `recommendations` reads no
     // book. Drawn covers check the single shared `chosen-covers/current` index.
     const { AuthorQuery } = await import('~/domain/author/query')
     await AuthorQuery.portraitsOf(['warm-1' as never, 'warm-2' as never])
     for (const [feed, faces, expectedQueries, expectedQueried] of [
       [favorites, 0, 1, 3],
-      [recommendations, 1, 2, 3 + 2],
+      [recommendations, 1, 3, 3 + 2],
       [recommendations, 1, 1, 3],
     ] as const) {
       const before = { docs: fake.docReads, queries: fake.queryReads, queried: fake.queriedDocs }

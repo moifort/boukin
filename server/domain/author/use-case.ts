@@ -32,6 +32,8 @@ import { CoverUrl } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import type { Book } from '~/domain/book/types'
 import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
+import { standInsBy } from '~/domain/known-story/business-rules'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { type FollowedSeries, SeriesUseCase } from '~/domain/series/use-case'
 import type { Language } from '~/domain/shared/language'
@@ -142,9 +144,10 @@ export namespace AuthorUseCase {
       (await shelvedAuthors(userId)).find((author) => author.key === key) ??
       (offered ? unshelvedAuthorOf<Book>(key, offered, new Date()) : undefined)
     if (!shelved) return undefined
-    const [stored, sagas] = await Promise.all([
+    const [stored, sagas, known] = await Promise.all([
       storedCatalogueOf(shelved, language),
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
+      KnownStoryQuery.standIns(userId),
     ])
     const catalogue =
       waitForCatalogue && stored.next ? await askedCatalogueOf(shelved, language, stored) : stored
@@ -164,9 +167,10 @@ export namespace AuthorUseCase {
       books: standaloneBooksOf(shelved.books),
       bibliography,
       booksNotHeld: bibliography
-        ? worksNotHeldOf(bibliography, shelved.books).filter(
-            (work) => (work.language ?? language) === language,
-          )
+        ? worksNotHeldOf(bibliography, [
+            ...shelved.books,
+            ...standInsBy(known, shelved.name),
+          ]).filter((work) => (work.language ?? language) === language)
         : [],
     }
   }

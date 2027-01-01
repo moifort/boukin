@@ -268,13 +268,13 @@ export const watchKeyOf = (
   language: BookLanguage,
 ): string => editionWatchKeyOf(work, format, language)
 
-type ShelfBook = Pick<Book, 'format' | 'title' | 'authors' | 'audibleAsin' | 'isbn13' | 'status'> &
-  InSeries
+type Copy = Pick<Book, 'title' | 'authors' | 'audibleAsin' | 'isbn13'> & InSeries
+type ShelfBook = Copy & Pick<Book, 'format' | 'status'>
 
 /** Whether a book of the reader's is this work: the edition found — by its
  *  recording, its ISBN, or its title in the language looked up — or the title
  *  it won under. The original title alone would miss every translated copy. */
-const isWork = (book: ShelfBook, work: AwardedWork, found: FoundEdition | undefined): boolean => {
+const isWork = (book: Copy, work: AwardedWork, found: FoundEdition | undefined): boolean => {
   if (found?.asin !== undefined && book.audibleAsin === found.asin) return true
   if (found?.isbn13 !== undefined && book.isbn13 === found.isbn13) return true
   return titlesKeptOf(book).some((title) => {
@@ -307,11 +307,12 @@ export const isHeld = (
 ): boolean =>
   books.some((book) => releaseFormatOf(book.format) === format && isWork(book, work, found))
 
-/** Whether the reader holds the work in any format, in any status. */
+/** Whether the work is among these books, in any format and any status: the
+ *  reader's, or the stories they know without a book. */
 export const isInLibrary = (
   work: AwardedWork,
   found: FoundEdition | undefined,
-  books: readonly ShelfBook[],
+  books: readonly Copy[],
 ): boolean => books.some((book) => isWork(book, work, found))
 
 /** The category a prize crowns: the one the readers voted in, the Locus split

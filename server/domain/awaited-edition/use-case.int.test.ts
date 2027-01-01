@@ -142,6 +142,8 @@ const { ReleaseDate } = await import('~/domain/series/primitives')
 const { releaseShownOf } = await import('~/domain/awaited-edition/business-rules')
 const { releaseViewOf } = await import('~/domain/release/business-rules')
 const { ReleaseQuery } = await import('~/domain/release/query')
+const { KnownStoryCommand } = await import('~/domain/known-story/command')
+const { KnownStoryQuery } = await import('~/domain/known-story/query')
 
 const reader = 'reader' as UserId
 const other = 'other' as UserId
@@ -149,8 +151,8 @@ const now = new Date('2026-09-26T08:00:00Z')
 // What awaiting an edition the web was searched for already reads: its
 // release, the profile, and the wish for it, which may say who recommended it.
 const KNOWN_DOCS = 3
-// The editions awaited.
-const KNOWN_QUERIES = 1
+// The editions awaited, and the stories told known, one of which it may be.
+const KNOWN_QUERIES = 2
 let fake: FakeFirestore
 
 /** Wind and Truth, read in English. */
@@ -1292,7 +1294,7 @@ describe('the editions awaited', () => {
     expect(view?.source.catalogueCoverUrl).toBeUndefined()
   })
 
-  test('are read in one query and one getAll of their releases', async () => {
+  test('are read in two queries and one getAll of their releases', async () => {
     await AwaitedEditionUseCase.awaitOwnBook(reader, await stock(reader), 'book', 'fr', now)
     startFakeRequest()
     const [docReads, queryReads] = [fake.docReads, fake.queryReads]
@@ -1300,9 +1302,42 @@ describe('the editions awaited', () => {
     const views = await AwaitedEditionUseCase.awaited(reader, 'book', now)
 
     expect(views.map((view) => view.state)).toEqual(['unannounced'])
-    expect(fake.queryReads - queryReads).toBe(1)
+    // The editions awaited, and the stories told known.
+    expect(fake.queryReads - queryReads).toBe(2)
     // Its release and the profile.
     expect(fake.docReads - docReads).toBe(2)
+  })
+
+  test('leave once their story is told known, and are back once it is forgotten', async () => {
+    await AwaitedEditionUseCase.awaitOwnBook(reader, await stock(reader), 'book', 'fr', now)
+    const story = {
+      title: BookTitle('Wind and Truth'),
+      authors: [AuthorName('Brandon Sanderson')],
+    }
+    const listed = async () => {
+      startFakeRequest()
+      return (await AwaitedEditionUseCase.everyAwaited(reader, now)).length
+    }
+    const later = new Date(now.getTime() + 60_000)
+    const { key } = await KnownStoryCommand.tell(reader, story, 'read', undefined, later)
+    expect(await listed()).toBe(0)
+
+    await KnownStoryCommand.forget(reader, key)
+    expect(await listed()).toBe(1)
+  })
+
+  test('awaited after all, forget that their story was told known', async () => {
+    const story = {
+      title: BookTitle('Wind and Truth'),
+      authors: [AuthorName('Brandon Sanderson')],
+    }
+    await KnownStoryCommand.tell(reader, story, 'watched', false, now)
+
+    await AwaitedEditionUseCase.awaitOwnBook(reader, await stock(reader), 'book', 'fr', now)
+
+    startFakeRequest()
+    expect(await KnownStoryQuery.byUser(reader)).toEqual([])
+    expect(await AwaitedEditionUseCase.everyAwaited(reader, now)).toHaveLength(1)
   })
 
   test('draw what their page described, in the list and on the page alike', async () => {
@@ -1446,7 +1481,8 @@ describe('the editions awaited', () => {
     const bookViews = await AwaitedEditionUseCase.awaited(reader, 'book', now)
     expect(bookViews).toHaveLength(10)
     expect(fake.docReads - docReads).toBe(3)
-    expect(fake.queryReads - queryReads).toBe(1)
+    // The index's backfill, and the stories told known.
+    expect(fake.queryReads - queryReads).toBe(2)
 
     startFakeRequest()
     ;[docReads, queryReads, queriedDocs] = [fake.docReads, fake.queryReads, fake.queriedDocs]
@@ -2093,6 +2129,25 @@ describe("the morning edition alerts' reads", () => {
     await AwaitedEditionUseCase.sendAlerts(now)
 
     expect(pushed).toHaveLength(2)
+  })
+
+  test('says nothing of a story told known since, then or later', async () => {
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    awaitedOf(1, '2026-09-25')
+    const { key } = await KnownStoryCommand.tell(
+      reader,
+      { title: BookTitle('Livre 1'), authors: [AuthorName('Brandon Sanderson')] },
+      'watched',
+      true,
+      now,
+    )
+
+    await AwaitedEditionUseCase.sendAlerts(now)
+    await KnownStoryCommand.forget(reader, key)
+    startFakeRequest()
+    await AwaitedEditionUseCase.sendAlerts(now)
+
+    expect(pushed).toEqual([])
   })
 
   test('reads only the editions out in the grace', async () => {

@@ -1,5 +1,7 @@
-import { type InSeries, titlesKeptOf } from '~/domain/book/copies'
+import { type InSeries, shelfKeyOf, titlesKeptOf } from '~/domain/book/copies'
 import type { Book, BookFormat, StarRating } from '~/domain/book/types'
+import { standInsOf } from '~/domain/known-story/business-rules'
+import type { KnownStory } from '~/domain/known-story/types'
 import type { ReleaseIdentity, ReleaseShown } from '~/domain/release/types'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import type { Language } from '~/domain/shared/language'
@@ -27,6 +29,9 @@ export const MAX_DIGEST_LINES = 300
 /** How many dismissals the model is told: the latest ones. Every one is still
  *  filtered out, however old. */
 const TOLD_DISMISSALS = 100
+
+/** How many of the latest stories known without a book the model is told. */
+const TOLD_KNOWN = 100
 
 /** How long a reader's note runs in the digest at most: its first sentences,
  *  enough to say why a book was loved or not without a ten-page review. */
@@ -181,12 +186,14 @@ const authorsOf = (book: Pick<Book, 'authors'>) => book.authors.join(', ')
  *  own heart or stars, a read volume with none by its saga's — as `lovedRank`
  *  does — the sagas rated as a whole listed apart under each tier, a volume
  *  ranked apart from its saga on its own line. Then the dropped, and the
- *  latest dismissed suggestions. Read books ranked by nothing, the pile and
+ *  latest dismissed suggestions, and the stories known without a book: what
+ *  they made of an adaptation tells their taste as a rating does. Read books ranked by nothing, the pile and
  *  the readings in progress are left out: the server excludes them anyway. */
 export const tasteDigestOf = (
   books: readonly Book[],
   opinions: readonly SeriesOpinion[],
   dismissals: readonly Dismissal[],
+  known: readonly KnownStory[] = [],
 ): string => {
   const opinionOf = new Map(opinions.map((opinion) => [opinion.seriesId, opinion]))
   const lines: DigestLine[] = []
@@ -290,6 +297,35 @@ export const tasteDigestOf = (
         ].join('\n'),
       )
   }
+  // A story since shelved speaks by its book: the word on the film would
+  // contradict its stars.
+  const shelved = new Set(books.map((book) => shelfKeyOf(book.title, book.authors[0])))
+  const latestKnown = known
+    .filter(
+      (story) =>
+        !standInsOf([story]).some((one) => shelved.has(shelfKeyOf(one.title, one.authors[0]))),
+    )
+    .sort((left, right) => right.knownAt.getTime() - left.knownAt.getTime())
+    .slice(0, TOLD_KNOWN)
+  const tellKnown = (title: string, stories: readonly KnownStory[]) => {
+    if (stories.length === 0) return
+    const lines = stories.map((story) => `- « ${story.title} » — ${story.authors.join(', ')}`)
+    sections.push([`## ${title}`, ...lines].join('\n'))
+  }
+  tellKnown(
+    'Vus en film ou en série, histoire aimée (signal de goût, livres à ne pas proposer)',
+    latestKnown.filter((story) => story.liked === true),
+  )
+  tellKnown(
+    'Vus en film ou en série, histoire pas aimée (livres à ne pas proposer)',
+    latestKnown.filter((story) => story.liked === false),
+  )
+  // Says nothing of a taste: alone, it is no digest to choose from.
+  if (sections.length > 0)
+    tellKnown(
+      'Déjà connus, sans avis donné (livres à ne pas proposer)',
+      latestKnown.filter((story) => story.liked === undefined),
+    )
   return sections.join('\n\n')
 }
 

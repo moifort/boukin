@@ -5,7 +5,7 @@ import { db } from '~/system/firebase'
 // Cross-request in-memory cache for per-reader document collections
 // (`series-opinions`, `author-favorites`, `narrator-favorites`,
 // `suggestion-dismissals`, `acclaimed-dismissals`, `award-dismissals`,
-// `influencer-sightings`, `influencer-favorites`, `wishes`).
+// `influencer-sightings`, `influencer-favorites`, `known-stories`, `wishes`).
 //
 // Each entry is tagged with `users/{userId}.userCollectionVersions[tag]`
 // observed BEFORE the query that populated it, and validated on each request

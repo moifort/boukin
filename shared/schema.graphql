@@ -3764,6 +3764,18 @@ type KnownPerson {
   recommendedCount: Count!
 }
 
+"""A story the reader knows, as the page that offers its book names it."""
+input KnownStoryInput {
+  authors: [AuthorName!]!
+
+  """
+  The title it was first published under, when it is offered in translation.
+  """
+  originalTitle: BookTitle
+  series: SeriesPlacementInput
+  title: BookTitle!
+}
+
 """A glimpse of the wishlist: its latest wishes, and how many it holds."""
 type LatestWishes {
   """How many books the wishlist holds, the ones not shown included."""
@@ -4493,6 +4505,12 @@ type Mutation {
     reason: DismissalReason! = NOT_INTERESTED
   ): Boolean!
 
+  """Taken back: the story may be offered again."""
+  forgetKnownStory(
+    """What `tellStoryKnown` answered."""
+    key: String!
+  ): Boolean!
+
   """
   Catalogue the Audible titles the reader ticked, and return the books created.
   
@@ -5007,6 +5025,17 @@ type Mutation {
     """
     purchaseToken: String!
   ): Entitlement!
+
+  """
+  The reader read, heard or saw this story already and keeps no book of it: nothing enters the library, no list offers it any more, and the month’s discoveries are told. Told again, the last word stands. Answers its key, for `forgetKnownStory`.
+  """
+  tellStoryKnown(
+    how: WayKnown!
+
+    """Whether they liked the story, when they were asked."""
+    liked: Boolean
+    story: KnownStoryInput!
+  ): String!
 
   """Forget a device, when the reader signs out of it."""
   unregisterDevice(token: DeviceToken!): NotificationSettings!
@@ -7520,6 +7549,15 @@ type VolumeRelease {
 
   """Its title in that language."""
   title: BookTitle!
+}
+
+"""How the reader knows a story they keep no book of."""
+enum WayKnown {
+  LISTENED
+  READ
+
+  """As a film or a series."""
+  WATCHED
 }
 
 """

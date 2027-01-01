@@ -3,6 +3,7 @@ import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import { BookQuery } from '~/domain/book/query'
 import type { BookId } from '~/domain/book/types'
 import { FriendshipQuery } from '~/domain/friendship/query'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import {
   isPutForward,
@@ -113,12 +114,14 @@ export namespace RecommendationUseCase {
   ): Promise<ReceivedRecommendation[]> => {
     const all = await RecommendationQuery.received(userId)
     if (all.length === 0) return []
-    const [friends, held, wishes, editions] = await Promise.all([
+    const [friends, held, wishes, editions, standIns] = await Promise.all([
       FriendshipQuery.friendsOf(userId),
       BookQuery.shelfKeys(userId),
       WishQuery.byUser(userId),
       AwaitedEditionQuery.byUser(userId),
+      KnownStoryQuery.standIns(userId),
     ])
+    const known = new Set(standIns.map((one) => storyOf(one)))
     const current = all.filter((item) => friends.includes(item.fromUserId))
     const [profiles, awaitedByKey] = await Promise.all([
       UserQuery.profilesOf([...new Set(current.map((i) => i.fromUserId))]),
@@ -140,6 +143,7 @@ export namespace RecommendationUseCase {
           ...(profile?.avatar && profile.avatar.kind !== 'photo' ? { avatar: profile.avatar } : {}),
         },
         inLibrary: held.has(story),
+        known: known.has(story),
         wished: wished.has(story),
         awaited: editions.some(({ format, language }) =>
           awaitedByKey.has(editionWatchKeyOf(item.book, format, language)),

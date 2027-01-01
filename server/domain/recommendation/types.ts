@@ -32,6 +32,8 @@ export type Recommendation = {
 export type ReceivedRecommendation = Recommendation & {
   from: { userId: UserId; firstName?: string; avatar?: Avatar }
   inLibrary: boolean
+  /** Read, heard or seen already, and kept out of the library. */
+  known: boolean
   wished: boolean
   /** An edition of the story — its recording, its translation — is awaited. */
   awaited: boolean

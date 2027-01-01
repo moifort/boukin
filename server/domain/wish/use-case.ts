@@ -1,10 +1,12 @@
 import { recommendationLeftBy as recommendationLeftByAwaited } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
 import type { AwaitedEdition } from '~/domain/awaited-edition/types'
-import { completedRecommendation } from '~/domain/book/business-rules'
+import { completedRecommendation, shelfKeysOf } from '~/domain/book/business-rules'
 import { recommenderKeyOf } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import type { Recommendation, RecommenderKey } from '~/domain/book/types'
+import { KnownStoryCommand } from '~/domain/known-story/command'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import { keptDescriptionOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseView } from '~/domain/release/types'
@@ -41,13 +43,23 @@ const leftByAwaited = async (awaited: AwaitedEdition, userId: UserId, origin: Wi
   })
 }
 
+/** The stories no wish is drawn for: the library's, and the ones the reader
+ *  said they know. The wish itself is kept, and is back once that is taken back. */
+const answeredKeysOf = async (userId: UserId): Promise<Set<string>> => {
+  const [held, known] = await Promise.all([
+    BookQuery.shelfKeys(userId),
+    KnownStoryQuery.standIns(userId),
+  ])
+  return new Set([...held, ...shelfKeysOf(known)])
+}
+
 export namespace WishUseCase {
   /** Wish for a book the reader came across — a friend's, a discovery, a
    *  scan. Wishing for it twice keeps the one wish, brought to the top and
    *  credited to where it came from the second time, in the format then
    *  wished for. Who recommended it, as the reader wrote it here or on an
    *  edition of it they await, is kept. A story the library holds already is
-   *  not wished for. */
+   *  not wished for; one the reader said they know is wanted after all. */
   export const wish = async (
     userId: UserId,
     book: WishedBook,
@@ -60,6 +72,7 @@ export namespace WishUseCase {
       WishQuery.byUser(userId),
     ])
     if (isHeld(book, shelfKeys)) return 'in-library'
+    await KnownStoryCommand.forgetStory(userId, book)
     const id = wishIdOf(userId, book)
     const known = all.find((wish) => wish.id === id)
     const awaited = await AwaitedEditionQuery.recommendedBehind(userId, book)
@@ -105,7 +118,7 @@ export namespace WishUseCase {
     appLanguage: Language,
   ): Promise<Wish | undefined> => {
     const wish = await WishQuery.byId(userId, wishIdOf(userId, draft))
-    if (!wish || isHeld(wish, await BookQuery.shelfKeys(userId))) return undefined
+    if (!wish || isHeld(wish, await answeredKeysOf(userId))) return undefined
     return (await asDrawn([wish], appLanguage))[0]
   }
 
@@ -135,8 +148,8 @@ export namespace WishUseCase {
   ): Promise<{ wishes: Wish[]; count: number }> => {
     const all = (await WishQuery.byUser(userId)).filter(keeps)
     if (all.length === 0) return { wishes: [], count: 0 }
-    const shelfKeys = await BookQuery.shelfKeys(userId)
-    const wished = newestFirst(all.filter((wish) => !isHeld(wish, shelfKeys)))
+    const answered = await answeredKeysOf(userId)
+    const wished = newestFirst(all.filter((wish) => !isHeld(wish, answered)))
     const shown = first === undefined ? wished : wished.slice(0, first)
     return { count: wished.length, wishes: await asDrawn(shown, appLanguage) }
   }

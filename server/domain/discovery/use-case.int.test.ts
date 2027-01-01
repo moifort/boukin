@@ -165,6 +165,7 @@ const { DiscoveryQuery } = await import('~/domain/discovery/query')
 const { DiscoveryCommand } = await import('~/domain/discovery/command')
 const { NotificationCommand } = await import('~/domain/notification/command')
 const { DeviceToken } = await import('~/domain/notification/primitives')
+const { KnownStoryCommand } = await import('~/domain/known-story/command')
 const { SeriesCommand } = await import('~/domain/series/command')
 const { SeriesQuery } = await import('~/domain/series/query')
 const { SeriesOpinionCommand } = await import('~/domain/series-opinion/command')
@@ -246,6 +247,8 @@ const awaits = (
       found,
     })
 }
+
+const carl3 = { title: BookTitle('Carl 3'), authors: [AuthorName('Matt Dinniman')] }
 
 beforeEach(() => {
   fake = resetFakeFirestore()
@@ -871,6 +874,44 @@ describe('the Découvrir tab', () => {
     expect(row.recent.map((volume) => volume.number)).toEqual([VolumeNumber(3)])
   })
 
+  test('leaves out what the reader told known without holding it', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.watchDueSagas(now)
+    const known = async (title: string, volume?: number) =>
+      KnownStoryCommand.tell(
+        reader,
+        {
+          title: BookTitle(title),
+          authors: [AuthorName('Matt Dinniman')],
+          ...(volume && {
+            series: { name: SeriesName('Dungeon Crawler Carl'), volume: VolumeNumber(volume) },
+          }),
+        },
+        'read',
+        undefined,
+        now,
+      )
+    await known('Carl 3', 3)
+    await known('Kaiju Battlefield Surgeon')
+
+    const { sagas, authors } = await DiscoveryUseCase.discover(reader, 'fr', 'book', now)
+
+    expect(sagas[0]?.missing).toEqual([VolumeNumber(2)])
+    expect(sagas[0]?.recent).toEqual([])
+    expect(JSON.stringify(authors)).not.toContain('Kaiju Battlefield Surgeon')
+  })
+
+  test('leaves out a volume told known by its title alone', async () => {
+    await stock(reader)
+    await DiscoveryUseCase.watchDueSagas(now)
+    await KnownStoryCommand.tell(reader, carl3, 'watched', true, now)
+
+    const { sagas } = await DiscoveryUseCase.discover(reader, 'fr', 'book', now)
+
+    expect(sagas[0]?.missing).toEqual([VolumeNumber(2)])
+    expect(sagas[0]?.recent).toEqual([])
+  })
+
   test('moves a volume announced among the new releases on its day, for a month', async () => {
     await stock(reader)
     await DiscoveryUseCase.watchDueSagas(now)
@@ -1492,6 +1533,20 @@ describe('the morning alerts', () => {
     await DiscoveryUseCase.sendAlertsToEveryReader(now)
 
     expect(pushed).toEqual(['« Carl 3 », tome 3 de Dungeon Crawler Carl, est sorti.'])
+  })
+
+  test('never push a volume told known, even once that is taken back', async () => {
+    await stock(reader)
+    await NotificationCommand.registerDevice(reader, DeviceToken('ab'.repeat(32)), 'production')
+    await DiscoveryUseCase.watchDueSagas(now)
+    const { key } = await KnownStoryCommand.tell(reader, carl3, 'read', undefined, now)
+
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+    await KnownStoryCommand.forget(reader, key)
+    startFakeRequest()
+    await DiscoveryUseCase.sendAlertsToEveryReader(now)
+
+    expect(pushed).toEqual([])
   })
 
   test('never push a volume due while the reader had the alert off', async () => {

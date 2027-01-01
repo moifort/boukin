@@ -15,6 +15,7 @@ import { CoverUrl } from '~/domain/book/primitives'
 import { BookQuery } from '~/domain/book/query'
 import type { Book, NarratorName } from '~/domain/book/types'
 import { CatalogueCorrectionCommand } from '~/domain/catalogue-correction/command'
+import { KnownStoryQuery } from '~/domain/known-story/query'
 import {
   isDescribed,
   isWorthDescribing,
@@ -152,12 +153,13 @@ export namespace NarratorUseCase {
       shelvedNarratorIn(shelf, key) ??
       (offered ? unshelvedNarratorOf<Book>(key, offered, new Date()) : undefined)
     if (!shelved) return undefined
-    const [found, sagas, hearted] = await Promise.all([
+    const [found, sagas, hearted, known] = await Promise.all([
       waitForCatalogue
         ? catalogueOf(shelved, language).then((entry) => ({ entry, unasked: false }))
         : storedCatalogueOf(shelved),
       SeriesUseCase.followedAmong(userId, new Set(shelved.seriesIds)),
       NarratorQuery.favoriteKeys(userId),
+      KnownStoryQuery.standIns(userId),
     ])
     // Their recordings are asked once the catalogue is there, on its own entry.
     const entry =
@@ -171,7 +173,12 @@ export namespace NarratorUseCase {
       awaitingCatalogue,
       sagas: inPageOrder(sagas),
       books: standaloneBooksOf(shelved.books),
-      recordingsNotHeld: recordingsNotHeldOf(entry?.recordings ?? [], shelf.books, language),
+      recordingsNotHeld: recordingsNotHeldOf(
+        entry?.recordings ?? [],
+        // A story known says nothing of the rest of its saga.
+        [...shelf.books, ...known.map(({ title }) => ({ title }))],
+        language,
+      ),
     }
   }
 

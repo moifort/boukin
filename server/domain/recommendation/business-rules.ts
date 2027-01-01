@@ -48,17 +48,17 @@ export const recommendationOf = (userId: UserId, book: Book, now: Date): Recomme
 })
 
 /** Whether the reader took it up, by any entry of its "+ Ajouter": the story
- *  held, wished for, or an edition of it awaited. */
+ *  held, known already, wished for, or an edition of it awaited. */
 const isTakenUp = (
-  item: Pick<ReceivedRecommendation, 'inLibrary' | 'wished' | 'awaited'>,
-): boolean => item.inLibrary || item.wished || item.awaited
+  item: Pick<ReceivedRecommendation, 'inLibrary' | 'known' | 'wished' | 'awaited'>,
+): boolean => item.inLibrary || item.known || item.wished || item.awaited
 
 /** Whether it still leads the home screen and the headlines: sent within the
  *  last `PUT_FORWARD_DAYS`, not turned down and not taken up. */
 export const isPutForward = (
   recommendation: Pick<
     ReceivedRecommendation,
-    'sentAt' | 'dismissedAt' | 'inLibrary' | 'wished' | 'awaited'
+    'sentAt' | 'dismissedAt' | 'inLibrary' | 'known' | 'wished' | 'awaited'
   >,
   now: Date,
 ): boolean =>

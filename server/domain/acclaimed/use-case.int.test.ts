@@ -279,12 +279,12 @@ describe('the rail', () => {
       'Silo:science-fiction',
       'Projet Dernière Chance:science-fiction',
     ])
-    // The library, the dismissals, the wishes, the editions awaited and what
+    // The library, the dismissals, the wishes, the stories known, the editions awaited and what
     // the reader turned down among the month's discoveries and the prizes
     // (all but the first two shared with Découvrir's other sections); the
     // profile the library's cache is checked against (the request's own, read
     // for its language) and the one chart of the reader's genre.
-    expect(fake.queryReads - queriesBefore).toBe(6)
+    expect(fake.queryReads - queriesBefore).toBe(7)
     expect(fake.docReads - docsBefore).toBe(2)
   })
 

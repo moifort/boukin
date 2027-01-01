@@ -94,10 +94,10 @@ describe('the recommendations received', () => {
     const received = await RecommendationUseCase.received(reader, {}, when)
 
     expect(received.map((item) => item.book.title)).toEqual(['Projet', 'Silo'] as never)
-    // Recommendations, friendships, library, wishes, editions awaited; the sender's profile and
+    // Recommendations, friendships, library, wishes, editions awaited, stories known; the sender's profile and
     // the reader's `users/{reader}` library-version read on a cold cache
     // (shared with `languageOfReader` on GraphQL requests).
-    expect(fake.queryReads - before.queries).toBe(5)
+    expect(fake.queryReads - before.queries).toBe(6)
     expect(fake.docReads - before.docs).toBe(2)
   })
 
