@@ -21,7 +21,7 @@ The final report is written in **French**.
 **Error logs are out of scope.** Every `warn` / `error` is reported to Sentry and handled by the
 separate nightly `sentry-autofix` routine on pi6. Never triage error logs or Sentry issues here.
 **Repairing a red workflow is not this routine's job either**: the `ci-autofix` task on pi6 takes
-every run left red on `main` in its daily round, at 11:00 (see [CI](#ci)). App Store review and the store
+every run left red on `main` in its daily round, at 05:45 (see [CI](#ci)). App Store review and the store
 listing are out of scope; a red TestFlight or Release workflow is not.
 
 ## Ground rules
@@ -181,7 +181,7 @@ and every scheduled or manual workflow: TestFlight (`testflight-ios.yml`, every 
 Build. Check the last Deploy succeeded, including its "Run Firestore migrations" step
 (`gh run view <id> --json jobs`).
 
-A workflow whose latest run on `main` is still red after the last `ci-autofix` round (11:00)
+A workflow whose latest run on `main` is still red after the last `ci-autofix` round (05:45)
 goes at the top of the report, with what `ci-autofix` did about it: its open `claude/ci-*` pull request, its
 `decision` issue, or nothing (then it missed the run: say so). Do not fix it here, so two
 sessions never race on the same red. A red TestFlight means testers keep the previous build:
