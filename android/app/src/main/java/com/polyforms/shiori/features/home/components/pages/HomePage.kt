@@ -109,6 +109,8 @@ sealed interface HomeAction {
     /** A cover of "Liste d'envies": the wish's page. */
     data class OpenWish(val wish: Wish) : HomeAction
     data object ShowStatistics : HomeAction
+    /** The Découvrir tab, from « Prochaines sorties ». */
+    data object ShowNews : HomeAction
     data class FinishBook(val book: Book) : HomeAction
     data class RecordProgress(val book: Book) : HomeAction
     /** Stars given to the last book finished, from the hero's rating page. */
@@ -374,7 +376,7 @@ fun HomePage(
                     }
                 }
                 if (releases.isNotEmpty() && !dashboard.libraryIsEmpty) {
-                    Section(L("Prochaines sorties")) {
+                    Section(L("Prochaines sorties"), onTitle = { onAction(HomeAction.ShowNews) }) {
                         PosterRow(
                             releases.map { release ->
                                 PosterRowItem(releaseTile(release), release.posterLabel) { onAction(HomeAction.OpenRelease(release)) }

@@ -137,6 +137,7 @@ fun HomeScreen(
             // The author of an edition awaited, or of a recording a narrator read, may have no book in the library.
             is HomeAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name, isOffered = true) }
             is HomeAction.OpenNarrator -> navigator.push { NarratorScreen(action.narrator.key, action.narrator.name) }
+            HomeAction.ShowNews -> router.selectedTab = TabSelection.NEWS
             HomeAction.ShowStatistics -> {
                 // Found: its bubble has nothing left to show.
                 if (tips.isWanted(DiscoveryTip.STATISTICS)) tips.understand(DiscoveryTip.STATISTICS)
