@@ -66,9 +66,10 @@ onFlowComplete:
 # A right-aligned value is tapped at its very end (99%): at 97% the cursor fell before its last
 # character, which the erase left ("Folio SFe", an ISBN of 14 digits refused).
 # The summary, tapped at its bottom right corner so the cursor lands after its last word.
-# By its own text: its label may have scrolled off with PUBLICATION in view.
+# By its place over PUBLICATION: its text is a simulated model's or a catalogue's, and its label may
+# have scrolled off.
 - tapOn:
-    text: "Georges Duroy.*"
+    above: "PUBLICATION"
     point: "97%,95%"
 - eraseText: 1200
 - inputText: "Résumé E2E : Trantor tombe"
@@ -104,7 +105,7 @@ onFlowComplete:
     above: "Genre"
     point: "99%,50%"
 - eraseText: 10
-- inputText: "320"
+- inputText: "331"
 - back
 - tapOn:
     rightOf: "Genre"
@@ -156,6 +157,8 @@ onFlowComplete:
 - assertVisible: "Isaac Asimov, Frank Herbert"
 - assertVisible: "Note : 4 sur 5"
 - assertVisible: "Lu"
+# The day it was read and its length, on one line under the title.
+- assertVisible: "lu le .* 331 pages"
 - assertVisible: "EN"
 - assertVisible: "A Court of Thorns and Roses · Tome 9"
 - takeScreenshot: screens/fiche-modifiee
@@ -168,7 +171,7 @@ onFlowComplete:
 - assertVisible: "Empire galactique"
 - assertVisible: "Folio SF"
 - assertVisible: "1952"
-- assertVisible: "320"
+- assertVisible: "331"
 - takeScreenshot: screens/fiche-modifiee-informations
 
 # Second pass: a recording with its narrator and length, out of the series again.
