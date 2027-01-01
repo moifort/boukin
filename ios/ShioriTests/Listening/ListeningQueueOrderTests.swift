@@ -31,7 +31,7 @@ struct ListeningQueueOrderTests {
         #expect(order.applied(to: answered).map(\.id) == ["C", "A", "B"])
     }
 
-    @Test("a title taken up since comes first, one shelved since comes last")
+    @Test("unseen titles follow the ordered list, those under way before those of the pile")
     func newcomers() {
         let order = store()
         order.save([entry("A", underWay: true), entry("B", underWay: false)])
@@ -40,7 +40,39 @@ struct ListeningQueueOrderTests {
             entry("N", underWay: true), entry("A", underWay: true),
             entry("B", underWay: false), entry("P", underWay: false),
         ]
-        #expect(order.applied(to: answered).map(\.id) == ["N", "A", "B", "P"])
+        #expect(order.applied(to: answered).map(\.id) == ["A", "B", "N", "P"])
+    }
+
+    @Test("a pile book put first stays ahead of titles under way that were never ordered")
+    func pileBookFirstBeatsUnseenUnderWay() {
+        let order = store()
+        order.putFirst("VOIE")
+
+        let answered = [
+            entry("FIREMANE", underWay: true),
+            entry("CHAMPS", underWay: true),
+            entry("VOIE", underWay: false),
+            entry("ROUTE", underWay: false),
+        ]
+        #expect(order.applied(to: answered).map(\.id) == ["VOIE", "FIREMANE", "CHAMPS", "ROUTE"])
+    }
+
+    @Test("a title playing during a drag does not jump ahead of the dragged queue later")
+    func draggedQueueBeatsPreviouslyPlayingTitle() {
+        let order = store()
+        order.save([
+            entry("VOIE", underWay: false),
+            entry("CHAMPS", underWay: true),
+            entry("ROUTE", underWay: false),
+        ])
+
+        let answered = [
+            entry("FIREMANE", underWay: true),
+            entry("CHAMPS", underWay: true),
+            entry("VOIE", underWay: false),
+            entry("ROUTE", underWay: false),
+        ]
+        #expect(order.applied(to: answered).map(\.id) == ["VOIE", "CHAMPS", "ROUTE", "FIREMANE"])
     }
 
     @Test("a title played next goes first")
@@ -68,5 +100,59 @@ struct ListeningQueueOrderTests {
         #expect(order.pending == ["book-A"])
         order.setPending(nil)
         #expect(order.pending == nil)
+    }
+
+    @MainActor
+    @Test("upNext keeps the dragged next book ahead of a title that was playing during the drag")
+    func playerUpNextKeepsDraggedOrder() async throws {
+        let firemane = entry("FIREMANE", underWay: true)
+        let current = entry("CURRENT", underWay: true)
+        let voie = entry("VOIE", underWay: false)
+        let champs = entry("CHAMPS", underWay: true)
+        let all = [firemane, current, champs, voie]
+        let client = ListeningClient(
+            start: { _ in throw URLError(.notConnectedToInternet) },
+            contentKey: { _, _ in Data() },
+            savePosition: { _, _, _ in },
+            queue: { after in all.filter { $0.id != after } }
+        )
+        let player = AudiblePlayer(
+            client: client,
+            defaults: UserDefaults(suiteName: "queue-player-\(UUID().uuidString)")!
+        )
+        defer { player.stop() }
+
+        player.play(firemane.title)
+        await player.reorder([current, voie, champs])
+        player.play(current.title)
+
+        let next = try await player.upNext()
+        #expect(next.map(\.id) == ["VOIE", "CHAMPS", "FIREMANE"])
+    }
+
+    @MainActor
+    @Test("queuedNext puts a pile book first even when the queue was never dragged")
+    func playerQueuedNextBeatsUnderWay() async throws {
+        let firemane = entry("FIREMANE", underWay: true)
+        let current = entry("CURRENT", underWay: true)
+        let voie = entry("VOIE", underWay: false)
+        let all = [firemane, current, voie]
+        let client = ListeningClient(
+            start: { _ in throw URLError(.notConnectedToInternet) },
+            contentKey: { _, _ in Data() },
+            savePosition: { _, _, _ in },
+            queue: { after in all.filter { $0.id != after } }
+        )
+        let player = AudiblePlayer(
+            client: client,
+            defaults: UserDefaults(suiteName: "queue-player-\(UUID().uuidString)")!
+        )
+        defer { player.stop() }
+
+        player.play(current.title)
+        player.queuedNext(voie.id)
+
+        let next = try await player.upNext()
+        #expect(next.map(\.id) == ["VOIE", "FIREMANE"])
     }
 }

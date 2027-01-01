@@ -602,6 +602,42 @@ describe('building the view', () => {
     expect(dashboard.listening.map(({ id }) => String(id))).toEqual(['first-in-queue', 'playing'])
   })
 
+  test('keeps every audiobook under way in the listening queue, leaving paper books out', () => {
+    const paper = Array.from({ length: 10 }, (_, index) =>
+      book(`paper-${index}`, {
+        status: 'reading',
+        format: 'book',
+        startedAt: new Date(`2026-12-${String(10 + index).padStart(2, '0')}T10:00:00.000Z`),
+      }),
+    )
+    const view = analyticsViewOf({
+      userId: reader,
+      timeZone: paris,
+      now: new Date('2026-12-25T10:00:00.000Z'),
+      catalogues: [],
+      books: [
+        ...paper,
+        book('ranked-audio', {
+          status: 'reading',
+          format: 'audiobook',
+          startedAt: new Date('2026-11-01'),
+          listeningRank: 0,
+        }),
+        book('unranked-audio', {
+          status: 'reading',
+          format: 'audiobook',
+          startedAt: new Date('2026-12-24'),
+        }),
+      ],
+    })
+    const dashboard = dashboardOf(view, day('2026-12-25'))
+
+    expect(dashboard.listening.map(({ id }) => String(id))).toEqual([
+      'ranked-audio',
+      'unranked-audio',
+    ])
+  })
+
   // The "En cours" card heads the book as the TV app heads an episode: its
   // saga and volume over the title, then its length.
   test('carries the saga and the length of a book', () => {

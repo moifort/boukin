@@ -620,18 +620,18 @@ type ShelvedBook = { title: string } & Pick<
   'addedAt' | 'startedAt' | 'finishedAt' | 'listenedAt' | 'currentPageAt'
 >
 
-/** "En cours" in the order the reader listens in: the books never ordered
- *  first — taken up since the reader last ordered them, the latest first, as
- *  the Library tab shelves them — then the ordered ones, by their rank. What
- *  the player's "À suivre" follows. */
+/** "En cours" in the order the reader listens in: the books ordered by hand
+ *  first, by their rank, then those never ordered — taken up since — the
+ *  latest first, as the Library tab shelves them. What the player's "À suivre"
+ *  follows. */
 export const listeningOrderOf = <T extends Book>(books: readonly T[]): T[] => [
-  ...shelvedOf(books.filter((book) => book.listeningRank === undefined)),
   ...books
     .filter((book) => book.listeningRank !== undefined)
     .sort(
       (left, right) =>
         (left.listeningRank ?? 0) - (right.listeningRank ?? 0) || shelfOrder(left, right),
     ),
+  ...shelvedOf(books.filter((book) => book.listeningRank === undefined)),
 ]
 
 /** Which of two books the Library tab shelves first: the newest on its shelf

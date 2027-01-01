@@ -67,7 +67,7 @@ const TOP_GENRES = 4
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 28
+export const VIEW_VERSION = 29
 
 // MARK: - Calendar
 
@@ -427,7 +427,7 @@ export const dashboardOf = (
     pagesPerMonth: pagesPerMonthOf(finishes, currentYear),
     hoursPerMonth: hoursPerMonthOf(finishes, currentYear),
     reading: view.reading.slice(0, READING_SHOWN),
-    listening: listeningOf(view).slice(0, READING_SHOWN),
+    listening: listeningOf(view).filter((card) => card.format === 'audiobook'),
     toRead: view.toRead.slice(0, TO_READ_SHOWN),
     lastFinished: view.lastFinished,
     booksRead: booksReadTrendOf(finishes, today),

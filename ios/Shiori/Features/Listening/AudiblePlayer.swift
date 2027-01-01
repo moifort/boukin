@@ -85,6 +85,9 @@ final class AudiblePlayer {
     private let client: ListeningClient
     /// The order the reader gave "À suivre", kept on the iPhone.
     private let queueOrder: ListeningQueueOrder
+    /// Titles that just reached their end: kept out of "À suivre" while the
+    /// final position save is still on its way to the server.
+    private var justFinished: Set<String> = []
     private let positions: ListeningPositions
     private let pathMonitor = NWPathMonitor()
     private var isOnline = true
@@ -258,6 +261,7 @@ final class AudiblePlayer {
     /// Play a title, from where the reader stopped on any Audible player. The
     /// accessory shows it at once, with a loader, while the licence is asked.
     func play(_ title: ListeningTitle, fromStart: Bool = false) {
+        justFinished.remove(title.asin)
         if title.asin == self.title?.asin, phase != .loading, !isFailed {
             if fromStart { seek(to: 0) }
             resume()
@@ -563,7 +567,8 @@ final class AudiblePlayer {
         if let pending = queueOrder.pending, (try? await client.order(pending)) != nil {
             queueOrder.setPending(nil)
         }
-        return queueOrder.applied(to: try await client.queue(asin))
+        let entries = try await client.queue(asin).filter { !justFinished.contains($0.id) }
+        return queueOrder.applied(to: entries)
     }
 
     /// The queue as the reader dragged it: kept on the iPhone at once, so it
@@ -884,10 +889,11 @@ final class AudiblePlayer {
     private var endObserver: NSObjectProtocol?
 
     /// The book is over: its end is saved on Audible and on the book, which
-    /// the server files as read — and the audiobook started most recently among those
-    /// under way follows, as the next episode does.
+    /// the server files as read — and the next title in "À suivre" follows, as
+    /// the next episode does.
     private func finished() {
         guard let playback else { return }
+        justFinished.insert(playback.asin)
         elapsed = duration
         saveNow()
         // Listened to the end: the download has done its work.

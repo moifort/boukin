@@ -36,9 +36,8 @@ struct ListeningQueueOrder {
     }
 
     /// The queue the server answered, in the reader's order: the titles they
-    /// ordered where they put them; a title under way they never ordered —
-    /// taken up since — first, as the server puts it; one of the pile they
-    /// never ordered last.
+    /// ordered first, in that order; any title not yet ordered behind them,
+    /// those under way before those of the pile, in the server's order.
     func applied(to entries: [ListeningQueueEntry]) -> [ListeningQueueEntry] {
         Self.ordered(entries, by: saved)
     }
@@ -48,7 +47,7 @@ struct ListeningQueueOrder {
         let rank = Dictionary(saved.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         let known = entries.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }
         let new = entries.filter { rank[$0.id] == nil }
-        return new.filter { $0.isUnderWay } + known + new.filter { !$0.isUnderWay }
+        return known + new.filter { $0.isUnderWay } + new.filter { !$0.isUnderWay }
     }
 
     /// The books to send as "En cours": the titles under way, in the queue's

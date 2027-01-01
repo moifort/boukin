@@ -1326,7 +1326,7 @@ describe('the listening order', () => {
     expect(fake.data('books', paper.id)?.listeningRank).toBe(2)
   })
 
-  test('brings a book taken up since first, before the ordered ones', async () => {
+  test('places a book taken up since behind the ordered ones', async () => {
     const first = await add('Hypérion', 'reading')
     const second = await add('Endymion', 'reading')
     await BookCommand.orderListening(reader, [second.id, first.id], LATER)
@@ -1334,7 +1334,7 @@ describe('the listening order', () => {
 
     await BookCommand.setStatus(reader, later.id, 'reading', LATER)
 
-    expect(await readingOrder()).toEqual(['Seul sur Mars', 'Endymion', 'Hypérion'])
+    expect(await readingOrder()).toEqual(['Endymion', 'Hypérion', 'Seul sur Mars'])
   })
 
   test('leaves the order with the book that leaves "En cours"', async () => {

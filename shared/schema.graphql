@@ -1797,7 +1797,7 @@ type Dashboard {
   libraryIsEmpty: Boolean!
 
   """
-  The books under way in the order the reader listens in, ten at most: the ones never ordered first, the last read first, then the ones ordered by hand.
+  The audiobooks under way in the order the reader listens in: the ones ordered by hand first, then those never ordered, the last listened to first.
   """
   listening: [DashboardBook!]!
 
@@ -4650,7 +4650,7 @@ type Mutation {
   ): Int!
 
   """
-  Order "En cours" as the reader dragged it in the player: the books named first, in that order (a book not under way among them keeps its status and is left out), then the others under way (read on paper) as they stood. The player's queue (Dashboard.listening) follows this order until a book is taken up another way, which comes in first.
+  Order "En cours" as the reader dragged it in the player: the books named first, in that order (a book not under way among them keeps its status and is left out), then the others under way (read on paper) as they stood. The player's queue (Dashboard.listening) keeps this order ahead of any book taken up since.
   """
   orderListening(ids: [BookId!]!): Boolean!
 
