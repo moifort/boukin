@@ -1,0 +1,33 @@
+# The pile from the Library's own row: the books in progress the import brought under "À finir",
+# its "Livres" whole, and its "Séries", the sagas to continue. Read only, and before 22 ends both
+# readings.
+appId: ${APP_ID}
+name: Pile à lire depuis la Bibliothèque
+---
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-pile"
+- extendedWaitUntil:
+    visible: "À finir"
+    timeout: 20000
+- takeScreenshot: screens/bibliotheque-pile
+- tapOn:
+    id: "pile-books"
+- extendedWaitUntil:
+    visible: "L'Étranger.*"
+    timeout: 20000
+- assertVisible: "Le Parfum.*"
+- assertNotVisible: "Le Petit Prince.*"
+- takeScreenshot: screens/pile-livres
+- runFlow: common/back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "pile-series"
+    timeout: 15000
+- tapOn:
+    id: "pile-series"
+- extendedWaitUntil:
+    visible:
+      id: "pile-series-card"
+    timeout: 20000
+- takeScreenshot: screens/pile-series

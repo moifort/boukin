@@ -1,0 +1,55 @@
+# A Goodreads export read, previewed and imported from the settings, as a reader does it: it fills
+# the library the flows below walk. The export is made up (ios/e2e/assets/goodreads.csv), ten books
+# of which one holds a series the seed catalogues. "Choisir le fichier" opens the system's picker,
+# another process: the e2e build reads the file run.sh left in the app's documents instead.
+# Ten rows: eight books, and the two of "to-read" on the wish list.
+appId: ${APP_ID}
+name: Import Goodreads
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Accueil"
+    timeout: 30000
+- runFlow: common/open-settings.yaml
+- scrollUntilVisible:
+    element:
+      id: "settings-source-goodreads"
+    direction: DOWN
+- tapOn:
+    id: "settings-source-goodreads"
+- extendedWaitUntil:
+    visible:
+      id: "goodreads-import-first"
+    timeout: 15000
+- tapOn:
+    id: "goodreads-import-first"
+- extendedWaitUntil:
+    visible:
+      id: "goodreads-choose-file"
+    timeout: 10000
+- takeScreenshot: screens/goodreads-explication
+- tapOn:
+    id: "goodreads-choose-file"
+- extendedWaitUntil:
+    visible: "Importer 10 livres"
+    timeout: 30000
+- assertVisible: "10 livres"
+- takeScreenshot: screens/goodreads-apercu
+- tapOn: "Importer 10 livres"
+# The books go in first, then their covers are sought: the page waits for both.
+- extendedWaitUntil:
+    visible: "8 livres importés"
+    timeout: 120000
+- takeScreenshot: screens/goodreads-importe
+- tapOn: "Voir ma bibliothèque"
+- extendedWaitUntil:
+    visible:
+      id: "library-all-books"
+    timeout: 20000
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible: "L'Étranger"
+    timeout: 20000
+- takeScreenshot: screens/livres-importes

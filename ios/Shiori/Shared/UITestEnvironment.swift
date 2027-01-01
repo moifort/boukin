@@ -123,6 +123,13 @@ enum UITestEnvironment {
         return true
     }
 
+    /// The export `ios/e2e/run.sh` left in the app's documents, read in place of the system's file
+    /// picker, which another process draws. Nil leaves the picker to the reader.
+    static var goodreadsExport: URL? {
+        let file = URL.documentsDirectory.appending(path: "goodreads-e2e.csv")
+        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
+
     private static func signInTestReader(_ account: String) {
         if isUsingAuthEmulator {
             Task { await signInOrCreateOnEmulator(account) }

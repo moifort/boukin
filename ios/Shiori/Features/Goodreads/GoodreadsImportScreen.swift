@@ -84,7 +84,7 @@ struct GoodreadsImportScreen: View {
         switch step {
         case .explain:
             GoodreadsExplainPage(
-                onChooseFile: { picking = true },
+                onChooseFile: chooseFile,
                 onOpenGoodreads: { openURL(GoodreadsLinks.export) }
             )
         case .reading:
@@ -158,6 +158,13 @@ struct GoodreadsImportScreen: View {
         }
         .navigationTitle("Goodreads")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func chooseFile() {
+        #if DEBUG && E2E
+        if let file = UITestEnvironment.goodreadsExport { return read(file) }
+        #endif
+        picking = true
     }
 
     /// Read the file, then hand it to the server for the preview.

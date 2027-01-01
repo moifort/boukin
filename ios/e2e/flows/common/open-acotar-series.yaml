@@ -1,0 +1,22 @@
+# A Court of Thorns and Roses, whose second volume the Goodreads import brought, opened from
+# Library > Séries. Ends on the series' page.
+appId: ${APP_ID}
+---
+- runFlow: library.yaml
+- tapOn:
+    id: "library-series"
+- scrollUntilVisible:
+    element:
+      id: "series-card"
+      text: "A Court of Thorns and Roses.*"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: "series-card"
+    text: "A Court of Thorns and Roses.*"
+- extendedWaitUntil:
+    visible:
+      id: "series-volume-owned"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000

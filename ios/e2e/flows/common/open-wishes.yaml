@@ -1,0 +1,16 @@
+# The wish list's "Livres", from the Library: every wish, its title first in what it reads out.
+appId: ${APP_ID}
+---
+- runFlow: library.yaml
+- tapOn:
+    id: "library-wishlist"
+- extendedWaitUntil:
+    visible:
+      id: "wishlist-books"
+    timeout: 20000
+- tapOn:
+    id: "wishlist-books"
+- extendedWaitUntil:
+    visible:
+      id: "wishlist-book"
+    timeout: 20000

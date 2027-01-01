@@ -158,11 +158,23 @@ an SSH failure as "Mac unreachable (asleep, off, or off the network)".
 | `10-sign-up-and-friends` | B copies an invitation, the iOS reader signs up and pastes it | yes |
 | `20-book-journey` | the Bel-Ami cover scanned to the pile, started, rated, reviewed, edited, deleted | yes |
 | `30-scan` | the Bel-Ami cover picked from the photo library and read, shelved as read | yes |
+| `40-goodreads` | a made-up Goodreads export of ten books previewed and imported from the settings | yes |
 | `50-friend-library` | the iOS reader opens B's shelves: Amis, B's books, B's series | yes |
+| `51-series-volumes` | a series walked volume by volume, rated, made a favourite, no longer followed, followed again | yes |
+| `53-wishlist` | a volume wished for from its page, found on the wish list, taken off it | yes |
+| `58-recommend-to-friend` | a book recommended to B | yes |
+| `74-received-recommendation` | a book B recommends, found on the home and wished for | yes |
+| `65-pile-from-library` | the pile, its books and its series | yes |
+| `22-reading-lifecycle` | a page recorded, the book finished; another given up | yes |
+| `62-library-filters` | the books by status, then by format | yes |
 | `60-tour` | every main screen, on the iOS reader's data | yes |
+| `67-offline` | the app opened with its server out of reach, then back | yes |
 | `end/90-delete-account` | the iOS reader deleted, after every night | yes |
 | `tablet/10-ipad` | on the iPad: rotation, sidebar, a list, the plus and its sheet | yes |
 | `smoke-prod/01-prod-smoke` | against production: the iOS reader signed up, its home, its deletion | yes |
+
+The flows run in the order of `flows/config.yaml`, and from `40-goodreads` on they walk what its import
+brought: replay it first when one of them is replayed on a fresh reader.
 
 The simulator build must be signed to reach the keychain, and an invitation copied as a URL must be
 offered for pasting.
@@ -189,8 +201,12 @@ offered for pasting.
   name `E2E-iOS`.
 - **Share sheet**: it is a remote view whose elements Maestro places relative to the sheet, so
   "Copier" is tapped where it sits (`17%,89%`), not by its text.
-- **Library sections**: the iOS reader holds only the scanned Bel-Ami, so the tour opens Séries,
-  Auteurs and the wishlist only when they exist, as Android does.
+- **Goodreads**: the export is ten made-up books, versioned (`assets/goodreads.csv`), its titles and
+  shelves checked against the flows by `scripts/e2e-seed.unit.test.ts`. The system's file picker is
+  another process: `run.sh` leaves the file in the app's documents and the e2e build reads it from there
+  (`UITestEnvironment.goodreadsExport`).
+- **Offline**: the simulator has no airplane mode and shares the Mac's network. `67-offline` launches the
+  app with `-serverURL` on an address nobody listens to: the server is out of reach, the network is not.
 - **Scan**: the add sheet's recent photos (`add-book-recent-photo-0`) instead of Android's gallery
   picker. The e2e build lists the test cover alone, found by its size (445 × 720,
   `RecentPhotos.swift`): the simulator is shared with other apps' suites, whose photos may be

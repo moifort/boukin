@@ -24,11 +24,10 @@ name: Tour des écrans principaux
     file: common/shot.yaml
     env:
       SCREEN: bibliotheque-livres
-      # The iOS reader holds only the scanned Bel-Ami by now (the book journey deletes its own),
-      # or nothing when the scan flow is not in the run.
+      # Filled by the Goodreads import at night, empty when this flow is replayed alone.
       LOADED: "Récemment|Votre bibliothèque est vide"
-# The Library offers its sections as soon as it holds a book, the empty ones included: the iOS
-# reader holds one standalone novel, so its series and its wish list say they are empty.
+# The Library offers its sections as soon as it holds a book, the empty ones included. At night the
+# Goodreads import has filled them.
 - runFlow:
     when:
       visible: "Séries"

@@ -1,0 +1,43 @@
+# The iOS reader recommends a book it read to its friend B, from the book's page: the sheet lists
+# the friends, B is picked, the book sent. Opened again, the sheet no longer lets B be picked: what
+# lasts is checked, the confirmation closing by itself after 1.4 s. The reader's deletion removes it.
+appId: ${APP_ID}
+name: Livre conseillé à l'ami B
+---
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- scrollUntilVisible:
+    element: "Le Petit Prince"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Le Petit Prince"
+- extendedWaitUntil:
+    visible:
+      id: "book-recommend-friend"
+    timeout: 20000
+- tapOn:
+    id: "book-recommend-friend"
+- extendedWaitUntil:
+    visible: "E2E-B"
+    timeout: 15000
+- tapOn: "E2E-B"
+- takeScreenshot: screens/conseiller-ami
+- tapOn: "Envoyer"
+- extendedWaitUntil:
+    notVisible: "Annuler"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "book-recommend-friend"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    id: "book-recommend-friend"
+- extendedWaitUntil:
+    visible:
+      text: "E2E-B"
+      enabled: false
+    timeout: 15000
+- takeScreenshot: screens/conseille-a-b

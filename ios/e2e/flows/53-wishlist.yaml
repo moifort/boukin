@@ -1,0 +1,61 @@
+# The wish list: the first volume of A Court of Thorns and Roses, which the reader lacks, wished for
+# from its page, found on the list, then taken off it. The two wishes of the import stay.
+appId: ${APP_ID}
+name: Liste d'envies, ajout et retrait
+---
+- runFlow: common/open-acotar-series.yaml
+- tapOn:
+    id: "series-volume-open"
+    text: "A Court of Thorns and Roses, Tome 1, à ajouter"
+- extendedWaitUntil:
+    visible:
+      id: "add-menu"
+    timeout: 30000
+# The store's button arrives with the description and moves the "+".
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "add-menu"
+- extendedWaitUntil:
+    visible: "Ajouter aux envies"
+    timeout: 10000
+- takeScreenshot: screens/tome-ajout-menu
+# One row a format, « Livre » first.
+- tapOn:
+    text: "Ajouter aux envies"
+    index: 0
+- extendedWaitUntil:
+    visible: "Dans vos envies"
+    timeout: 20000
+
+- runFlow: common/open-wishes.yaml
+- extendedWaitUntil:
+    visible: "A Court of Thorns and Roses, .*"
+    timeout: 20000
+- assertVisible: "La Peste, .*"
+- assertVisible: "Germinal, .*"
+- takeScreenshot: screens/liste-envies-livres
+- tapOn: "A Court of Thorns and Roses, .*"
+- extendedWaitUntil:
+    visible:
+      id: "unowned-menu"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    id: "unowned-menu"
+- tapOn: "Retirer de la liste"
+- extendedWaitUntil:
+    visible: "Retirer de la liste d'envies ?"
+    timeout: 10000
+- tapOn: "Retirer"
+- extendedWaitUntil:
+    notVisible:
+      id: "unowned-menu"
+    timeout: 20000
+# What the server kept, from a new launch.
+- runFlow: common/open-wishes.yaml
+- extendedWaitUntil:
+    visible: "La Peste, .*"
+    timeout: 20000
+- assertNotVisible: "A Court of Thorns and Roses, .*"
