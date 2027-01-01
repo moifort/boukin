@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import { graphql } from 'graphql'
 import type { PersonName, UserId } from '~/domain/shared/types'
 import type { UserProfile } from '~/domain/user/types'
-import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-firestore'
+import {
+  fakeDb,
+  type FakeFirestore,
+  resetFakeFirestore,
+  startFakeRequest,
+} from '~/test/fake-firestore'
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
@@ -41,23 +46,37 @@ const dismiss = (prompt: string, dismissed?: boolean) =>
   )
 
 describe('the home prompts', () => {
-  test('ask a new reader for Audible, Kindle and a friend, in that order', async () => {
-    expect(await prompts()).toEqual(['AUDIBLE', 'KINDLE', 'FRIENDS'])
+  test('ask a new reader for Audible, Kindle, a friend and a screenshot, in that order', async () => {
+    expect(await prompts()).toEqual(['AUDIBLE', 'KINDLE', 'FRIENDS', 'SCREENSHOT'])
   })
 
   test('leave out a connected account and a reader who has a friend', async () => {
     fake.seed('audible-connections', reader, { userId: reader, account: { marketplace: 'fr' } })
     fake.seed('friendships', 'f-1', { userIds: [reader, 'friend' as UserId] })
 
-    expect(await prompts()).toEqual(['KINDLE'])
+    expect(await prompts()).toEqual(['KINDLE', 'SCREENSHOT'])
+  })
+
+  test('leave out the screenshot once one named the account that recommends the book', async () => {
+    fake.seed('influencer-sightings', 's-1', { userId: 'friend', handle: 'Lecteur' })
+    expect(await prompts()).toContain('SCREENSHOT')
+
+    fake.seed('influencer-sightings', 's-2', { userId: reader, handle: 'Lecteur' })
+    startFakeRequest()
+    expect(await prompts()).toEqual(['AUDIBLE', 'KINDLE', 'FRIENDS'])
   })
 
   test('turned down, a prompt stays gone, and comes back when taken back', async () => {
     const after = await dismiss('KINDLE')
-    expect(after.dismissHomePrompt?.homePrompts).toEqual(['AUDIBLE', 'FRIENDS'])
-    expect(await prompts()).toEqual(['AUDIBLE', 'FRIENDS'])
+    expect(after.dismissHomePrompt?.homePrompts).toEqual(['AUDIBLE', 'FRIENDS', 'SCREENSHOT'])
+    expect(await prompts()).toEqual(['AUDIBLE', 'FRIENDS', 'SCREENSHOT'])
 
     const back = await dismiss('KINDLE', false)
-    expect(back.dismissHomePrompt?.homePrompts).toEqual(['AUDIBLE', 'KINDLE', 'FRIENDS'])
+    expect(back.dismissHomePrompt?.homePrompts).toEqual([
+      'AUDIBLE',
+      'KINDLE',
+      'FRIENDS',
+      'SCREENSHOT',
+    ])
   })
 })

@@ -24,17 +24,20 @@ export const MAX_AVATAR_BYTES = 2 * 1024 * 1024
 
 /** What the home hero asks the reader to set up, in the order it asks: what
  *  they have not set up yet and did not turn down. Audible and Kindle until an
- *  account is connected, a friend until they have one. */
+ *  account is connected, a friend until they have one, a screenshot until one
+ *  they scanned named the account that recommends the book. */
 export const promptsToShow = (state: {
   audibleConnected: boolean
   kindleConnected: boolean
   hasFriend: boolean
+  hasMetAnInfluencer: boolean
   dismissed: readonly HomePrompt[]
 }): HomePrompt[] => {
   const missing: Record<HomePrompt, boolean> = {
     audible: !state.audibleConnected,
     kindle: !state.kindleConnected,
     friends: !state.hasFriend,
+    screenshot: !state.hasMetAnInfluencer,
   }
   return HOME_PROMPTS.filter((prompt) => missing[prompt] && !state.dismissed.includes(prompt))
 }

@@ -71,8 +71,10 @@ export const MeType = builder.objectRef<MeView>('Me').implement({
       description:
         'What the home screen’s hero asks the reader to set up, in the order it asks: ' +
         'Audible and Kindle until each is connected, a first friend until they have ' +
-        'one, less what they turned down with `dismissHomePrompt`. Empty once all is ' +
-        'done or declined. Reads both connections and the friendships.',
+        'one, a screenshot of a book met on a social network until one they scanned ' +
+        'named the account that recommends it, less what they turned down with ' +
+        '`dismissHomePrompt`. Empty once all is done or declined. Reads both ' +
+        'connections, the friendships and the count of accounts met.',
       resolve: (me) => UserUseCase.homePrompts(me),
     }),
     audibleOnly: t.exposeBoolean('audibleOnly', {

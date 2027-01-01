@@ -15,6 +15,7 @@ import { FriendshipCommand } from '~/domain/friendship/command'
 import { FriendshipQuery } from '~/domain/friendship/query'
 import { GoodreadsCommand } from '~/domain/goodreads/command'
 import { InfluencerCommand } from '~/domain/influencer/command'
+import { InfluencerQuery } from '~/domain/influencer/query'
 import { KindleCommand } from '~/domain/kindle/command'
 import { KindleQuery } from '~/domain/kindle/query'
 import { KnownStoryCommand } from '~/domain/known-story/command'
@@ -42,12 +43,14 @@ import { ContentType } from '~/system/object-store/primitives'
 
 export namespace UserUseCase {
   // What the home hero asks the reader to set up: their Audible and Kindle
-  // libraries until each is connected, a first friend until they have one,
+  // libraries until each is connected, a first friend until they have one, a
+  // screenshot of a book met on a social network until one named its account,
   // less what they turned down. Reads only what is not dismissed: each
-  // connection and the friendships when their prompt is still active.
+  // connection, the friendships and the count of accounts met when their
+  // prompt is still active.
   export const homePrompts = async (me: MeView): Promise<HomePrompt[]> => {
     const dismissed = new Set(me.dismissedPrompts)
-    const [audibleConnected, kindleConnected, hasFriend] = await Promise.all([
+    const [audibleConnected, kindleConnected, hasFriend, hasMetAnInfluencer] = await Promise.all([
       dismissed.has('audible')
         ? true
         : AudibleQuery.accountOf(me.userId).then((account) => account !== undefined),
@@ -57,11 +60,15 @@ export namespace UserUseCase {
       dismissed.has('friends')
         ? true
         : FriendshipQuery.friendsOf(me.userId).then((friends) => friends.length > 0),
+      dismissed.has('screenshot')
+        ? true
+        : InfluencerQuery.count(me.userId).then((accounts) => accounts > 0),
     ])
     return promptsToShow({
       audibleConnected,
       kindleConnected,
       hasFriend,
+      hasMetAnInfluencer,
       dismissed: me.dismissedPrompts,
     })
   }

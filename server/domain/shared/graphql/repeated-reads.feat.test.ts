@@ -260,8 +260,9 @@ describe('re-opening the most frequent screens', () => {
     expect(again.queriedDocs).toBe(0)
     // With no qualifying genre chart and no monthly queue yet (and a rated book
     // already on the shelf), the dismissal, wish, awaited and opinion scans are
-    // all skipped.
-    expect(again.queryReads).toBe(1)
+    // all skipped. The friendships and the count of accounts met remain, which
+    // the hero's prompts ask until they are turned down.
+    expect(again.queryReads).toBe(2)
     expect(again.docReads).toBe(5)
   })
 

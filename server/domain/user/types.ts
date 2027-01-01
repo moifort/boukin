@@ -120,9 +120,10 @@ export const AVATAR_HEROES = [
 export type AvatarHero = (typeof AVATAR_HEROES)[number]
 
 // What the home screen's hero may ask the reader to set up, in the order it
-// asks: their Audible library, their Kindle library, a first friend. Appended,
-// never renamed: installed builds draw the names they know.
-export const HOME_PROMPTS = ['audible', 'kindle', 'friends'] as const
+// asks: their Audible library, their Kindle library, a first friend, a first
+// screenshot of a book met on a social network. Appended, never renamed:
+// installed builds draw the names they know.
+export const HOME_PROMPTS = ['audible', 'kindle', 'friends', 'screenshot'] as const
 export type HomePrompt = (typeof HOME_PROMPTS)[number]
 
 // The backgrounds the reader's initials may be drawn on. The slate the app

@@ -3400,6 +3400,9 @@ enum HomePrompt {
 
   """Connect the Kindle library."""
   KINDLE
+
+  """Scan a screenshot of a book met on a social network."""
+  SCREENSHOT
 }
 
 """
@@ -3997,7 +4000,7 @@ type Me {
   firstName: PersonName
 
   """
-  What the home screen’s hero asks the reader to set up, in the order it asks: Audible and Kindle until each is connected, a first friend until they have one, less what they turned down with `dismissHomePrompt`. Empty once all is done or declined. Reads both connections and the friendships.
+  What the home screen’s hero asks the reader to set up, in the order it asks: Audible and Kindle until each is connected, a first friend until they have one, a screenshot of a book met on a social network until one they scanned named the account that recommends it, less what they turned down with `dismissHomePrompt`. Empty once all is done or declined. Reads both connections, the friendships and the count of accounts met.
   """
   homePrompts: [HomePrompt!]!
 
@@ -4761,7 +4764,7 @@ type Mutation {
   """
   Look a book up from a page the reader shared — a bookshop, a review, a library catalogue — and return a record to review.
   
-  The page is fetched for its title, the shop's own name and the format stripped off it, and the rest goes through the same lookup a typed title does. A page that does not answer, is not a page, or has no title falls back to `recognized: false` rather than failing: a shared link is a convenience, not a contract.
+  The page is fetched for its title, the shop's own name and the format stripped off it, and the rest goes through the same lookup a typed title does. A page that does not answer, is not a page, or has no title falls back to `recognized: false` rather than failing: a shared link is a convenience, not a contract. So does a post on a social network, whose page never names the book it shows.
   
   Spends one scan of the allowance, and only when the title was found — a link that led nowhere costs the reader nothing.
   """

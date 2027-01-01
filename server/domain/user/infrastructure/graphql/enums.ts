@@ -35,5 +35,9 @@ export const HomePromptEnum = builder.enumType('HomePrompt', {
     AUDIBLE: { value: 'audible', description: 'Connect the Audible library.' },
     KINDLE: { value: 'kindle', description: 'Connect the Kindle library.' },
     FRIENDS: { value: 'friends', description: 'Invite a first friend.' },
+    SCREENSHOT: {
+      value: 'screenshot',
+      description: 'Scan a screenshot of a book met on a social network.',
+    },
   } satisfies Record<string, { value: (typeof HOME_PROMPTS)[number]; description: string }>,
 })
