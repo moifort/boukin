@@ -141,7 +141,8 @@ object SagaReleasesCache {
 
 val SagaReleasesFields.asDomain: SagaReleases get() = SagaReleases(watched, next?.discoveredVolumeFields?.asDomain)
 
-val DiscoveredWorkFields.asDomain: DiscoveredWork get() = DiscoveredWork(title, date, isbn13, coverUrl, audibleUrl?.storeProductPage, seriesName, volume)
+val DiscoveredWorkFields.asDomain: DiscoveredWork
+    get() = DiscoveredWork(title, date, isbn13, coverUrl, audibleUrl?.storeProductPage, seriesName, volume, narrators, narratorKeys)
 
 val AuthorReleasesFields.asDomain: AuthorReleases
     get() = AuthorReleases(next?.discoveredWorkFields?.asDomain, recent.map { it.discoveredWorkFields.asDomain }, awaited.map { it.awaitedEditionFields.asDomain })

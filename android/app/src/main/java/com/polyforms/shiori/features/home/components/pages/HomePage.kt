@@ -59,6 +59,8 @@ import com.polyforms.shiori.features.home.HomeRelease
 import com.polyforms.shiori.features.home.HomePrompt
 import com.polyforms.shiori.features.home.components.organisms.BACKDROP_RISE
 import com.polyforms.shiori.features.listening.ListeningButtonState
+import com.polyforms.shiori.features.narrators.NarratorDestination
+import com.polyforms.shiori.shared.book.BookPerson
 import com.polyforms.shiori.shared.book.CoverBackdrop
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -121,8 +123,10 @@ sealed interface HomeAction {
     /** An empty library's Goodreads import. */
     data object ImportGoodreads : HomeAction
     data class OpenRelease(val release: HomeRelease) : HomeAction
-    /** A release's author line: the author's page. */
+    /** A hero page's author line: the author's page. */
     data class OpenAuthor(val author: AuthorDestination) : HomeAction
+    /** A recording's « Lu par » line: the narrator's page. */
+    data class OpenNarrator(val narrator: NarratorDestination) : HomeAction
     data class OpenDiscovery(val suggestion: Suggestion) : HomeAction
     data class SeeRelease(val release: HomeRelease) : HomeAction
     data class UnseeRelease(val release: HomeRelease) : HomeAction
@@ -323,7 +327,14 @@ fun HomePage(
                         onTakeRecommendation = onTakeRecommendation,
                         onTakeRelease = onTakeRelease,
                         onDismissRecommendation = onDismissRecommendation,
-                        onOpenAuthor = { onAction(HomeAction.OpenAuthor(it)) },
+                        onOpenPerson = { person ->
+                            onAction(
+                                when (person) {
+                                    is BookPerson.Author -> HomeAction.OpenAuthor(AuthorDestination(person.person.key, person.person.name))
+                                    is BookPerson.Narrator -> HomeAction.OpenNarrator(NarratorDestination(person.person.key, person.person.name))
+                                },
+                            )
+                        },
                         backdropCover = dashboard.leadCoverURL,
                         discoveryMonth = month,
                         focus = heroFocus,

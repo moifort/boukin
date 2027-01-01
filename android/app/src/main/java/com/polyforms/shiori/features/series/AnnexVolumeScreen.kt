@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.features.series.components.pages.AnnexVolume
 import com.polyforms.shiori.features.series.components.pages.AnnexVolumePage
@@ -30,6 +31,7 @@ fun AnnexVolumeScreen(
     var cover by drawnCover
     var addFailed by remember { mutableStateOf<String?>(null) }
     val book = annex.book.copy(coverURL = cover ?: annex.book.coverURL)
+    OpensBookPeople {
     PutsAway("annex-${annex.author}-${annex.id}", book, page = { AnnexVolumeScreen(annex, drawnCover, onAdd) }) {
         AnnexVolumePage(annex, book, onEditionCover = { cover = it }) { status, format, hidden ->
             if (isTakenUp) {
@@ -43,6 +45,7 @@ fun AnnexVolumeScreen(
                 onAdd(status, format, hidden)
             }
         }
+    }
     }
     addFailed?.let { ShioriAlert(L("Ajout impossible"), it, onDismiss = { addFailed = null }) }
 }

@@ -52,7 +52,8 @@ data class NewsShelfItem(
             return when (val destination = UpcomingReleaseDestination.immediate(release)) {
                 is UpcomingReleaseDestination.Author -> NewsPersonTarget.Author(destination.author)
                 is UpcomingReleaseDestination.Work -> NewsPersonTarget.Author(destination.author)
-                is UpcomingReleaseDestination.Narrator -> NewsPersonTarget.Narrator(destination.narrator)
+                is UpcomingReleaseDestination.Recording, is UpcomingReleaseDestination.Narrator ->
+                    UpcomingReleaseDestination.narrator(release)?.let { NewsPersonTarget.Narrator(it) }
                 else -> null
             }
         }

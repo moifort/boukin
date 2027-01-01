@@ -609,6 +609,8 @@ data class BookSeries(
     val isAwaitingCatalogue: Boolean = false,
     val isAudio: Boolean = false,
     val catalogedAt: Instant? = null,
+    /** The key of the author's page. Null in a catalogue kept before the server said it. */
+    val authorKey: String? = null,
 )
 
 /** What one reader makes of one saga. */

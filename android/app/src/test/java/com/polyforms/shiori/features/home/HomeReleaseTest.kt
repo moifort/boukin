@@ -7,6 +7,9 @@ import com.polyforms.shiori.features.news.NarratorNews
 import com.polyforms.shiori.features.news.ReleaseSource
 import com.polyforms.shiori.features.news.UpcomingRelease
 import com.polyforms.shiori.shared.BookFormat
+import com.polyforms.shiori.shared.book.PersonDestination
+import com.polyforms.shiori.shared.book.authorDestinations
+import com.polyforms.shiori.shared.book.narratorDestinations
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -114,6 +117,14 @@ class HomeReleaseTest {
     fun `a recording told by its author and its narrator is shown once, the author's`() {
         val byAuthor = work("gwendy", "2026-12-10").copy(title = "La Dernière Mission de Gwendy", format = BookFormat.AUDIOBOOK)
         assertEquals(listOf("announced-gwendy"), lined(byAuthor, recording("La dernière Mission de Gwendy", "2026-12-10")))
+    }
+
+    /** The hero's lines, as on the page of a book held. */
+    @Test
+    fun `a narrator's recording names its author and its narrator on the hero`() {
+        val tile = releaseTile(HomeRelease.Announced(recording("out", "2026-12-10").copy(authorKeys = listOf("isaac-asimov"))))
+        assertEquals(listOf(PersonDestination("isaac-asimov", "Isaac Asimov")), tile.authorDestinations)
+        assertEquals(listOf(PersonDestination("kneip", "kneip")), tile.narratorDestinations)
     }
 
     private fun discovery(title: String) = AuthorDiscovery(

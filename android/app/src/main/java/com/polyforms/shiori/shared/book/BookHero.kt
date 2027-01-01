@@ -25,16 +25,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -51,8 +44,6 @@ import com.polyforms.shiori.shared.components.molecules.ReleaseDateBadge
 import com.polyforms.shiori.shared.components.organisms.BookCover
 import com.polyforms.shiori.shared.components.organisms.coverGround
 import com.polyforms.shiori.shared.components.styles.Shiori
-import com.polyforms.shiori.shared.components.styles.Symbol
-import com.polyforms.shiori.shared.components.styles.plainClickable
 
 /**
  * The head of every book page: the cover beside the saga, title, author and state, on a wash of
@@ -76,6 +67,7 @@ fun BookHero(
     /** The reader awaits an edition of it: "Guetté" joins the tags. */
     isAwaited: Boolean = false,
     showsLength: Boolean = true,
+    /** The pages its author and "Lu par" lines open. Null leaves it to the screen's [LocalOpenBookPerson]. */
     onOpenAuthor: ((PersonDestination) -> Unit)? = null,
     onOpenNarrator: ((PersonDestination) -> Unit)? = null,
     coverWidth: Dp = 108.dp,
@@ -93,6 +85,9 @@ fun BookHero(
 ) {
     val saturation by animateFloatAsState(if (isSetAside) 0f else 1f, setAsideAnimation(), label = "setAside")
     val dark = Shiori.colors.isDark
+    val openPerson = LocalOpenBookPerson.current
+    val openAuthor = onOpenAuthor ?: openPerson?.let { open -> { person: PersonDestination -> open(BookPerson.Author(person)) } }
+    val openNarrator = onOpenNarrator ?: openPerson?.let { open -> { person: PersonDestination -> open(BookPerson.Narrator(person)) } }
     Box(modifier.fillMaxWidth()) {
         // The wash reaches up under the status bar and down past the hero, into the page.
         CoverBackdrop(
@@ -140,11 +135,9 @@ fun BookHero(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(end = if (releaseDate != null) 58.dp else 0.dp),
                             )
-                            PersonLine(book.authorLine, book.authorDestinations, "author", Shiori.type.subheadline, 0.85f, onOpenAuthor)
+                            BookAuthorLine(book, onOpen = openAuthor)
                             com.polyforms.shiori.shared.components.molecules.CommunityRatingLine(book)
-                            book.narratorLine?.let { line ->
-                                PersonLine(L("Lu par %@", line), book.narratorDestinations, "music.mic", Shiori.type.caption, 0.7f, onOpenNarrator)
-                            }
+                            BookNarratorLine(book, onOpen = openNarrator)
                             Column(Modifier.padding(top = 5.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val details = buildList {
                                     state?.let { add(it.text) }
@@ -199,48 +192,3 @@ private fun HeroTags(book: Book, isDownloaded: Boolean, isAwaited: Boolean, publ
         if (isAwaited) OutlinedTag(L("Guetté"), isFrosted = false, symbol = "binoculars.fill")
     }
 }
-
-/** An author or narrator line that opens their page; a menu when the book names several. */
-@Composable
-private fun PersonLine(
-    text: String,
-    people: List<PersonDestination>,
-    symbol: String,
-    style: androidx.compose.ui.text.TextStyle,
-    alpha: Float,
-    onOpen: ((PersonDestination) -> Unit)?,
-) {
-    var menu by remember { mutableStateOf(false) }
-    val first = people.firstOrNull()
-    Box {
-        Row(
-            Modifier.then(
-                if (onOpen != null && first != null) {
-                    Modifier.plainClickable { if (people.size == 1) onOpen(first) else menu = true }
-                } else {
-                    Modifier
-                },
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(text, style = style, color = heroInk(alpha), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (onOpen != null && first != null) {
-                Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = heroInk(alpha - 0.25f))
-            }
-        }
-        DropdownMenu(menu, { menu = false }) {
-            people.forEach { person ->
-                DropdownMenuItem(
-                    text = { Text(person.name) },
-                    leadingIcon = { Icon(Symbol(symbol), null) },
-                    onClick = {
-                        menu = false
-                        onOpen?.invoke(person)
-                    },
-                )
-            }
-        }
-    }
-}
-

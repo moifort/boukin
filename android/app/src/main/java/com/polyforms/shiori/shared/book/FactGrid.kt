@@ -260,8 +260,9 @@ val Book.readOnlyFactTiles: List<FactTile>
         add(FactTile("format", L("Format"), formatFactValue))
         add(FactTile("publisher", L("Éditeur"), publisher))
         add(FactTile("firstPublishedIn", L("Parution"), firstPublishedIn?.toString()))
+        // A recording is never told by pages, its length known or not.
         val duration = durationLabel
-        if (duration != null) add(FactTile("duration", L("Durée"), duration)) else add(FactTile("pageCount", L("Pages"), pageCount?.toString()))
+        if (duration != null || format == BookFormat.AUDIOBOOK) add(FactTile("duration", L("Durée"), duration)) else add(FactTile("pageCount", L("Pages"), pageCount?.toString()))
         if (BookFact.EDITION_YEAR.applies(this@readOnlyFactTiles) && editionYear != null) add(FactTile("editionYear", L("Année d'édition"), editionYear.toString()))
         if (format != BookFormat.AUDIOBOOK) add(FactTile("isbn13", L("ISBN"), isbn13, monospaced = true, fitsOneLine = true))
     }

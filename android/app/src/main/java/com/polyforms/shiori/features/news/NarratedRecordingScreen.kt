@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.features.news.components.pages.NarratedRecordingPage
 import com.polyforms.shiori.features.news.components.pages.NewsAction
@@ -24,11 +25,13 @@ fun NarratedRecordingScreen(
 ) {
     var cover by drawnCover
     val book = news.recording(cover)
+    OpensBookPeople {
     PutsAway("recording-${card.key}", book, page = { NarratedRecordingScreen(card, news, wishes, drawnCover, onAction) }) {
         NarratedRecordingPage(card, news, card.key in wishes(), wishes(), book, onEditionCover = { cover = it }, onAction = onAction)
     }
+    }
 }
 
-/** The recording, its narrator named in the hero. */
+/** The recording, whoever reads it named in the hero. */
 internal fun NarratorNews.recording(drawnCover: String? = null): Book =
-    cover.copy(narrators = listOf(narrator), narratorKeys = listOf(narratorKey), coverURL = drawnCover ?: cover.coverURL)
+    cover.copy(coverURL = drawnCover ?: cover.coverURL)

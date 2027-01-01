@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.friends
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import com.polyforms.shiori.features.discover.ReleaseFormat
@@ -168,6 +169,7 @@ fun FriendWishScreen(
     if (pickingCover) com.polyforms.shiori.features.discover.ReleaseCoverPicker(
         viewModel.shown, viewModel.releaseKey, onDismiss = { pickingCover = false }, onChosen = viewModel::drawCover,
     )
+    OpensBookPeople {
     PutsAway("friend-wish-$friendId-${wish.id}", viewModel.shown, page = { FriendWishScreen(wish, friendId, friendName, friendAvatar, client, viewModel) }) {
     FriendWishPage(
         onChooseCover = { pickingCover = true },
@@ -192,6 +194,7 @@ fun FriendWishScreen(
         onOpenSagaLacking = { viewModel.saga.open(ReleaseSaga.Destination.Lacking(it), navigator) },
         onOpenFriend = { navigator.push { FriendScreen(friendId, friendName, friendAvatar) } },
     )
+    }
     }
     viewModel.actionError?.let { ShioriAlert(L("Action impossible"), it, onDismiss = { viewModel.actionError = null }) }
 }

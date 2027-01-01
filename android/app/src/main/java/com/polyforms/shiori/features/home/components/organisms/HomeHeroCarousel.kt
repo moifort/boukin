@@ -46,7 +46,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.onClick
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -107,7 +106,9 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.res.painterResource
-import com.polyforms.shiori.features.authors.AuthorDestination
+import com.polyforms.shiori.shared.book.BookAuthorLine
+import com.polyforms.shiori.shared.book.BookNarratorLine
+import com.polyforms.shiori.shared.book.BookPerson
 import com.polyforms.shiori.features.home.HeroFocus
 import com.polyforms.shiori.features.home.HomeRelease
 import com.polyforms.shiori.features.home.releaseTile
@@ -322,6 +323,10 @@ val Suggestion.tile: Book
         language = release.language,
         title = title,
         authors = authors,
+        // Who wrote it and who reads it, with what their lines open.
+        authorKeys = release.authorKeys,
+        narrators = release.narrators,
+        narratorKeys = release.narratorKeys,
         format = if (format == com.polyforms.shiori.features.discover.ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK,
         coverURL = coverURL,
         status = ReadingStatus.TO_READ,
@@ -392,8 +397,8 @@ fun HomeHeroCarousel(
     onTakeRelease: suspend (HomeRelease, RecommendationTake?) -> Boolean = { _, _ -> true },
     /** The closed eye on a recommendation: turned down, or taken back. Answers whether the server took it: refused, the page stays. */
     onDismissRecommendation: suspend (ReceivedRecommendation, Boolean) -> Boolean = { _, _ -> true },
-    /** A release's author line: the author's page. */
-    onOpenAuthor: (AuthorDestination) -> Unit = {},
+    /** A page's author or « Lu par » line: their page. */
+    onOpenPerson: (BookPerson) -> Unit = {},
     backdropCover: String?,
     discoveryMonth: String,
     /** Changed when a release alert is tapped: the carousel turns to the release it told. */
@@ -526,20 +531,22 @@ fun HomeHeroCarousel(
                             is HomeHeroItem.Recommendation -> RecommendationTop(
                                 item.recommendation,
                                 isDismissed = dismissedRecommendations[item.recommendation.id] == true,
+                                onOpenPerson = onOpenPerson,
                             ) { onOpenRecommendation(item.recommendation) }
                             is HomeHeroItem.Release -> ReleaseTop(
                                 item.release,
                                 isSeen = seen[item.release.id] == true,
                                 onOpen = { onOpenRelease(item.release) },
-                                onOpenAuthor = onOpenAuthor,
+                                onOpenPerson = onOpenPerson,
                             )
                             is HomeHeroItem.Discovery -> DiscoveryTop(
                                 item.suggestion,
                                 discoveryMonth,
                                 isTurnedDown = choices.isTurnedDown(item.suggestion),
+                                onOpenPerson = onOpenPerson,
                             ) { onOpen(item.suggestion) }
                             is HomeHeroItem.NeedsRatings -> if (rateLast != null) {
-                                RateLastTop(rateLast, item.month, givenRating) { stars ->
+                                RateLastTop(rateLast, item.month, givenRating, onOpenPerson) { stars ->
                                     givenRating = stars
                                     onRateBook(rateLast, stars)
                                 }
@@ -813,15 +820,12 @@ private fun Badge(text: String) {
 }
 
 @Composable
-private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit, onOpenAuthor: (AuthorDestination) -> Unit) {
+private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit, onOpenPerson: (BookPerson) -> Unit) {
     val tile = releaseTile(release)
     val date = release.date
     val countdown = date?.takeIf { it.length == 10 && (HomeHeroItem.daysFromToday(it) ?: 0) > 0 }?.let { ReleaseDateText.countdown(it) }
-    // An author whose page is known gets a line of their own, with its chevron; the tome then goes
-    // under it. The tome said again under a title that carries it ("Frieren, tome 15") says nothing.
-    val author = release.authorPage
+    // The tome said again under a title that carries it ("Frieren, tome 15") says nothing.
     val volume = tile.series?.takeUnless { tile.title.contains(it.name, ignoreCase = true) }?.volume?.let { L("Tome %lld", it) }
-    val meta = listOfNotNull(if (author == null) tile.authorLine else null, volume).filter { it.isNotEmpty() }.joinToString(" · ")
     // To come or just out: the badge says "ce mois-ci", the leaf the day.
     val leafDate = date?.takeIf { it.length == 10 && (ReleaseDateText.isUpcoming(it) || ReleaseDateText.isRecentDay(it)) }
     Box {
@@ -831,13 +835,12 @@ private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit
             tile,
             date?.let { HomeHeroItem.releaseBadge(it) } ?: L("Bientôt"),
             tile.title,
-            meta,
+            volume,
             reason,
             countdown,
             leavesRoom = leafDate != null,
             isTurnedDown = isSeen,
-            author = author,
-            onOpenAuthor = onOpenAuthor,
+            onOpenPerson = onOpenPerson,
             isOnWishlist = release.awaitedState != null,
             onOpen = onOpen,
         )
@@ -850,7 +853,7 @@ private fun ReleaseTop(release: HomeRelease, isSeen: Boolean, onOpen: () -> Unit
  * author, then their words in a bubble as Messages draws a friend's.
  */
 @Composable
-private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismissed: Boolean, onOpen: () -> Unit) {
+private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismissed: Boolean, onOpenPerson: (BookPerson) -> Unit, onOpen: () -> Unit) {
     val saturation = animateFloatAsState(if (isDismissed) 0f else 1f, tween(600), label = "recommendationDismissed")
     Row(Modifier.plainClickable(onClick = onOpen), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
         BookCover(recommendation.cover, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)).saturation { saturation.value }, showsAudioTag = false, isBound = true)
@@ -873,14 +876,7 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
                 )
             }
             Text(recommendation.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-            Text(
-                recommendation.authors.joinToString(", "),
-                style = Shiori.type.subheadline,
-                color = heroInk(0.85f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 5.dp),
-            )
+            PeopleLines(recommendation.cover, onOpenPerson)
             if (!coverTagsAreEmpty(recommendation.cover.language, recommendation.cover.format == BookFormat.AUDIOBOOK)) {
                 Box(Modifier.padding(top = 8.dp)) { CoverTags(recommendation.cover, isFrosted = false) }
             }
@@ -898,7 +894,7 @@ private fun RecommendationTop(recommendation: ReceivedRecommendation, isDismisse
 }
 
 @Composable
-private fun DiscoveryTop(suggestion: Suggestion, month: String, isTurnedDown: Boolean, onOpen: () -> Unit) {
+private fun DiscoveryTop(suggestion: Suggestion, month: String, isTurnedDown: Boolean, onOpenPerson: (BookPerson) -> Unit, onOpen: () -> Unit) {
     val isPopular = suggestion.chartKey != null
     PageTop(
         suggestion.tile,
@@ -907,14 +903,22 @@ private fun DiscoveryTop(suggestion: Suggestion, month: String, isTurnedDown: Bo
             else -> suggestion.release.genre?.let { L("Populaire · %@", it.shortLabel) } ?: popularTitle()
         },
         suggestion.title,
-        suggestion.authors.joinToString(", "),
+        meta = null,
         reason = null,
         countdown = null,
         leavesRoom = false,
         isTurnedDown = isTurnedDown,
         whyChosen = suggestion.takeIf { !isPopular },
+        onOpenPerson = onOpenPerson,
         onOpen = onOpen,
     )
+}
+
+/** Who wrote it and who reads it, drawn and opened as the book page does. */
+@Composable
+private fun PeopleLines(book: Book, onOpen: (BookPerson) -> Unit) {
+    if (book.authors.isNotEmpty()) BookAuthorLine(book, Modifier.padding(top = 5.dp)) { onOpen(BookPerson.Author(it)) }
+    if (book.narratorLine != null) BookNarratorLine(book, Modifier.padding(top = 3.dp)) { onOpen(BookPerson.Narrator(it)) }
 }
 
 @Composable
@@ -922,16 +926,16 @@ private fun PageTop(
     cover: Book,
     badge: String,
     title: String,
-    meta: String,
+    /** Under who wrote it and who reads it: the tome. */
+    meta: String?,
     reason: String?,
     countdown: String?,
     leavesRoom: Boolean,
     isTurnedDown: Boolean = false,
     /** A discovery says why at a glance — the reader's own books — within the cover's height; the full sentence stays on its page. */
     whyChosen: Suggestion? = null,
-    /** The author on a line of their own that opens their page. */
-    author: AuthorDestination? = null,
-    onOpenAuthor: (AuthorDestination) -> Unit = {},
+    /** Who wrote it or reads it, tapped on their line. */
+    onOpenPerson: (BookPerson) -> Unit,
     /** Put forward because the reader awaits it: said under the author. */
     isOnWishlist: Boolean = false,
     onOpen: () -> Unit,
@@ -943,29 +947,15 @@ private fun PageTop(
         Column(Modifier.weight(1f).padding(end = if (leavesRoom) 58.dp else 0.dp)) {
             Badge(badge)
             Text(title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-            // As the book page heads its author: a chevron after the name, which opens their page.
-            if (author != null) {
-                Row(
-                    Modifier
-                        .testTag("home-release-author")
-                        .plainClickable { onOpenAuthor(author) }
-                        .semantics(mergeDescendants = true) { onClick(L("Ouvre la fiche de l'auteur"), null) }
-                        .padding(top = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(author.name, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    Icon(Symbol("chevron.right"), null, Modifier.size(12.dp), tint = heroInk(0.6f))
-                }
-            }
-            if (meta.isNotEmpty()) {
+            PeopleLines(cover, onOpenPerson)
+            if (meta != null) {
                 Text(
                     meta,
                     style = Shiori.type.subheadline,
                     color = heroInk(0.85f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = if (author == null) 5.dp else 2.dp),
+                    modifier = Modifier.padding(top = 3.dp),
                 )
             }
             if (isOnWishlist) WishlistLine(Shiori.type.subheadline, heroInk(0.85f), Modifier.padding(top = 5.dp))
@@ -990,15 +980,15 @@ private fun PageTop(
  * outlined stars a tap fills, the book's cover and title in place of a blank one.
  */
 @Composable
-private fun RateLastTop(book: Book, month: String, given: Double?, onRate: (Double) -> Unit) {
-    val meta = listOfNotNull(book.authorLine, book.finishedAt?.let { PosterLabel.readOn(it, Instant.now()) }).filter { it.isNotEmpty() }.joinToString(" · ")
+private fun RateLastTop(book: Book, month: String, given: Double?, onOpenPerson: (BookPerson) -> Unit, onRate: (Double) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.Top) {
         BookCover(book, coverWidth, Modifier.shadow(18.dp, RoundedCornerShape(3.dp)), showsAudioTag = false, isBound = true)
         Column(Modifier.weight(1f)) {
             Badge(MonthlyDiscoveries.title(month))
             Text(book.title, style = Shiori.type.title2.copy(fontWeight = FontWeight.Bold), color = heroInk(), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-            if (meta.isNotEmpty()) {
-                Text(meta, style = Shiori.type.subheadline, color = heroInk(0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 5.dp))
+            PeopleLines(book, onOpenPerson)
+            book.finishedAt?.let {
+                Text(PosterLabel.readOn(it, Instant.now()), style = Shiori.type.subheadline, color = heroInk(0.85f), modifier = Modifier.padding(top = 3.dp))
             }
             if (!coverTagsAreEmpty(book.language, book.format == BookFormat.AUDIOBOOK)) {
                 Box(Modifier.padding(top = 8.dp)) { CoverTags(book, isFrosted = false) }

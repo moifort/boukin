@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.discover
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
 import androidx.compose.runtime.rememberUpdatedState
@@ -138,6 +139,7 @@ fun AwardWinnerScreen(
         wasTurnedDown = isTurnedDown
     }
     DiscoveryTipHost(listOf(DiscoveryTip.AWAIT_AUDIO_TO_ADD)) {
+    OpensBookPeople {
     PutsAway(
         "award-${winner.id}",
         viewModel.shown,
@@ -164,6 +166,7 @@ fun AwardWinnerScreen(
             is AwardWinnerAction.OpenSagaVolume -> viewModel.saga.open(ReleaseSaga.Destination.Volume(action.book), navigator)
             is AwardWinnerAction.OpenSagaLacking -> viewModel.saga.open(ReleaseSaga.Destination.Lacking(action.volume), navigator)
         }
+    }
     }
     }
     }

@@ -112,7 +112,10 @@ fun SeriesScreen(
                 SeriesAction.Rate -> sheet = SeriesSheet.RATE
                 SeriesAction.EditGenre -> sheet = SeriesSheet.GENRE
                 is SeriesAction.SetFollowed -> viewModel.setFollowed(action.followed)
-                is SeriesAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
+                is SeriesAction.OpenAuthor -> navigator.push {
+                    // The reader may hold nothing of theirs, on a saga only offered.
+                    AuthorScreen(action.author.key, action.author.name, isOffered = true)
+                }
                 is SeriesAction.OpenAnnounced -> viewModel.copyOf(action.volume)?.let(::open) ?: viewModel.announcedSaga?.let { saga ->
                     navigator.push(onPop = { scope.launch { viewModel.load() } }) { AnnouncedVolumeScreen(saga, action.volume, linksToSaga = false) }
                 }

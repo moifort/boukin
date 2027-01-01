@@ -65,6 +65,11 @@ data class NarratorNews(
     val language: BookLanguage? = null,
     /** Its page on Audible, once Audible confirmed it. */
     val storeURL: String? = null,
+    /** The key of each author's page, in the order of `authors`. Null in a snapshot kept before the server said it. */
+    val authorKeys: List<String>? = null,
+    /** Everybody who reads the recording, and the key of each one's page. Null in a snapshot kept before the server said it. */
+    val narrators: List<String>? = null,
+    val narratorKeys: List<String>? = null,
 ) {
     fun day(): LocalDate? {
         val parts = date.split("-").mapNotNull { it.toIntOrNull() }
@@ -72,7 +77,18 @@ data class NarratorNews(
         return runCatching { LocalDate.of(year, parts.getOrElse(1) { 1 }, parts.getOrElse(2) { 1 }) }.getOrNull()
     }
 
-    val cover: Book get() = Book(id = "narrator-$id", title = title, authors = authors, format = BookFormat.AUDIOBOOK, coverURL = coverURL, status = ReadingStatus.TO_READ)
+    val cover: Book
+        get() = Book(
+            id = "narrator-$id",
+            title = title,
+            authors = authors,
+            authorKeys = authorKeys,
+            format = BookFormat.AUDIOBOOK,
+            narrators = narrators ?: listOf(narrator),
+            narratorKeys = if (narrators == null) listOf(narratorKey) else narratorKeys,
+            coverURL = coverURL,
+            status = ReadingStatus.TO_READ,
+        )
 }
 
 @Serializable
@@ -103,6 +119,11 @@ data class UpcomingRelease(
     val favoriteAuthor: Boolean? = null,
     /** Who announces it: the platform for a recording, the publishing house for a book. Null once out, and when nobody is known. */
     val announcer: String? = null,
+    /** The key of each author's page, in the order of `authors`. Null in a snapshot kept before the server said it. */
+    val authorKeys: List<String>? = null,
+    /** Everybody who reads the recording, and the key of each one's page. Null in a snapshot kept before the server said it. */
+    val narrators: List<String>? = null,
+    val narratorKeys: List<String>? = null,
 ) {
     /** A favourite author's, as the server tells it. */
     val isFavoriteAuthor: Boolean get() = favoriteAuthor == true
@@ -110,7 +131,22 @@ data class UpcomingRelease(
     @Serializable
     data class AuthorRef(val key: String, val name: String, val favorite: Boolean, val portraitURL: String?)
 
-    val cover: Book get() = Book(id = "release-$id", title = title ?: "?", authors = authors, format = format, coverURL = coverURL, status = ReadingStatus.TO_READ)
+    /** Its author and « Lu par » lines open the pages of the people it names. */
+    val cover: Book
+        get() {
+            val named = narrators?.takeIf { it.isNotEmpty() }
+            return Book(
+                id = "release-$id",
+                title = title ?: "?",
+                authors = authors,
+                authorKeys = authorKeys ?: author?.takeIf { authors == listOf(it.name) }?.let { listOf(it.key) },
+                format = format,
+                narrators = named ?: listOfNotNull(narrator),
+                narratorKeys = if (named != null) narratorKeys else UpcomingReleaseDestination.narrator(this)?.let { listOf(it.key) },
+                coverURL = coverURL,
+                status = ReadingStatus.TO_READ,
+            )
+        }
 
     val seriesLine: String? get() = seriesName?.let { name -> volume?.let { L("%@ · Tome %lld", name, it) } ?: name }
 

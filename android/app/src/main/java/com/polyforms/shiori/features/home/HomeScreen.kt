@@ -38,6 +38,7 @@ import com.polyforms.shiori.LocalAppRouter
 import com.polyforms.shiori.features.book.BookScreen
 import com.polyforms.shiori.features.book.components.pages.ReadingProgressSheet
 import com.polyforms.shiori.features.authors.AuthorScreen
+import com.polyforms.shiori.features.narrators.NarratorScreen
 import com.polyforms.shiori.features.discover.AnnouncedVolumeScreen
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.wishlist.WishScreen
@@ -133,7 +134,9 @@ fun HomeScreen(
             is HomeAction.OpenSeries -> navigator.push { SeriesScreen(action.id, opening = action.opening) }
             is HomeAction.OpenBook -> navigator.push { BookScreen(action.book.id, card = action.book) }
             is HomeAction.OpenWish -> navigator.push { WishScreen(action.wish) }
-            is HomeAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name) }
+            // The author of an edition awaited, or of a recording a narrator read, may have no book in the library.
+            is HomeAction.OpenAuthor -> navigator.push { AuthorScreen(action.author.key, action.author.name, isOffered = true) }
+            is HomeAction.OpenNarrator -> navigator.push { NarratorScreen(action.narrator.key, action.narrator.name) }
             HomeAction.ShowStatistics -> {
                 // Found: its bubble has nothing left to show.
                 if (tips.isWanted(DiscoveryTip.STATISTICS)) tips.understand(DiscoveryTip.STATISTICS)
@@ -169,10 +172,8 @@ fun HomeScreen(
                 }
                 if (action.suggestion.chartKey == null) SuggestionScreen(action.suggestion, choices, viewModel::choose)
                 else action.suggestion.let { pick ->
-                    val release = pick.release
                     com.polyforms.shiori.features.authors.AuthorWorkScreen(
-                        com.polyforms.shiori.features.authors.AuthorWork(pick.title, release.firstPublishedIn, pick.coverURL,
-                            release.language, release.series, pick.authors.firstOrNull(), pick.format),
+                        pick.work,
                         com.polyforms.shiori.features.discover.ReleaseItem.AcclaimedBook(requireNotNull(pick.chartKey), pick.format),
                         pick.authors.firstOrNull().orEmpty(), onChanged = { scope.launch { viewModel.loadPopular() } },
                     )

@@ -1,5 +1,6 @@
 package com.polyforms.shiori.features.wishlist
 
+import com.polyforms.shiori.features.book.OpensBookPeople
 import com.polyforms.shiori.features.book.PutsAway
 import com.polyforms.shiori.features.book.components.pages.RecommendationSheet
 import com.polyforms.shiori.shared.platform.ReloadsOnWideChange
@@ -50,6 +51,7 @@ fun WishScreen(
         known?.recognize(listOf(viewModel.wish.recommendedBy))
         portrait.load(recommender?.accountName)
     }
+    OpensBookPeople {
     PutsAway("wish-${wish.id}", viewModel.shown, page = { WishScreen(wish, client, discover, coverClient, viewModel, portrait) }) {
     WishPage(
         wish = viewModel.wish,
@@ -70,6 +72,7 @@ fun WishScreen(
         recommenderPortrait = portrait.url,
         onOpenRecommender = { openRecommender(it.resolved(Recommender.friendsKept)) },
     )
+    }
     }
     if (choosesCover) {
         ReleaseCoverPicker(viewModel.shown, viewModel.releaseKey, onDismiss = { choosesCover = false }, client = coverClient, onChosen = viewModel::drawCover)

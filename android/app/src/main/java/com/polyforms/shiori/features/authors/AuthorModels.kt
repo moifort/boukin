@@ -92,6 +92,10 @@ data class AuthorWork(
     val date: String? = null,
     /** The drawn format the server names, for an album, a comic or a manga announced. Null on a rail, whose works say no format. */
     val drawnFormat: BookFormat? = null,
+    /** Who reads it, on a recording a narrator's page or news offers: said on its page before the server describes it. */
+    val narrator: String? = null,
+    /** Everybody who wrote and reads it, when the list it comes from says so: its page draws them from the first frame. */
+    val people: WorkPeople? = null,
 ) {
     val id: String get() = title
 
@@ -99,7 +103,8 @@ data class AuthorWork(
     fun release(author: String): Release = Release(
         key = "author-work-$author-$title",
         title = title,
-        authors = listOf(this.author ?: author),
+        authors = people?.authors ?: listOf(this.author ?: author),
+        authorKeys = people?.authorKeys,
         format = if (format == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK,
         releaseFormat = format ?: ReleaseFormat.BOOK,
         language = language,
@@ -109,8 +114,19 @@ data class AuthorWork(
         coverURL = coverURL,
         series = series,
         firstPublishedIn = publishedIn,
+        narrators = people?.narrators ?: listOfNotNull(narrator),
+        narratorKeys = people?.narratorKeys,
     )
 }
+
+/** Who wrote a work and who reads it, with the key of each one's page. */
+@Serializable
+data class WorkPeople(
+    val authors: List<String> = emptyList(),
+    val authorKeys: List<String>? = null,
+    val narrators: List<String> = emptyList(),
+    val narratorKeys: List<String>? = null,
+)
 
 /** What a person's page shows of them, from the catalogue. */
 data class PersonFacts(val nationality: String? = null, val birthYear: Int? = null, val deathYear: Int? = null, val biography: String? = null)

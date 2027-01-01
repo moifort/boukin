@@ -2,6 +2,7 @@ package com.polyforms.shiori.features.news
 
 import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.authors.AuthorWork
+import com.polyforms.shiori.features.authors.WorkPeople
 import com.polyforms.shiori.features.discover.AwaitedApi
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.DiscoverApi
@@ -14,7 +15,7 @@ import com.polyforms.shiori.shared.BookFormat
 /**
  * What a release of "À venir" opens: a saga's next volume on its announced page, an edition
  * awaited on its page, an author's work on its own page (the author when the work has no title yet),
- * a narrator's recording on the narrator.
+ * a narrator's recording on its own page too (the narrator when it has no title yet).
  *
  * Never awaited before a push: a tap pushes `UpcomingReleaseScreen`, which looks the release up
  * behind its loader.
@@ -26,6 +27,11 @@ sealed interface UpcomingReleaseDestination {
 
     /** A work an author's watch announced, on the page any of the author's works opens on. */
     data class Work(val work: AuthorWork, val author: AuthorDestination) : UpcomingReleaseDestination
+
+    /** A recording a narrator's watch found, on the page any of the narrator's recordings opens on. */
+    data class Recording(val work: AuthorWork, val narratorKey: String, val author: String) : UpcomingReleaseDestination
+
+    /** The narrator of a recording announced without its title. */
     data class Narrator(val narrator: NarratorDestination) : UpcomingReleaseDestination
 
     /** What the release watches hold, looked up without any web search. */
@@ -42,11 +48,23 @@ sealed interface UpcomingReleaseDestination {
     }
 
     companion object {
-        /** The author a release of a hearted author names, as its author line opens them. Null for a release that names no author's page. */
+        /** The author a release names, as its pill opens them. Null for a release that names no author's page. */
         fun author(release: UpcomingRelease): AuthorDestination? = release.author?.let { AuthorDestination(it.key, it.name) }
 
+        /** The narrator a release was found for, as its pill opens them. */
+        fun narrator(release: UpcomingRelease): NarratorDestination? {
+            // "narrator~<narrator key>~<title>".
+            val parts = release.id.split("~")
+            val name = release.narrator
+            return if (release.source != ReleaseSource.NARRATOR || parts.size < 2 || name == null) null else NarratorDestination(parts[1], name)
+        }
+
+        /** Who wrote it and who reads it, as the list it was tapped in draws them. */
+        private fun people(release: UpcomingRelease): WorkPeople =
+            release.cover.let { WorkPeople(it.authors, it.authorKeys, it.narrators, it.narratorKeys) }
+
         /**
-         * What the release itself names, with nothing to fetch: an author's page, a narrator's.
+         * What the release itself names, with nothing to fetch: an author's work, a narrator's recording.
          * Null for a volume or an edition, which the release watches hold.
          */
         fun immediate(release: UpcomingRelease): UpcomingReleaseDestination? = when (release.source) {
@@ -64,15 +82,28 @@ sealed interface UpcomingReleaseDestination {
                         format = if (isHeard) ReleaseFormat.AUDIOBOOK else null,
                         date = release.date,
                         drawnFormat = release.format.takeIf { it.isDrawn },
+                        people = people(release),
                     ),
                     author,
                 )
             }
-            ReleaseSource.NARRATOR -> {
-                // "narrator~<narrator key>~<title>".
-                val parts = release.id.split("~")
-                val name = release.narrator
-                if (parts.size < 2 || name == null) null else Narrator(NarratorDestination(parts[1], name))
+            ReleaseSource.NARRATOR -> narrator(release)?.let { narrator ->
+                val title = release.title ?: return@let Narrator(narrator)
+                Recording(
+                    AuthorWork(
+                        title = title,
+                        publishedIn = null,
+                        coverURL = release.coverURL,
+                        language = release.language,
+                        author = release.authors.firstOrNull(),
+                        format = ReleaseFormat.AUDIOBOOK,
+                        date = release.date,
+                        narrator = narrator.name,
+                        people = people(release),
+                    ),
+                    narrator.key,
+                    release.authors.firstOrNull().orEmpty(),
+                )
             }
         }
 

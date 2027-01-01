@@ -128,7 +128,10 @@ private val MissingFavoritesFields.asDomain: MissingFavorites
     )
 
 internal val NarratorNewsFields.asNews: NarratorNews
-    get() = NarratorNews(id, narratorKey, narrator, title, authors, date, coverUrl, BookFormat.AUDIOBOOK, language?.asDomain, storeUrl?.storeProductPage)
+    get() = NarratorNews(
+        id, narratorKey, narrator, title, authors, date, coverUrl, BookFormat.AUDIOBOOK, language?.asDomain, storeUrl?.storeProductPage,
+        authorKeys, narrators, narratorKeys,
+    )
 
 val UpcomingReleaseFields.asDomain: UpcomingRelease?
     get() {
@@ -150,5 +153,8 @@ val UpcomingReleaseFields.asDomain: UpcomingRelease?
             language = language?.asDomain,
             favoriteAuthor = favoriteAuthor,
             announcer = announcer,
+            authorKeys = authorKeys,
+            narrators = narrators,
+            narratorKeys = narratorKeys,
         )
     }

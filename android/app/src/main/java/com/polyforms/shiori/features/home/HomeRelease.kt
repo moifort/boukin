@@ -3,12 +3,10 @@ package com.polyforms.shiori.features.home
 import com.polyforms.shiori.shared.book.PosterLabel
 import com.polyforms.shiori.shared.L
 import android.content.Context
-import com.polyforms.shiori.features.authors.AuthorDestination
 import com.polyforms.shiori.features.discover.AuthorDiscovery
 import com.polyforms.shiori.features.discover.DiscoveryPage
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.news.NarratorNews
-import com.polyforms.shiori.features.news.UpcomingReleaseDestination
 import com.polyforms.shiori.features.discover.AwaitedEdition
 import com.polyforms.shiori.features.discover.AwaitedState
 import com.polyforms.shiori.features.discover.DiscoveryVolume
@@ -38,12 +36,6 @@ sealed interface HomeRelease {
 
     /** The title of a recording, folded: what a narrator's news of the same recording is matched on. Null for a book. */
     val recordingTitle: String?
-
-    /**
-     * The author whose page the release's author line opens: the saga's, the edition's first, a
-     * hearted author's. Null while the server has not said the key.
-     */
-    val authorPage: AuthorDestination?
 
     /** Who announces it: its house, or the store of a recording. */
     val announcer: String?
@@ -75,11 +67,6 @@ sealed interface HomeRelease {
         override val name: String get() = release.saga.series.name
         override val title: String? get() = release.volume.title
         override val recordingTitle: String? get() = release.volume.title.titleKey.takeIf { release.saga.series.isAudio }
-        override val authorPage: AuthorDestination?
-            get() {
-                val series = release.saga.series
-                return AuthorDestination(series.authorKey ?: return null, series.author ?: return null)
-            }
     }
 
     @Serializable
@@ -89,11 +76,6 @@ sealed interface HomeRelease {
         override val name: String get() = edition.title
         override val title: String? get() = edition.title
         override val recordingTitle: String? get() = edition.title.titleKey.takeIf { edition.format == ReleaseFormat.AUDIOBOOK }
-        override val authorPage: AuthorDestination?
-            get() {
-                val release = edition.release
-                return AuthorDestination(release.authorKeys?.firstOrNull() ?: return null, release.authors.firstOrNull() ?: return null)
-            }
     }
 
     /** A favourite author's news the rows above do not hold: opened as Actualités opens it. */
@@ -104,7 +86,6 @@ sealed interface HomeRelease {
         override val name: String get() = release.title ?: release.seriesName ?: ""
         override val title: String? get() = release.title
         override val recordingTitle: String? get() = release.title?.titleKey?.takeIf { release.format == BookFormat.AUDIOBOOK }
-        override val authorPage: AuthorDestination? get() = UpcomingReleaseDestination.author(release)
     }
 }
 
@@ -135,7 +116,7 @@ class HomeReleaseSources(
     val announced: List<UpcomingRelease> = favouriteAuthorsNews(books.authors, audiobooks.authors, awaited) + narrated.map(::narratorsNews)
 }
 
-/** A narrator's recording out, in the shape Actualités gives a narrator's release, so the home opens it as it does: on the narrator. */
+/** A narrator's recording out, in the shape Actualités gives a narrator's release, so the home opens it as it does: on the recording. */
 internal fun narratorsNews(news: NarratorNews) = UpcomingRelease(
     id = "narrator~${news.id}",
     source = ReleaseSource.NARRATOR,
@@ -152,6 +133,9 @@ internal fun narratorsNews(news: NarratorNews) = UpcomingRelease(
     narrator = news.narrator,
     language = news.language,
     favoriteAuthor = false,
+    authorKeys = news.authorKeys,
+    narrators = news.narrators ?: listOf(news.narrator),
+    narratorKeys = if (news.narrators == null) listOf(news.narratorKey) else news.narratorKeys,
 )
 
 /**
@@ -185,6 +169,8 @@ fun favouriteAuthorsNews(
                 sagaRating = null,
                 sagaFavorite = false,
                 favoriteAuthor = true,
+                narrators = work.narrators,
+                narratorKeys = work.narratorKeys,
             )
         }
     }
@@ -203,6 +189,9 @@ fun favouriteAuthorsNews(
             sagaRating = null,
             sagaFavorite = false,
             favoriteAuthor = true,
+            authorKeys = edition.release.authorKeys,
+            narrators = edition.release.narrators,
+            narratorKeys = edition.release.narratorKeys,
         )
     }
     return works + editions
@@ -295,6 +284,10 @@ fun releaseTile(release: HomeRelease): Book = when (release) {
             id = "release-${series.id}-${volume.number}",
             title = volume.title,
             authors = listOfNotNull(series.author),
+            // What the hero's author and « Lu par » lines open.
+            authorKeys = if (series.author == null) null else series.authorKey?.let { listOf(it) },
+            narrators = volume.release?.narrators ?: emptyList(),
+            narratorKeys = volume.release?.narratorKeys,
             format = series.format,
             genre = series.genre,
             language = series.language,
