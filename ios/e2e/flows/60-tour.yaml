@@ -14,11 +14,21 @@ name: Tour des écrans principaux
 - takeScreenshot: screens/accueil
 - scroll
 - takeScreenshot: screens/accueil-bas
-# The tab bar folds away while a page scrolls down: back up to bring it back.
+# The tab bar folds away while a page scrolls down: back up to bring it back. A home that opens on
+# its hero may keep it folded at the very top: a tap on what is left of it unfolds it.
 - swipe:
     direction: DOWN
 - swipe:
     direction: DOWN
+- runFlow:
+    when:
+      notVisible: "Bibliothèque"
+    commands:
+      - tapOn:
+          point: "13%,94%"
+- extendedWaitUntil:
+    visible: "Bibliothèque"
+    timeout: 10000
 - tapOn: "Bibliothèque"
 - runFlow:
     file: common/shot.yaml

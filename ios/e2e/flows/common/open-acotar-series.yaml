@@ -16,7 +16,7 @@ appId: ${APP_ID}
     text: "A Court of Thorns and Roses.*"
 - extendedWaitUntil:
     visible:
-      id: "series-volume-owned"
+      id: "series-(un)?follow"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 3000

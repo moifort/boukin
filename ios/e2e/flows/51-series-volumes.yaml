@@ -6,6 +6,7 @@ name: Série parcourue, notée, plus suivie
 ---
 - runFlow: common/open-acotar-series.yaml
 - takeScreenshot: screens/serie
+- runFlow: common/acotar-volumes.yaml
 - tapOn:
     id: "series-volume-owned"
 - extendedWaitUntil:

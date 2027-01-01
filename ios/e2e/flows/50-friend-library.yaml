@@ -5,7 +5,7 @@ appId: ${APP_ID}
 name: Bibliothèque de l'ami B vue par le lecteur iOS
 ---
 - launchApp:
-    stopApp: false
+    stopApp: true
 - extendedWaitUntil:
     visible: "Accueil"
     timeout: 30000

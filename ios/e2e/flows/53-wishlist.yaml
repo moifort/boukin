@@ -4,6 +4,7 @@ appId: ${APP_ID}
 name: Liste d'envies, ajout et retrait
 ---
 - runFlow: common/open-acotar-series.yaml
+- runFlow: common/acotar-volumes.yaml
 - tapOn:
     id: "series-volume-open"
     text: "A Court of Thorns and Roses, Tome 1, à ajouter"

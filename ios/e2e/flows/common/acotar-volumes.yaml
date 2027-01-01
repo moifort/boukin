@@ -1,0 +1,11 @@
+# Down the series' page to its volumes, past the announced one's card: until the last one out shows,
+# so that the first ones stand clear of the tab bar.
+appId: ${APP_ID}
+---
+- scrollUntilVisible:
+    element:
+      text: "A Court of Silver Flames, .*"
+    direction: DOWN
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
