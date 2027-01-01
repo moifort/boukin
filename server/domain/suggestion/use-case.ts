@@ -16,8 +16,6 @@ import type { Book, ShelfBook } from '~/domain/book/types'
 import { todayOf } from '~/domain/discovery/business-rules'
 import { RELEASE_FORMATS, type ReleaseFormat } from '~/domain/discovery/types'
 import { EntitlementQuery } from '~/domain/entitlement/query'
-import { wantsAlert } from '~/domain/notification/business-rules'
-import { NotificationQuery } from '~/domain/notification/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
@@ -31,6 +29,7 @@ import {
   bookFormatOf,
   booksNeededOf,
   discoveriesAlertOf,
+  isHourToTell,
   monthOf,
   readerProfileOf,
   referencesOf,
@@ -60,6 +59,7 @@ import { WishQuery } from '~/domain/wish/query'
 import type { Wish } from '~/domain/wish/types'
 import { createLogger } from '~/system/logger'
 import { withRequestCacheScope } from '~/system/request-cache'
+import { mapWithAtMostInFlight } from '~/utils/concurrency'
 
 const logger = createLogger('suggestion')
 
@@ -183,50 +183,52 @@ export namespace SuggestionUseCase {
   export const reconsider = (userId: UserId, key: string) =>
     SuggestionCommand.reconsider(userId, key)
 
-  /** The first of the month's pass, called by Cloud Scheduler: every reader
-   *  who left the alert on with a device to hear it is told the month's
-   *  discoveries are made, once. A reader who had a selection before and has
-   *  none for this month is given it first, in the language of their last
-   *  ones; one whose selection Découvrir already made — opened after midnight,
-   *  before the pass — is told without the model being asked. The others are
-   *  given theirs when they open Découvrir, as before: nobody is asked for
-   *  whom the model would be paid with nothing to say.
+  /** The first of the month's pass, called by Cloud Scheduler from the night
+   *  on. Every subscriber who had a selection before and has none for this
+   *  month is given it, in the language of their account, alert on or not: a
+   *  reader who opens the app in the morning finds their books there rather
+   *  than waiting a minute for them. Then, from ten in the morning — see
+   *  `isHourToTell` — every reader who left the alert on with a device to hear
+   *  it is told the month's discoveries are made, once, whoever asked for them.
+   *  A reader who never had a selection is given theirs when they open the
+   *  home, as before.
    *
    *  A generation takes a minute or two, so a run makes a few at once and
    *  leaves the rest to the next run; a reader whose generation failed is
-   *  given theirs the day after, or by Découvrir. Answers the counts. */
+   *  given theirs the day after. Answers the counts: the selections missing as
+   *  the run began, those it made, and the readers it told. */
   export const generateForEveryReader = async (
     now = new Date(),
-  ): Promise<{ due: number; told: number }> => {
-    if (!isConfigured()) return { due: 0, told: 0 }
+  ): Promise<{ due: number; made: number; told: number }> => {
+    if (!isConfigured()) return { due: 0, made: 0, told: 0 }
     const month = monthOf(now)
     const mayGenerate = (queue: SuggestionQueue | undefined, language: Language) =>
       queue !== undefined && queue.month !== month && shouldGenerate(queue, now, language)
-    const mayTell = (queue: SuggestionQueue) =>
+    const isToTell = (queue: SuggestionQueue) =>
       queue.month === month &&
       queue.toldMonth !== month &&
       queue.generatingSince === undefined &&
       queue.suggestions.length > 0
-    const hearing = async (queues: SuggestionQueue[]) =>
-      (
-        await Promise.all(
-          queues.map(async (queue) =>
-            wantsAlert(await NotificationQuery.settings(queue.userId, now), 'discoveries')
-              ? queue
-              : undefined,
-          ),
-        )
-      ).filter((queue) => queue !== undefined)
-    const tell = async (userId: UserId, language: Language) => {
-      const delivery = await NotificationUseCase.notify(userId, {
-        kind: 'discoveries',
-        ...discoveriesAlertOf(language),
-        link: 'shiori://discover',
-      })
-      if (delivery !== 'delivered') return false
-      await SuggestionCommand.markTold(userId, month)
-      return true
+    // No device heard it: it stays due for the next run. Switched off, it is
+    // settled, or the reader's settings would be read again at every run.
+    const tell = async ({ userId, language }: SuggestionQueue) => {
+      try {
+        const delivery = await NotificationUseCase.notify(userId, {
+          kind: 'discoveries',
+          ...discoveriesAlertOf(language),
+          link: 'shiori://discover',
+        })
+        if (delivery !== 'undelivered') await SuggestionCommand.markTold(userId, month)
+        return delivery === 'delivered'
+      } catch (error) {
+        logger.warn('monthly discoveries alert failed', { error, userId })
+        return false
+      }
     }
+    const tellEach = async (waiting: readonly SuggestionQueue[]) =>
+      isHourToTell(now)
+        ? (await mapWithAtMostInFlight(waiting, READERS_TOLD_AT_ONCE, tell)).filter(Boolean).length
+        : 0
     // Subscribers only: there is no free plan, and each selection is a paid Claude call.
     const subscribers = await EntitlementQuery.subscribers(now)
     const stored = (await SuggestionQuery.all()).filter((queue) => subscribers.has(queue.userId))
@@ -238,8 +240,10 @@ export namespace SuggestionUseCase {
       ...queue,
       language: languages.get(queue.userId) ?? queue.language,
     }))
-    const due = await hearing(queues.filter((queue) => mayGenerate(queue, queue.language)))
-    const made = await hearing(queues.filter(mayTell))
+    // Told before any selection is made: the night's readers never wait on the
+    // model, and a run cut short by a slow one has recorded whom it told.
+    const toldFirst = await tellEach(queues.filter(isToTell))
+    const due = queues.filter((queue) => mayGenerate(queue, queue.language))
     // A library not ready keeps its day's try for the reader's next look, and
     // takes no place in the run: the readers behind it would never be served.
     const served: typeof due = []
@@ -247,47 +251,44 @@ export namespace SuggestionUseCase {
       if (served.length === READERS_PER_PASS) break
       if (await withRequestCacheScope(() => isReadyForSelection(queue.userId))) served.push(queue)
     }
-    const generated = await Promise.all(
-      served.map(async ({ userId, language }) => {
-        try {
-          const claimed = await SuggestionCommand.claimGeneration(
-            userId,
-            (queue) => mayGenerate(queue, language),
-            now,
-            language,
-          )
-          if (!claimed) return false
-          // Read in a scope of its own: the library is not kept until the pass ends.
-          const library = await withRequestCacheScope(() => libraryOf(userId))
-          const selection = await newSelection(userId, library, language, now)
-          if (!selection || selection.length === 0) return false
-          return await tell(userId, language)
-        } catch (error) {
-          logger.warn('monthly discoveries pass failed', { error, userId })
-          return false
-        }
-      }),
-    )
-    const reminded = await Promise.all(
-      made.map(async ({ userId, language }) => {
-        try {
-          return await tell(userId, language)
-        } catch (error) {
-          logger.warn('monthly discoveries alert failed', { error, userId })
-          return false
-        }
-      }),
-    )
-    return {
-      due: due.length + made.length,
-      told: [...generated, ...reminded].filter(Boolean).length,
-    }
+    const made = (
+      await Promise.all(
+        served.map(async (queue) => {
+          const { userId, language } = queue
+          try {
+            const claimed = await SuggestionCommand.claimGeneration(
+              userId,
+              (current) => mayGenerate(current, language),
+              now,
+              language,
+            )
+            if (!claimed) return undefined
+            // Read in a scope of its own: the library is not kept until the pass ends.
+            const library = await withRequestCacheScope(() => libraryOf(userId))
+            const selection = await newSelection(userId, library, language, now)
+            return selection && selection.length > 0 ? queue : undefined
+          } catch (error) {
+            logger.warn('monthly discoveries pass failed', { error, userId })
+            return undefined
+          }
+        }),
+      )
+    ).filter((queue) => queue !== undefined)
+    const told = toldFirst + (await tellEach(made))
+    const counts = { due: due.length, made: made.length, told }
+    // A library not ready stays due for two days: alone, it is not worth a line a run.
+    if (served.length > 0 || told > 0) logger.info('monthly discoveries pass', counts)
+    return counts
   }
 }
 
 /** How many readers one run of the monthly pass makes a selection for, at
  *  once: each is a minute or two of the model, inside the function's three. */
 const READERS_PER_PASS = 5
+
+/** How many readers are told side by side: at ten, everyone served in the
+ *  night is told in the same run. */
+const READERS_TOLD_AT_ONCE = 10
 
 type Library = {
   books: ShelfBook[]

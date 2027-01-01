@@ -9,6 +9,7 @@ import {
   booksNeededOf,
   discoveriesAlertOf,
   isHeld,
+  isHourToTell,
   MAX_DIGEST_LINES,
   MAX_DIGEST_NOTES,
   monthOf,
@@ -428,6 +429,19 @@ describe('referencesOf', () => {
     expect(
       referencesOf({ references: ['Inconnu', 'Shibumi', 'shibumi', ''] }, [shibumi], []),
     ).toHaveLength(1)
+  })
+})
+
+describe('isHourToTell', () => {
+  test.each([
+    ['in the night', '2027-01-01T01:00:00Z', false],
+    ['just before ten, in winter', '2027-01-01T08:59:00Z', false],
+    ['at ten, in winter', '2027-01-01T09:00:00Z', true],
+    ['at ten, in summer', '2027-07-01T08:00:00Z', true],
+    ['just before ten, in summer', '2027-07-01T07:59:00Z', false],
+    ['at midnight', '2026-12-31T23:00:00Z', false],
+  ])('%s', (_, at, told) => {
+    expect(isHourToTell(new Date(at))).toBe(told)
   })
 })
 

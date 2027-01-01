@@ -245,18 +245,21 @@ resource "google_cloud_scheduler_job" "send_release_digest" {
   depends_on = [google_project_service.apis]
 }
 
-# Makes the month's discoveries on the first and tells the readers they are
-# there: every ten minutes from ten in the morning to eight at night, so the
-# notification lands while readers are awake, a few readers a run — a
-# selection is a minute or two of Claude, about €0.10 each. Only readers who
-# had a selection before and left the alert on are visited; the second day
-# takes the ones a failed generation left behind. Answers 200 with the counts,
-# and a retry would only find the readers already made, so none is set.
+# Makes the month's discoveries in the night of the first, so they wait for the
+# reader rather than the reader for them, then tells the readers they are
+# there: every ten minutes from three in the morning to eight at night, a few
+# readers a run — a selection is a minute or two of Claude, about €0.10 each.
+# Not before three: the month is counted in UTC, which turns at one or two in
+# Paris, and a run on the very stroke could still read the month before. The route itself keeps the notification for ten o'clock, when readers
+# are awake (`isHourToTell`). Only subscribers who had a selection before are
+# visited; the second day takes the ones a failed generation left behind.
+# Answers 200 with the counts, and a retry would only find the readers already
+# made, so none is set.
 resource "google_cloud_scheduler_job" "generate_discoveries" {
   project   = google_project.this.project_id
   region    = var.region
   name      = "generate-discoveries"
-  schedule  = "*/10 10-19 1,2 * *"
+  schedule  = "*/10 3-19 1,2 * *"
   time_zone = "Europe/Paris"
 
   attempt_deadline = "180s"

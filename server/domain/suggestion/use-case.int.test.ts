@@ -9,16 +9,18 @@ import {
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 // The reader subscribes: the scheduled passes serve subscribers only.
-mock.module('~/system/config', () => ({ config: () => ({ premiumUserIds: ['reader'] }) }))
+mock.module('~/system/config', () => ({ config: () => ({ premiumUserIds: ['reader', 'late'] }) }))
 
 /** Stands in for Claude: what it answers, and every prompt it was sent. */
 let configured = true
 let answer: string | Error = '[]'
 const prompts: string[] = []
+let onAsk = () => {}
 mock.module('~/domain/suggestion/infrastructure/claude', () => ({
   isConfigured: () => configured,
   ask: async (prompt: string) => {
     prompts.push(prompt)
+    onAsk()
     if (answer instanceof Error) throw answer
     return answer
   },
@@ -108,6 +110,7 @@ beforeEach(() => {
   fake = resetFakeFirestore()
   configured = true
   prompts.length = 0
+  onAsk = () => {}
   pushed.length = 0
   uncovered = new Set()
   shelve('shibumi', 'Shibumi', 'Trevanian', {
@@ -672,7 +675,11 @@ describe('the first of the month’s pass', () => {
     hears(['translation', 'digest', 'discoveries'])
     answering(suggested('Neuromancien', 'William Gibson'))
 
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 1, told: 1 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 1,
+      made: 1,
+      told: 1,
+    })
     expect(pushed).toEqual([
       {
         token: '0'.repeat(64),
@@ -683,7 +690,11 @@ describe('the first of the month’s pass', () => {
     expect(fake.data('suggestion-queues', reader)?.month).toBe('2026-11')
     expect(titles(await read(november))).toEqual(['Neuromancien'])
 
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 0, told: 0 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
     expect(prompts).toHaveLength(2)
     expect(pushed).toHaveLength(1)
   })
@@ -693,12 +704,20 @@ describe('the first of the month’s pass', () => {
     await look('2026-11-01T00:40:00Z')
     hears(['discoveries'])
 
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 1, told: 1 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 1,
+    })
     expect(prompts).toHaveLength(1)
     expect(pushed).toHaveLength(1)
     expect(fake.data('suggestion-queues', reader)?.toldMonth).toBe('2026-11')
 
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 0, told: 0 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
     expect(pushed).toHaveLength(1)
   })
 
@@ -712,20 +731,137 @@ describe('the first of the month’s pass', () => {
     expect(pushed[0]?.body).toBe("Here are this month's new discoveries.")
   })
 
-  test('leaves a reader who switched the alert off, or has no device, to Découvrir', async () => {
+  test('makes the selection in the night and keeps the news for ten in the morning', async () => {
     await look()
-    hears(['translation', 'digest'])
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 0, told: 0 })
+    hears(['discoveries'])
+    answering(suggested('Neuromancien', 'William Gibson'))
 
-    hears(['discoveries'], 0)
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 0, told: 0 })
-    expect(prompts).toHaveLength(1)
+    const night = new Date('2026-11-01T01:00:00Z')
+    expect(await SuggestionUseCase.generateForEveryReader(night)).toEqual({
+      due: 1,
+      made: 1,
+      told: 0,
+    })
     expect(pushed).toHaveLength(0)
+    startFakeRequest()
+    const opened = await look('2026-11-01T05:50:00Z')
+    expect(opened.status).toBe('ready')
+    expect(titles(opened)).toEqual(['Neuromancien'])
+    expect(prompts).toHaveLength(2)
+
+    const beforeTen = new Date('2026-11-01T08:50:00Z')
+    expect(await SuggestionUseCase.generateForEveryReader(beforeTen)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 1,
+    })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
+    expect(prompts).toHaveLength(2)
+    expect(pushed).toHaveLength(1)
+  })
+
+  test.each([
+    ['who switched the alert off', ['translation', 'digest'], 1],
+    ['without a device', ['discoveries'], 0],
+  ])('makes the selection of a reader %s, and tells them nothing', async (_, alerts, devices) => {
+    await look()
+    hears(alerts, devices)
+    answering(suggested('Neuromancien', 'William Gibson'))
+
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 1,
+      made: 1,
+      told: 0,
+    })
+    expect(titles(await read(november))).toEqual(['Neuromancien'])
+    expect(pushed).toHaveLength(0)
+  })
+
+  test('a switched-off alert is settled at ten, and its settings read no more', async () => {
+    await look()
+    hears(['digest'])
+    await SuggestionUseCase.generateForEveryReader(new Date('2026-11-01T02:00:00Z'))
+    expect(fake.data('suggestion-queues', reader)?.toldMonth).toBeUndefined()
+
+    await SuggestionUseCase.generateForEveryReader(november)
+    expect(fake.data('suggestion-queues', reader)?.toldMonth).toBe('2026-11')
+    expect(pushed).toHaveLength(0)
+
+    startFakeRequest()
+    const before = fake.docReads
+    await SuggestionUseCase.generateForEveryReader(new Date('2026-11-01T09:10:00Z'))
+    // The account's language, and nothing else.
+    expect(fake.docReads - before).toBeLessThanOrEqual(1)
+  })
+
+  test('tells the readers served in the night before asking the model for another', async () => {
+    await look('2026-11-01T02:00:00Z')
+    hears(['discoveries'])
+    fake.seed('suggestion-queues', 'late', {
+      userId: 'late',
+      month: '2026-10',
+      language: 'fr',
+      generatedAt: october,
+      suggestions: [],
+    })
+    for (let index = 0; index < 10; index += 1)
+      shelve(`late-${index}`, `Late ${index}`, 'Auteur Divers', { userId: 'late', rating: 5 })
+    let toldWhenAsked = -1
+    onAsk = () => {
+      toldWhenAsked = pushed.length
+    }
+
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 1,
+      made: 1,
+      told: 1,
+    })
+    expect(toldWhenAsked).toBe(1)
+  })
+
+  test('asks nothing for a reader who no longer subscribes', async () => {
+    fake.seed('suggestion-queues', 'lapsed', {
+      userId: 'lapsed',
+      month: '2026-10',
+      language: 'fr',
+      generatedAt: october,
+      suggestions: [],
+    })
+    for (let index = 0; index < 10; index += 1)
+      shelve(`lapsed-${index}`, `Lapsed ${index}`, 'Auteur Divers', { userId: 'lapsed', rating: 5 })
+
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
+    expect(prompts).toHaveLength(0)
+  })
+
+  test('the pass and the app asking at once pay for one selection', async () => {
+    await look()
+    const night = new Date('2026-11-01T02:00:00Z')
+    await Promise.all([SuggestionUseCase.generateForEveryReader(night), look(night)])
+    expect(prompts).toHaveLength(2)
+    expect(fake.data('suggestion-queues', reader)?.month).toBe('2026-11')
   })
 
   test('asks nothing for a reader who never opened Découvrir', async () => {
     hears(['discoveries'])
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 0, told: 0 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
     expect(prompts).toHaveLength(0)
   })
 
@@ -740,7 +876,11 @@ describe('the first of the month’s pass', () => {
       suggestions: [],
     })
     hears(['discoveries'])
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 1, told: 0 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 1,
+      made: 0,
+      told: 0,
+    })
     expect(prompts).toHaveLength(0)
     expect(fake.data('suggestion-queues', reader)?.generatedAt).toEqual(october)
 
@@ -761,14 +901,22 @@ describe('the first of the month’s pass', () => {
     hears(['discoveries'])
     answer = new Error('Claude answered 529')
 
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 1, told: 0 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 1,
+      made: 0,
+      told: 0,
+    })
     expect(pushed).toHaveLength(0)
-    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({ due: 0, told: 0 })
+    expect(await SuggestionUseCase.generateForEveryReader(november)).toEqual({
+      due: 0,
+      made: 0,
+      told: 0,
+    })
 
     answering(suggested('Neuromancien', 'William Gibson'))
     expect(
       await SuggestionUseCase.generateForEveryReader(new Date('2026-11-02T09:00:00Z')),
-    ).toEqual({ due: 1, told: 1 })
+    ).toEqual({ due: 1, made: 1, told: 1 })
   })
 
   test('skips awaited, wish, dismissal and opinion scans when no queue exists for the month', async () => {

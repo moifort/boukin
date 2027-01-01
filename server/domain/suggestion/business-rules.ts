@@ -79,6 +79,19 @@ export const discoveriesAlertOf = (language: Language): { title: string; body: s
     ? { title: 'Nouvelles découvertes', body: 'Voici les nouvelles découvertes de ce mois-ci.' }
     : { title: 'New discoveries', body: "Here are this month's new discoveries." }
 
+/** From which hour, in Paris, a reader may be told their discoveries are made:
+ *  the pass makes them through the night and keeps the news for the morning. */
+const TELLING_FROM_HOUR = 10
+
+export const isHourToTell = (now: Date): boolean =>
+  Number(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      timeZone: 'Europe/Paris',
+    }).format(now),
+  ) >= TELLING_FROM_HOUR
+
 /** How long a selection is taken to be on its way: a generation runs about a
  *  minute, two at most; past five, the instance that ran it is gone. */
 const GENERATION_WINDOW_MS = 5 * 60 * 1000
