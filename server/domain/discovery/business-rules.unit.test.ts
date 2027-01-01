@@ -791,6 +791,14 @@ describe('what an author has for the reader', () => {
     ])
   })
 
+  test('leaves out a work named as the series whose first volume is held', () => {
+    const watch = authorWatch([work('Le cycle de Fondation', '2026-09-24')])
+    const series = { name: 'Le Cycle de Fondation', volume: 1 }
+    const held = [{ title: 'Fondation' as BookTitle, format: 'book' as const, series }]
+    expect(authorReleasesOf(held, new Set(), watch, today).recent).toEqual([])
+    expect(authorReleasesOf(heldBooks, new Set(), watch, today).recent).toHaveLength(1)
+  })
+
   test('takes a date known only to the month: coming while the month lasts, out once over', () => {
     const watch = authorWatch([
       work('This month', '2026-09'),

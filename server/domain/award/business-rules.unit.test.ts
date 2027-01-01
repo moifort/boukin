@@ -129,6 +129,14 @@ describe('what the reader holds', () => {
     expect(isHeld(hyperion, 'book', undefined, [shelved("Les Cantos d'Hypérion")])).toBe(false)
   })
 
+  test('the first volume of a series holds the winner named as the series', () => {
+    const series = { name: "Les Cantos d'Hypérion", volume: 1, kind: 'main' } as never
+    const first = [shelved('Hypérion I', { series })]
+    expect(isHeld(hyperion, 'book', found, first)).toBe(true)
+    expect(isHeld(hyperion, 'audiobook', found, first)).toBe(false)
+    expect(isInLibrary(hyperion, found, first)).toBe(true)
+  })
+
   test('a printed copy does not hold the recording', () => {
     expect(isHeld(hyperion, 'audiobook', found, [shelved("Les Cantos d'Hypérion")])).toBe(false)
   })

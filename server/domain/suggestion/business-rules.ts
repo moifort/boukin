@@ -1,3 +1,4 @@
+import { type InSeries, titlesKeptOf } from '~/domain/book/copies'
 import type { Book, BookFormat, StarRating } from '~/domain/book/types'
 import type { ReleaseIdentity, ReleaseShown } from '~/domain/release/types'
 import type { SeriesOpinion } from '~/domain/series-opinion/types'
@@ -300,13 +301,13 @@ const surnameOf = (author: string): string => slugify(author).split('-').pop() ?
  *  surname — "J. R. R. Tolkien" and "Tolkien" agree. */
 export const isHeld = (
   suggestion: Pick<Suggestion, 'title' | 'originalTitle' | 'authors'>,
-  books: readonly Pick<Book, 'title' | 'authors'>[],
+  books: readonly (Pick<Book, 'title' | 'authors'> & InSeries)[],
 ): boolean => {
   const titles = new Set([slugify(suggestion.title), slugify(suggestion.originalTitle)])
   const surnames = new Set(suggestion.authors.map(surnameOf))
   return books.some(
     (book) =>
-      titles.has(slugify(book.title)) &&
+      titlesKeptOf(book).some((title) => titles.has(slugify(title))) &&
       book.authors.some((author) => surnames.has(surnameOf(author))),
   )
 }
@@ -315,7 +316,7 @@ export const isHeld = (
  *  the model ranked them. */
 export const shownOf = (
   suggestions: readonly Suggestion[],
-  books: readonly Pick<Book, 'title' | 'authors'>[],
+  books: readonly (Pick<Book, 'title' | 'authors'> & InSeries)[],
   dismissedKeys: ReadonlySet<string>,
 ): Suggestion[] =>
   suggestions.filter(

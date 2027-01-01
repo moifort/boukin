@@ -7,7 +7,7 @@ import type {
   StoreChart,
 } from '~/domain/acclaimed/types'
 import { editionWatchKeyOf } from '~/domain/awaited-edition/business-rules'
-import { keepsStory, shelfKeyOf } from '~/domain/book/copies'
+import { type InSeries, keepsStory, shelfKeyOf, titlesKeptOf } from '~/domain/book/copies'
 import { CoverUrl } from '~/domain/book/primitives'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
@@ -387,13 +387,16 @@ export const chartsFor = (
   )
 }
 
-type ShelfBook = Pick<Book, 'title' | 'authors' | 'isbn13'>
+type ShelfBook = Pick<Book, 'title' | 'authors' | 'isbn13'> & InSeries
 
 /** Whether the reader keeps the book, or wishes for it, under any record and
  *  in any format. */
 export const isKept = (book: AcclaimedBook, shelf: readonly ShelfBook[]): boolean =>
   (book.isbn13 !== undefined && shelf.some((kept) => kept.isbn13 === book.isbn13)) ||
-  keepsStory(shelf, { title: book.title, author: book.authors[0] })
+  keepsStory(
+    shelf.flatMap((kept) => titlesKeptOf(kept).map((title) => ({ title, authors: kept.authors }))),
+    { title: book.title, author: book.authors[0] },
+  )
 
 /** The chart each genre may be explored through, by its id: one of those kept
  *  that still offers the reader `MIN_CHART_TO_EXPLORE` books. Two genres one

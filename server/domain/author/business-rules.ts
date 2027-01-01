@@ -10,7 +10,13 @@ import {
   type AuthorWork,
   type ShelvedAuthor,
 } from '~/domain/author/types'
-import { shelfDateOf, shelfOrder, shelfTitleOrder } from '~/domain/book/business-rules'
+import {
+  type InSeries,
+  shelfDateOf,
+  shelfOrder,
+  shelfTitleOrder,
+  titlesKeptOf,
+} from '~/domain/book/business-rules'
 import type { BookFormat, BookLanguage, Isbn13, ReadingStatus } from '~/domain/book/types'
 import { sagaKeyFor, seriesKeyOf } from '~/domain/series/primitives'
 import type { SagaKey, SeriesState } from '~/domain/series/types'
@@ -340,9 +346,9 @@ export const titleKeyOf = (title: string): string =>
  *  offered its French translation. */
 export const worksNotHeldOf = (
   bibliography: Pick<AuthorBibliography, 'books'>,
-  held: readonly { title: string; isbn13?: Isbn13 }[],
+  held: readonly ({ title: string; isbn13?: Isbn13 } & InSeries)[],
 ): AuthorWork[] => {
-  const titles = new Set(held.map((book) => titleKeyOf(book.title)))
+  const titles = new Set(held.flatMap(titlesKeptOf).map(titleKeyOf))
   const isbns = new Set(held.flatMap((book) => (book.isbn13 ? [book.isbn13] : [])))
   return bibliography.books.filter(
     (work) =>

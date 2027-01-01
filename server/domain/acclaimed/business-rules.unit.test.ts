@@ -315,6 +315,28 @@ describe('the rail', () => {
       'Eragon:fantasy',
     ])
   })
+
+  test('leaves out a book sold under the name of the series whose first volume is kept', () => {
+    const keeping = (title: string, volume: number) => ({
+      title: title as BookTitle,
+      authors: ['Author' as AuthorName],
+      series: { name: 'Le Cycle de Fondation', volume, kind: 'main' } as never,
+    })
+    const railKeeping = (kept: ReturnType<typeof keeping>) =>
+      railOf(
+        [
+          {
+            chart: { books: [acclaimed('Le cycle de Fondation', 4.9)] },
+            genre: 'science-fiction',
+          },
+        ],
+        [kept],
+        new Set(),
+        'fr',
+      )
+    expect(railKeeping(keeping('Fondation', 1))).toEqual([])
+    expect(railKeeping(keeping('Seconde Fondation', 3))).toHaveLength(1)
+  })
 })
 
 describe('the charts a genre may be explored through', () => {

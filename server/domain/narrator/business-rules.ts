@@ -1,4 +1,5 @@
 import { PORTRAIT_RETRY_DAYS, shelvedPeopleOf, titleKeyOf } from '~/domain/author/business-rules'
+import { type InSeries, titlesKeptOf } from '~/domain/book/copies'
 import type { BookFormat, Isbn13, NarratorName } from '~/domain/book/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
 import type {
@@ -81,10 +82,10 @@ export const isDescribed = (known: Narrator | undefined): known is Narrator =>
  *  read in. */
 export const recordingsNotHeldOf = (
   recordings: readonly NarratorRecording[],
-  held: readonly { title: string; isbn13?: Isbn13; series?: { name: string } }[],
+  held: readonly ({ title: string; isbn13?: Isbn13 } & InSeries)[],
   language: Language,
 ): RecordingNotHeld[] => {
-  const titles = new Set(held.map((book) => titleKeyOf(book.title)))
+  const titles = new Set(held.flatMap(titlesKeptOf).map(titleKeyOf))
   const isbns = new Set(held.flatMap((book) => (book.isbn13 ? [book.isbn13] : [])))
   const sagas = new Set(held.flatMap((book) => (book.series ? [titleKeyOf(book.series.name)] : [])))
   const isHeld = (recording: NarratorRecording) =>

@@ -7,6 +7,7 @@ import {
   outsideHeartedSagas,
   shelfDateOf,
   shelfKeyOf,
+  storiesKeptBy,
 } from '~/domain/book/business-rules'
 import type { Book, Genre, TaggedSubgenre } from '~/domain/book/types'
 import { sagaKeyFor } from '~/domain/series/primitives'
@@ -228,7 +229,7 @@ export const friendPicksOf = <
   sagas: FriendPick<Saga>[]
   authors: FriendPick<PickedAuthor>[]
 } => {
-  const heldStories = new Set(held.map((book) => shelfKeyOf(book.title, book.authors[0])))
+  const heldStories = storiesKeptBy(held)
   const heldSagas = new Set(
     held.flatMap((book) => (book.series ? [sagaKeyFor(book.series.saga, 'book')] : [])),
   )

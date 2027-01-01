@@ -286,6 +286,13 @@ describe('friendPicksOf', () => {
     expect(picks.books[1]?.friendId).toBe(bob)
   })
 
+  test('leaves out a hearted book named as the series whose first volume is held', () => {
+    const hearted = [shelf(alice, [book('Dune', 'Frank Herbert', { favoritedAt: day(10) })])]
+    const held = [book('Dune, première partie', 'Frank Herbert', { seriesId: dune })]
+    expect(friendPicksOf(hearted, held, 2).books).toEqual([])
+    expect(friendPicksOf(hearted, [], 2).books).toHaveLength(1)
+  })
+
   // The story counts, not the format: the reader holding it heard need not
   // be told a friend loved it on paper.
   test('leaves out the stories, sagas and authors the reader holds in any format', () => {

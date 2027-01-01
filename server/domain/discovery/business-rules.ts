@@ -1,6 +1,7 @@
 import { mainLanguageOf } from '~/domain/author/business-rules'
 import { authorKeyOf } from '~/domain/author/primitives'
 import type { AuthorKey, ShelvedAuthor } from '~/domain/author/types'
+import { type InSeries, titlesKeptOf } from '~/domain/book/copies'
 import type { Book, BookFormat, BookLanguage, CoverUrl, NarratorName } from '~/domain/book/types'
 import type {
   AudibleRecording,
@@ -1063,7 +1064,7 @@ export const AUTHOR_RECENT_DAYS = 90
  *  saga they hold anything of, which the Séries shelf already watches or which
  *  they set aside. A new saga's first volume is the author's news. */
 export const authorReleasesOf = (
-  held: readonly Pick<Book, 'title' | 'format'>[],
+  held: readonly (Pick<Book, 'title' | 'format'> & InSeries)[],
   sagaNames: ReadonlySet<string>,
   watch: AuthorWatch | undefined,
   today: string,
@@ -1073,7 +1074,8 @@ export const authorReleasesOf = (
   const titles = new Set([
     ...held
       .filter((book) => releaseFormatOf(book.format) === watch.format)
-      .map((book) => slugify(book.title)),
+      .flatMap(titlesKeptOf)
+      .map(slugify),
     ...shownTitles,
   ])
   const since = dayMinus(today, AUTHOR_RECENT_DAYS)

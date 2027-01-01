@@ -12,6 +12,7 @@ import type {
   SeriesMembership,
 } from '~/domain/book/types'
 import { BOOK_MEDIA } from '~/domain/book/types'
+import type { VolumeKind } from '~/domain/series/types'
 import { slugify } from '~/utils/slug'
 
 /** The title and first author folded together: whether the reader already owns
@@ -24,6 +25,28 @@ import { slugify } from '~/utils/slug'
  *  the sync writes a status into. */
 export const shelfKeyOf = (title: string, author: string | undefined): string =>
   `${slugify(title)}--${slugify(author ?? '')}`
+
+/** What tells whether a book or a wish opens a series; a wish says no kind. */
+export type InSeries = { series?: { name: string; volume?: number; kind?: VolumeKind } }
+
+/** The titles a kept book answers to when a list offers books: its own, and
+ *  its series' for a first volume, which a store sells under that name alone:
+ *  "Fondation" as "Le cycle de Fondation". The first volume only: whoever
+ *  holds "Le Messie de Dune" alone may still be offered "Dune". */
+export const titlesKeptOf = ({ title, series }: { title: string } & InSeries): string[] =>
+  series?.volume === 1 && (series.kind ?? 'main') === 'main' && slugify(series.name) !== ''
+    ? [title, series.name]
+    : [title]
+
+/** The shelf keys of every title the reader's books answer to: what a list
+ *  leaves out of the books it offers. Never whether a book may be added or
+ *  wished for, which a boxed set named as its series still is. */
+export const storiesKeptBy = (
+  books: readonly (Pick<Book, 'title' | 'authors'> & InSeries)[],
+): Set<string> =>
+  new Set(
+    books.flatMap((book) => titlesKeptOf(book).map((title) => shelfKeyOf(title, book.authors[0]))),
+  )
 
 export const shelfKeysOf = (books: readonly Pick<Book, 'title' | 'authors'>[]): Set<string> =>
   new Set(books.map((book) => shelfKeyOf(book.title, book.authors[0])))

@@ -2,7 +2,7 @@ import { AuthorQuery } from '~/domain/author/query'
 import { AuthorUseCase } from '~/domain/author/use-case'
 import { isHeld, releaseOnAudible } from '~/domain/awaited-edition/business-rules'
 import { AwaitedEditionUseCase } from '~/domain/awaited-edition/use-case'
-import { coverSourcesOf, shelfKeysOf } from '~/domain/book/business-rules'
+import { coverSourcesOf, shelfKeysOf, storiesKeptBy } from '~/domain/book/business-rules'
 import { BookQuery } from '~/domain/book/query'
 import { type Book, type BookFormat, DEFAULT_BOOK_LANGUAGE } from '~/domain/book/types'
 import {
@@ -79,7 +79,7 @@ export namespace NewsUseCase {
    *  same reads as the feed, shared with it within one request. */
   export const friendsLiked = async (userId: UserId): Promise<FeedEvent[]> => {
     const [friends, library] = await Promise.all([friendsOf(userId), BookQuery.shelf(userId)])
-    return likedEventsOf(friends, shelfKeysOf(library), LIKED_SHOWN)
+    return likedEventsOf(friends, storiesKeptBy(library), LIKED_SHOWN)
   }
 
   /** Everything announced across the sagas the reader follows, the authors they
@@ -246,14 +246,14 @@ const narratedOf = async (userId: UserId, now: Date) => {
   if (watches.size === 0 || [...watches.values()].every((watch) => watch.works.length === 0))
     return { upcoming: [], recent: [] }
   const today = todayOf(now)
-  const [held, audibleOnly] = await Promise.all([
-    BookQuery.shelfKeys(userId),
+  const [library, audibleOnly] = await Promise.all([
+    BookQuery.shelf(userId),
     UserQuery.isAudibleOnly(userId),
   ])
   const narrated = [...watches.values()]
   return narratedWorksOf(
     audibleOnly ? narrated.map((watch) => narratorWatchOnAudible(watch, today)) : narrated,
-    held,
+    storiesKeptBy(library),
     today,
   )
 }

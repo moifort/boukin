@@ -339,6 +339,13 @@ describe('the author page', () => {
     ])
   })
 
+  test('leaves out a work named as the series whose first volume is held', () => {
+    const held = [{ title: 'Tome un', series: { name: 'Warbreaker', volume: 1 } }]
+    expect(worksNotHeldOf(catalogue, held).map(({ title }) => String(title))).not.toContain(
+      'Warbreaker',
+    )
+  })
+
   test('lists the books outside any saga, the read ones first', () => {
     const books = standaloneBooksOf([
       { title: 'Pile', status: 'to-read' as const },

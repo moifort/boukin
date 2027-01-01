@@ -19,7 +19,7 @@ import {
   type ReadersChoiceCategory,
 } from '~/domain/award/types'
 import { type WinnerEntry, WINNERS } from '~/domain/award/winners'
-import { shelfKeyOf } from '~/domain/book/business-rules'
+import { type InSeries, shelfKeyOf, titlesKeptOf } from '~/domain/book/business-rules'
 import { CoverUrl } from '~/domain/book/primitives'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
 import { releaseFormatOf } from '~/domain/discovery/business-rules'
@@ -268,7 +268,8 @@ export const watchKeyOf = (
   language: BookLanguage,
 ): string => editionWatchKeyOf(work, format, language)
 
-type ShelfBook = Pick<Book, 'format' | 'title' | 'authors' | 'audibleAsin' | 'isbn13' | 'status'>
+type ShelfBook = Pick<Book, 'format' | 'title' | 'authors' | 'audibleAsin' | 'isbn13' | 'status'> &
+  InSeries
 
 /** Whether a book of the reader's is this work: the edition found — by its
  *  recording, its ISBN, or its title in the language looked up — or the title
@@ -276,10 +277,12 @@ type ShelfBook = Pick<Book, 'format' | 'title' | 'authors' | 'audibleAsin' | 'is
 const isWork = (book: ShelfBook, work: AwardedWork, found: FoundEdition | undefined): boolean => {
   if (found?.asin !== undefined && book.audibleAsin === found.asin) return true
   if (found?.isbn13 !== undefined && book.isbn13 === found.isbn13) return true
-  const key = shelfKeyOf(book.title, book.authors[0])
-  return (
-    key === work.key || (found !== undefined && key === shelfKeyOf(found.title, work.authors[0]))
-  )
+  return titlesKeptOf(book).some((title) => {
+    const key = shelfKeyOf(title, book.authors[0])
+    return (
+      key === work.key || (found !== undefined && key === shelfKeyOf(found.title, work.authors[0]))
+    )
+  })
 }
 
 /** Where a winner's edition stands in one format and the app's language. The

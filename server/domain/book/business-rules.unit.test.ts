@@ -50,7 +50,9 @@ import {
   statusMoveOf,
   statusStampAfterChange,
   storedRecommendation,
+  storiesKeptBy,
   subgenresOf,
+  titlesKeptOf,
   titleWithoutAuthor,
   vocabularyOf,
 } from '~/domain/book/business-rules'
@@ -1221,6 +1223,39 @@ describe('the copy the reader already keeps', () => {
     expect(
       copyOf([held('Dune', 'Frank Herbert')], { title: 'Dune', authors: ['Brian Herbert'] }),
     ).toBeUndefined()
+  })
+})
+
+describe('the titles a kept book answers to', () => {
+  const fondation = (series: { name: string; volume?: number; kind?: VolumeKind }) =>
+    titlesKeptOf({ title: 'Fondation', series })
+
+  test('its own, and its series’ for the first volume', () => {
+    expect(titlesKeptOf({ title: 'Ravage' })).toEqual(['Ravage'])
+    expect(fondation({ name: 'Le Cycle de Fondation', volume: 1, kind: 'main' })).toEqual([
+      'Fondation',
+      'Le Cycle de Fondation',
+    ])
+    // A wish says no kind.
+    expect(fondation({ name: 'Le Cycle de Fondation', volume: 1 })).toHaveLength(2)
+  })
+
+  test('its own alone for a later volume, an annex, or a name that folds to nothing', () => {
+    expect(fondation({ name: 'Le Cycle de Fondation', volume: 3, kind: 'main' })).toHaveLength(1)
+    expect(fondation({ name: 'Le Cycle de Fondation', kind: 'main' })).toHaveLength(1)
+    expect(fondation({ name: 'Le Cycle de Fondation', volume: 1, kind: 'novella' })).toHaveLength(1)
+    expect(fondation({ name: '銀河', volume: 1, kind: 'main' })).toHaveLength(1)
+  })
+
+  test('keyed with the author, so another’s book of that name is not one of them', () => {
+    const kept = storiesKeptBy([
+      {
+        title: BookTitle('Fondation'),
+        authors: [AuthorName('Isaac Asimov')],
+        series: { name: 'Le Cycle de Fondation', volume: 1 },
+      },
+    ])
+    expect([...kept]).toEqual(['fondation--isaac-asimov', 'cycle-de-fondation--isaac-asimov'])
   })
 })
 

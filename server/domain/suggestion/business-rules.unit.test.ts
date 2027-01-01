@@ -332,6 +332,17 @@ describe('isHeld and shownOf', () => {
     expect(isHeld(suggestion('Dune', 'Brian Herbert-Smith'), shelf)).toBe(false)
   })
 
+  test('holds a book named as the series whose first volume is on the shelf', () => {
+    const named = suggestion('Le cycle de Fondation', 'R. Hobb')
+    expect(isHeld(named, [volume('Fondation', 'Le Cycle de Fondation', 1)])).toBe(true)
+    expect(
+      isHeld(suggestion('Le cycle de Fondation', 'A. Autre'), [
+        volume('Fondation', 'Le Cycle de Fondation', 1),
+      ]),
+    ).toBe(false)
+    expect(isHeld(named, [volume('Seconde Fondation', 'Le Cycle de Fondation', 3)])).toBe(false)
+  })
+
   test('shows what is neither held nor dismissed, in the model’s order', () => {
     const shown = shownOf(
       [

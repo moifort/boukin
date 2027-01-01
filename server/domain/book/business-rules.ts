@@ -47,6 +47,7 @@ import { foldedText, slugify } from '~/utils/slug'
 
 export {
   copyOf,
+  type InSeries,
   keepsCopyOf,
   keepsStory,
   mediaFor,
@@ -57,6 +58,8 @@ export {
   shelfKeyOf,
   shelfKeysOf,
   shelfOf,
+  storiesKeptBy,
+  titlesKeptOf,
   titleWithoutAuthor,
 } from '~/domain/book/copies'
 export {
