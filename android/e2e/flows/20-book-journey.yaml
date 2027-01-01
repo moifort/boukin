@@ -94,10 +94,13 @@ onFlowComplete:
 - tapOn:
     text: "Bel-Ami E2E.*"
     retryTapIfNoChange: true
-# Its page, by what the Library does not show: the menu is tapped once the page is there.
+# Its page, by what the Library does not show: the menu is tapped once the page is there. The scan's
+# page count is whatever the free catalogues know that night, so it is checked on the one the edit
+# flow types (55).
 - extendedWaitUntil:
-    visible: "lu le .* pages"
+    visible: "Informations"
     timeout: 15000
+- assertVisible: "lu le .*"
 - runFlow: common/delete-open-book.yaml
 - extendedWaitUntil:
     notVisible: "Bel-Ami E2E.*"
