@@ -9901,18 +9901,18 @@
         }
       }
     },
-    "Import IA illimité" : {
+    "Import IA sans compter" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unlimited AI import"
+            "value" : "AI import without counting"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import IA illimité"
+            "value" : "Import IA sans compter"
           }
         }
       }
@@ -15765,18 +15765,18 @@
         }
       }
     },
-    "Photographiez une couverture : le livre rejoint votre bibliothèque avec son résumé et sa série. Import IA illimité avec Premium." : {
+    "Photographiez une couverture : le livre rejoint votre bibliothèque avec son résumé et sa série. Import IA sans compter avec Premium." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photograph a cover: the book joins your library with its summary and series. Unlimited AI import with Premium."
+            "value" : "Photograph a cover: the book joins your library with its summary and series. With Premium, AI import without counting."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Photographiez une couverture : le livre rejoint votre bibliothèque avec son résumé et sa série. Import IA illimité avec Premium."
+            "value" : "Photographiez une couverture : le livre rejoint votre bibliothèque avec son résumé et sa série. Import IA sans compter avec Premium."
           }
         }
       }

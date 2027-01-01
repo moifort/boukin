@@ -10,7 +10,7 @@ enum PremiumTrigger {
 
     var title: String {
         switch self {
-        case .scanAllowanceSpent: return String(localized: "Import IA illimité")
+        case .scanAllowanceSpent: return String(localized: "Import IA sans compter")
         case .discover: return String(localized: "Boukin Premium")
         case .shelfImport: return String(localized: "Plusieurs livres d'un coup")
         }
@@ -31,7 +31,7 @@ enum PremiumTrigger {
             // Reached without Premium: a subscriber is never refused a book.
             return String(localized: "Photographiez vos couvertures et vos étagères autant que vous voulez : l'IA prépare chaque fiche. Réservé à Boukin Premium.")
         case .discover:
-            return String(localized: "Photographiez une couverture : le livre rejoint votre bibliothèque avec son résumé et sa série. Import IA illimité avec Premium.")
+            return String(localized: "Photographiez une couverture : le livre rejoint votre bibliothèque avec son résumé et sa série. Import IA sans compter avec Premium.")
         case .shelfImport:
             return String(localized: "Photographiez une étagère entière : chaque livre est reconnu, vous cochez ceux à ajouter. Réservé à Boukin Premium.")
         }

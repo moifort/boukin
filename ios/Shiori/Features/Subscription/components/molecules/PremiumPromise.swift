@@ -27,7 +27,7 @@ struct PremiumPromise: View {
             Divider().padding(.leading, 44)
             row(
                 icon: "camera.viewfinder",
-                title: "Import IA illimité",
+                title: "Import IA sans compter",
                 detail: "Une couverture ou une étagère en photo, autant que vous voulez : résumé, série et couverture."
             )
         }

@@ -37,7 +37,7 @@
           },
           "localizations" : [
             {
-              "description" : "Kindle et Audible à jour, alertes de sortie, 30 scans par mois.",
+              "description" : "Kindle et Audible à jour, alertes de sortie, scans sans compter.",
               "displayName" : "Premium annuel",
               "locale" : "fr_FR"
             }
@@ -57,7 +57,7 @@
           "internalID" : "6760002",
           "localizations" : [
             {
-              "description" : "Kindle et Audible à jour, alertes de sortie, 30 scans par mois.",
+              "description" : "Kindle et Audible à jour, alertes de sortie, scans sans compter.",
               "displayName" : "Premium mensuel",
               "locale" : "fr_FR"
             }

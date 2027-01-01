@@ -116,7 +116,7 @@ private struct SettingsRowLabelStyle: LabelStyle {
 #Preview {
     List {
         SettingsRow(icon: "person.crop.circle.fill", title: "Profil", subtitle: "thibaut@example.com")
-        SettingsRow(goldIcon: "sparkles", title: "Boukin Premium", subtitle: "Import IA illimité")
+        SettingsRow(goldIcon: "sparkles", title: "Boukin Premium", subtitle: "Import IA sans compter")
         SettingsRow(
             icon: "square.and.arrow.up", title: "Exporter ma bibliothèque",
             subtitle: "Ajoutez un premier livre pour l'exporter"

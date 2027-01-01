@@ -75,7 +75,7 @@ struct ProfileSettingsPage: View {
                         title: isPremium == true ? "Boukin Premium" : "Découvrir Premium",
                         // What Premium brings, whatever the state: no trial to promise,
                         // the subscription is required to get past the wall.
-                        subtitle: String(localized: "Import IA illimité")
+                        subtitle: String(localized: "Import IA sans compter")
                     )
                 }
                 .buttonStyle(.plain)

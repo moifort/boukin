@@ -196,8 +196,8 @@ The reader is never refused a book any more; what is capped is what one reader c
   à venir » until searches are free again.
 - **The worst a reader costs** is therefore 30 paid lookups a month at ≈ 0.05 EUR, 1.50 EUR,
   under the 2.07 EUR the yearly plan nets a month; the welcome adds 5 EUR once.
-- The app, the paywall, the site and the store say « Import IA illimité » instead of « 30 scans
-  par mois ».
+- The app, the paywall, the site and the store say « sans compter » (« without counting »), never « 30 scans par
+  mois » nor « illimité »: a ceiling exists, even if the reader never meets it.
 - `SEARCHES_PER_GROUNDED_CALL` is 4.5, a little over the measured 4.2: the switch to Claude comes at
   1,000 grounded calls in a month.
 - Not built yet: one grounded search for every book of a shelf photo, which needs Gemini credit

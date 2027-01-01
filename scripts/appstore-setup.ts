@@ -67,7 +67,7 @@ const REVIEW_NOTES = [
 ].join('\n\n')
 
 const SUBSCRIPTION_REVIEW_NOTE =
-  'Kindle and Audible kept up to date nightly, release alerts, and unlimited AI import of ' +
+  'Kindle and Audible kept up to date nightly, release alerts, and AI import without counting of ' +
   'covers and whole shelves. The subscription screen opens during the setup, right after ' +
   'Sign in with Apple; the free month costs nothing in the sandbox.'
 

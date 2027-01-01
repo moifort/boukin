@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a Premium reader sees where the others are sold the plan: that they are
 /// Premium, how they got it and what the plan gives. No scan count: Premium import is
-/// unlimited, so a gauge would contradict the promise below it.
+/// never refused, so a gauge would contradict the promise below it.
 /// Pure: the sheet hands it the store's answers.
 struct PremiumMembership: View {
     /// Nil for Premium given without a purchase (TestFlight, the comp list).

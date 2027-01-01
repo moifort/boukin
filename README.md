@@ -105,7 +105,7 @@ Boukin is used with a subscription, and the first month is free. **Premium** inc
 
 - Kindle and Audible kept up to date every night,
 - release alerts for your series,
-- Unlimited AI import, a cover or a whole shelf; the paid web searches behind it are capped
+- AI import without counting, a cover or a whole shelf; the paid web searches behind it are capped
   per reader without the reader ever seeing a count.
 
 34.99 € a year, the first month free, or 4.99 € a month with no trial.
