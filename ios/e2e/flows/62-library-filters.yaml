@@ -1,0 +1,50 @@
+# The Library's "Livres" narrowed by status, then by format. After 22, which finished L'Étranger and
+# gave Le Parfum up; the recording is the import's.
+appId: ${APP_ID}
+name: Filtres de la bibliothèque
+---
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible:
+      id: "all-books-status-filter"
+    timeout: 20000
+- tapOn:
+    id: "all-books-status-filter"
+- takeScreenshot: screens/livres-statuts
+- tapOn: "Lu"
+- extendedWaitUntil:
+    visible: "L'Étranger"
+    timeout: 15000
+- assertNotVisible: "Le Parfum"
+- takeScreenshot: screens/livres-lus
+- tapOn:
+    id: "all-books-status-filter"
+- tapOn: "En cours"
+- extendedWaitUntil:
+    visible: "Aucun livre.*"
+    timeout: 15000
+
+# The formats are pills while the page has no genres to show, rows of the menu once it has.
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible:
+      id: "all-books-status-filter"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      notVisible: "Livres audio"
+    commands:
+      - tapOn:
+          id: "all-books-status-filter"
+- tapOn: "Livres audio"
+- extendedWaitUntil:
+    notVisible: "L'Étranger"
+    timeout: 15000
+- assertVisible: "Sapiens"
+- takeScreenshot: screens/livres-audio-filtre

@@ -1,0 +1,15 @@
+# The Library tab's first page, from a relaunch: a tab keeps the page an earlier flow opened in it.
+appId: ${APP_ID}
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Accueil"
+    timeout: 30000
+- tapOn: "Bibliothèque"
+- extendedWaitUntil:
+    visible:
+      id: "library-all-books"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000

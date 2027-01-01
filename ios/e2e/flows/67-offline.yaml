@@ -1,0 +1,66 @@
+# The app opened with its server out of reach, then back. The simulator shares the Mac's network, so
+# nothing is cut: the app is launched on an address nobody listens to, which its requests fail on as
+# they do offline. It opens on what the earlier launches kept, never on « Connexion impossible ».
+# Back online, a change made on a book is still there at the next launch.
+appId: ${APP_ID}
+name: Hors ligne puis de retour
+---
+# Opened online first, so their snapshot exists whatever ran before.
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible: "L'Étranger"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+
+- launchApp:
+    stopApp: true
+    arguments:
+      "-serverURL": "http://127.0.0.1:9"
+- extendedWaitUntil:
+    visible: "Accueil"
+    timeout: 30000
+- assertNotVisible: "Connexion impossible"
+- takeScreenshot: screens/hors-ligne-ouverture
+- tapOn: "Bibliothèque"
+- extendedWaitUntil:
+    visible:
+      id: "library-all-books"
+    timeout: 20000
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible: "L'Étranger"
+    timeout: 20000
+- assertNotVisible: "Bibliothèque indisponible"
+- takeScreenshot: screens/hors-ligne-livres
+
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible: "L'Étranger"
+    timeout: 20000
+- tapOn: "L'Étranger"
+- extendedWaitUntil:
+    visible: "Ajouter aux favoris"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Ajouter aux favoris"
+- extendedWaitUntil:
+    visible: "Retirer des favoris"
+    timeout: 15000
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- extendedWaitUntil:
+    visible: "L'Étranger"
+    timeout: 20000
+- tapOn: "L'Étranger"
+- extendedWaitUntil:
+    visible: "Retirer des favoris"
+    timeout: 20000
+- takeScreenshot: screens/de-retour-en-ligne

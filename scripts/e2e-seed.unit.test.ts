@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { previewOf, rowsOf, verdictsOf } from '~/domain/goodreads/business-rules'
 
 // A journey looks for what the seed wrote by its name, on a screen, once a night: a name changed on
 // one side only is found here instead. Each line is a text a flow waits for and cannot make itself.
@@ -27,6 +28,9 @@ const SEEDED: readonly (readonly [flow: string, text: string, inSeed?: string])[
     "finishedAt: new Date('2025-",
   ],
   ['ios/e2e/flows/50-friend-library.yaml', 'E2E-B'],
+  ['ios/e2e/flows/51-series-volumes.yaml', 'A Court of Mist and Fury'],
+  ['ios/e2e/flows/common/open-acotar-series.yaml', 'A Court of Thorns and Roses'],
+  ['ios/e2e/flows/74-received-recommendation.yaml', "Chasseur d'épaves"],
 ]
 
 describe('the local stack’s seed', () => {
@@ -39,5 +43,37 @@ describe('the local stack’s seed', () => {
     const watch = seed.slice(seed.indexOf('const watchDocs'), seed.indexOf('for (const watch of'))
     expect(watch).toContain('A Court of Forgotten Melody')
     expect(seed).toContain(".collection('saga-watches')")
+  })
+})
+
+describe('the Goodreads export of the iOS journeys', () => {
+  const rows = rowsOf(readFileSync(join(ROOT, 'ios/e2e/assets/goodreads.csv'), 'utf8'))
+  if (typeof rows === 'string') throw new Error(rows)
+  const { shelves } = previewOf(verdictsOf(rows, [], () => undefined))
+  const flow = (name: string) => readFileSync(join(ROOT, 'ios/e2e/flows', name), 'utf8')
+
+  test('brings as many books as 40-goodreads waits for, its wishes apart', () => {
+    const goodreads = flow('40-goodreads.yaml')
+    expect(goodreads).toContain(`Importer ${rows.length} livres`)
+    expect(goodreads).toContain(`${rows.length - shelves.toRead} livres importés`)
+  })
+
+  test.each([
+    ['51-series-volumes.yaml', 'A Court of Mist and Fury', 'read'],
+    ['58-recommend-to-friend.yaml', 'Le Petit Prince', 'read'],
+    ['62-library-filters.yaml', 'Sapiens', 'read'],
+    ['22-reading-lifecycle.yaml', "L'Étranger", 'currently-reading'],
+    ['22-reading-lifecycle.yaml', 'Le Parfum', 'currently-reading'],
+    ['53-wishlist.yaml', 'La Peste', 'to-read'],
+    ['53-wishlist.yaml', 'Germinal', 'to-read'],
+  ])('%s finds « %s » on its shelf', (name, title, shelf) => {
+    expect(flow(name)).toContain(title)
+    expect(rows.find((row) => String(row.title) === title)?.shelf).toBe(shelf as never)
+  })
+
+  test('files the volume the series flows open in its English saga', () => {
+    const volume = rows.find((row) => String(row.title) === 'A Court of Mist and Fury')
+    expect(String(volume?.isbn13)).toStartWith('9781')
+    expect(Number(volume?.series?.volume)).toBe(2)
   })
 })

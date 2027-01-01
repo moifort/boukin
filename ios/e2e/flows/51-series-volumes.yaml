@@ -1,0 +1,78 @@
+# A series walked volume by volume, then judged and set aside: A Court of Thorns and Roses, whose
+# second volume the import brought. The reader's own volume, then one they lack; the series rated,
+# made a favourite, no longer followed, then followed again, as the flows below expect it.
+appId: ${APP_ID}
+name: Série parcourue, notée, plus suivie
+---
+- runFlow: common/open-acotar-series.yaml
+- takeScreenshot: screens/serie
+- tapOn:
+    id: "series-volume-owned"
+- extendedWaitUntil:
+    visible: "A Court of Mist and Fury"
+    timeout: 15000
+- assertVisible:
+    id: "book-read-status"
+- takeScreenshot: screens/serie-tome-a-soi
+- runFlow: common/back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "series-volume-open"
+    timeout: 15000
+- tapOn:
+    id: "series-volume-open"
+    text: "A Court of Thorns and Roses, Tome 1, à ajouter"
+- extendedWaitUntil:
+    visible:
+      id: "add-menu"
+    timeout: 30000
+- takeScreenshot: screens/serie-tome-a-decouvrir
+
+- runFlow: common/open-acotar-series.yaml
+- tapOn:
+    id: "series-rate"
+- extendedWaitUntil:
+    visible:
+      id: "rating-prompt-stars"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+# The five stars are one element, centred: its right half of the fourth.
+- tapOn:
+    id: "rating-prompt-stars"
+    point: "65%,50%"
+- extendedWaitUntil:
+    visible:
+      id: "series-rating"
+    timeout: 15000
+- tapOn:
+    id: "series-favorite"
+- extendedWaitUntil:
+    visible: "Retirer des favoris"
+    timeout: 10000
+- takeScreenshot: screens/serie-notee-favorite
+
+- tapOn:
+    id: "series-unfollow"
+- extendedWaitUntil:
+    visible: "Ne plus suivre la série ?"
+    timeout: 10000
+- tapOn:
+    text: "Ne plus suivre"
+    below: "Ne plus suivre la série ?"
+- extendedWaitUntil:
+    visible:
+      id: "series-follow"
+    timeout: 15000
+- takeScreenshot: screens/serie-plus-suivie
+# What the server kept, from a new launch.
+- runFlow: common/open-acotar-series.yaml
+- assertVisible:
+    id: "series-rating"
+- assertVisible: "Retirer des favoris"
+- tapOn:
+    id: "series-follow"
+- extendedWaitUntil:
+    visible:
+      id: "series-unfollow"
+    timeout: 15000

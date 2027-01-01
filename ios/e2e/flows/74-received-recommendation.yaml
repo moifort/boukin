@@ -1,0 +1,80 @@
+# A book a friend recommends, seen from the one who receives it: B recommends Chasseur d'épaves, the
+# iOS reader finds it on its home ("Conseillé par E2E-B") and wishes for it from there. It leaves
+# the home and joins the wish list. The iOS reader is signed in again at the end, whatever happens.
+appId: ${APP_ID}
+name: Livre conseillé par l'ami B, mis dans les envies
+onFlowComplete:
+  - runFlow: common/back-to-ios-reader.yaml
+---
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      ACCOUNT: "shiori.e2e.b@gmail.com"
+      NAME: "E2E-B"
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- scrollUntilVisible:
+    element: "Chasseur d'épaves"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Chasseur d'épaves"
+- extendedWaitUntil:
+    visible:
+      id: "book-recommend-friend"
+    timeout: 20000
+- tapOn:
+    id: "book-recommend-friend"
+- extendedWaitUntil:
+    visible: "E2E-iOS"
+    timeout: 15000
+- tapOn: "E2E-iOS"
+- tapOn: "Envoyer"
+- extendedWaitUntil:
+    visible:
+      id: "book-recommend-friend"
+    timeout: 15000
+
+- runFlow: common/back-to-ios-reader.yaml
+- waitForAnimationToEnd:
+    timeout: 5000
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Accueil"
+    timeout: 30000
+# Recommendations lead the hero, but it may open on another page: forward until it shows.
+- extendedWaitUntil:
+    visible: "Conseillé par E2E-B"
+    timeout: 15000
+    optional: true
+- repeat:
+    while:
+      notVisible: "Conseillé par E2E-B"
+    times: 12
+    commands:
+      - swipe:
+          start: "85%,30%"
+          end: "10%,30%"
+- assertVisible: "Conseillé par E2E-B"
+- takeScreenshot: screens/accueil-conseil-recu
+- tapOn:
+    text: "Ajouter"
+    below: "Conseillé par E2E-B"
+- extendedWaitUntil:
+    visible: "Ajouter aux envies"
+    timeout: 10000
+- tapOn:
+    text: "Ajouter aux envies"
+    index: 0
+# Five seconds to take the choice back, then the page leaves the hero.
+- extendedWaitUntil:
+    notVisible: "Conseillé par E2E-B"
+    timeout: 25000
+- runFlow: common/open-wishes.yaml
+- extendedWaitUntil:
+    visible: "Chasseur d'épaves, .*"
+    timeout: 20000
+- takeScreenshot: screens/conseil-recu-envie

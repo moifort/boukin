@@ -199,6 +199,11 @@ if [ $phone = 1 ]; then
   xcrun simctl privacy "$udid" grant photos "$APP_ID" 2>/dev/null || true
   xcrun simctl addmedia "$udid" "$REPO/android/e2e/assets/cover.jpg" 2>>"$RUN/run.log" \
     || log "the cover could not be added to the photo library: the scan flow will fail"
+  # The export 40-goodreads imports: the e2e build reads it from there, the system's file picker
+  # being another process (UITestEnvironment.goodreadsExport).
+  documents=$(xcrun simctl get_app_container "$udid" "$APP_ID" data 2>>"$RUN/run.log")/Documents
+  { mkdir -p "$documents" && cp "$REPO/ios/e2e/assets/goodreads.csv" "$documents/goodreads-e2e.csv"; } 2>>"$RUN/run.log" \
+    || log "the Goodreads export could not be copied into the app: the import flow will fail"
   # Light, French, as Android's run.
   xcrun simctl ui "$udid" appearance light 2>/dev/null || true
 fi

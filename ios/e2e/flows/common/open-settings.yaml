@@ -1,0 +1,32 @@
+# The settings, from the Home tab, whatever its page shows.
+appId: ${APP_ID}
+---
+# Every caller relaunches the app on Accueil. Its "Accueil" text also matches an element at the top
+# of the page, which opened Statistiques instead (2026-12-04): the tab is tapped by position, and
+# only when the home page's settings button is not already there.
+- runFlow:
+    when:
+      notVisible:
+        id: "home-settings"
+    commands:
+      - tapOn:
+          point: "16%,94%"
+# Right after the reset's "Plus tard", the invitation sheet is still closing and a tap on the
+# avatar was lost (2026-12-08): the screen settles first, and the tap is tried again until the
+# settings show their profile row.
+- waitForAnimationToEnd
+# A home that opens on a hero (always the case before the first book) tucks its bar away: the avatar
+# is in the hierarchy but takes no touch. Pulled to its very top, as a reader does, the page shows it.
+# Before the retry, never in it: the same gesture would close the settings just opened.
+- swipe:
+    direction: DOWN
+- waitForAnimationToEnd
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: "home-settings"
+      - extendedWaitUntil:
+          visible:
+            id: "settings-profile"
+          timeout: 5000

@@ -1,0 +1,85 @@
+# Two readings ended, on the books in progress of the import: L'Étranger, its page typed on the
+# keypad then marked read from the same sheet; Le Parfum, given up from its menu. The Library then
+# files each under its status. The start of a reading is 20's.
+appId: ${APP_ID}
+name: Lecture suivie, terminée, abandonnée
+---
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- scrollUntilVisible:
+    element: "L'Étranger"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "L'Étranger"
+- extendedWaitUntil:
+    visible: "Progression"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Progression"
+- extendedWaitUntil:
+    visible: "Où en êtes-vous ?"
+    timeout: 10000
+- tapOn:
+    text: "5"
+    below: "Où en êtes-vous ?"
+- tapOn:
+    text: "0"
+    below: "Où en êtes-vous ?"
+- assertVisible: "Page 50"
+- takeScreenshot: screens/progression-clavier
+- tapOn: "Enregistrer"
+- extendedWaitUntil:
+    visible: "page 50.*"
+    timeout: 15000
+- takeScreenshot: screens/fiche-progression
+- tapOn: "Progression"
+- extendedWaitUntil:
+    visible:
+      id: "progress-read"
+    timeout: 10000
+- tapOn:
+    id: "progress-read"
+- extendedWaitUntil:
+    visible:
+      id: "book-read-status"
+    timeout: 15000
+- takeScreenshot: screens/fiche-terminee
+
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- scrollUntilVisible:
+    element: "Le Parfum"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "Le Parfum"
+- extendedWaitUntil:
+    visible: "Progression"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Plus d'actions"
+- tapOn: "Abandonner"
+- extendedWaitUntil:
+    visible:
+      id: "book-dropped-status"
+    timeout: 15000
+- takeScreenshot: screens/fiche-abandonnee
+
+# What the server kept, from a new launch: each book under its status.
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-all-books"
+- tapOn:
+    id: "all-books-status-filter"
+- tapOn: "Abandonné"
+- extendedWaitUntil:
+    visible: "Les livres arrêtés en cours de route.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Le Parfum"
+    timeout: 15000
+- assertNotVisible: "L'Étranger"
+- takeScreenshot: screens/livres-abandonnes
