@@ -1,10 +1,10 @@
-# Down the series' page to its volumes, past the announced one's card: until the last one out shows,
-# so that the first ones stand clear of the tab bar.
+# Down the series' page to its volumes, past the announced one's card. They sit side by side on a
+# rail, of which the first three show: the annexes' heading, just under it, says the rail is clear
+# of the tab bar.
 appId: ${APP_ID}
 ---
 - scrollUntilVisible:
-    element:
-      text: "A Court of Silver Flames, .*"
+    element: "Hors-série"
     direction: DOWN
     timeout: 30000
 - waitForAnimationToEnd:
