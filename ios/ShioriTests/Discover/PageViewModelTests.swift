@@ -124,6 +124,22 @@ struct SuggestionViewModelTests {
         #expect(calls.all == ["delete book"])
     }
 
+    @Test func aStoryToldKnownIsForgottenOnceItsCapsuleIsPressed() async {
+        let calls = Calls()
+        var client = DiscoverClient.preview
+        client.tellKnown = { story, known in
+            calls.record("known \(story.originalTitle ?? "") \(known.how)")
+            return "key"
+        }
+        client.forgetKnown = { calls.record("forget \($0)") }
+        let viewModel = SuggestionViewModel(suggestion: .preview, client: client)
+
+        _ = await viewModel.choose(.preview, .known(KnownAs(how: .read)))
+        _ = await viewModel.choose(.preview, .undoKnown)
+
+        #expect(calls.all == ["known \(Suggestion.preview.originalTitle) read", "forget key"])
+    }
+
     @Test func turnedDownThenTakenBackIsToldToTheServer() async {
         let calls = Calls()
         var client = DiscoverClient.preview

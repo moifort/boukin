@@ -52,6 +52,13 @@ final class WishViewModel {
         }
     }
 
+    /// The story known already, read or seen on screen: no book of it kept,
+    /// and nothing left to wish for. Says whether it went.
+    func know(_ known: KnownAs) async -> Bool {
+        let story = KnownStory(shown, originalTitle: describer.release.originalTitle)
+        return await act { _ = try await self.client.tellKnown(story, known) }
+    }
+
     /// Off the list. Says whether it went.
     func remove() async -> Bool {
         await act { try await self.client.remove(self.wish.id) }

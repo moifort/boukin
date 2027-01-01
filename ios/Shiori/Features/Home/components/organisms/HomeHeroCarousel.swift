@@ -9,6 +9,8 @@ enum RecommendationTake: Equatable, Sendable {
     /// Onto the wish list, in the format chosen.
     case wish(ReleaseFormat)
     case awaitEdition(ReleaseFormat)
+    /// The story known already, with no book of it kept.
+    case known(KnownAs)
 
     /// What the button says once it went through.
     var taken: TakenState {
@@ -17,6 +19,7 @@ enum RecommendationTake: Equatable, Sendable {
             status == .read ? .read(isAudio: format == .audiobook) : .toRead(isAudio: format == .audiobook)
         case .wish: .wished
         case let .awaitEdition(format): .awaited(format)
+        case let .known(known): .known(known.how)
         }
     }
 }
@@ -272,8 +275,8 @@ struct HomeHeroCarousel: View {
     /// The closed eye on a recommendation: turned down, or taken back.
     /// Answers whether the server took it: refused, the page stays.
     var onDismissRecommendation: (ReceivedRecommendation, Bool) async -> Bool = { _, _ in true }
-    /// A page whose book was turned down, or taken, and not taken back in
-    /// time: it leaves the line.
+    /// A page whose book was turned down and not taken back in time: it
+    /// leaves the line.
     var onHidden: (HomeHeroItem) -> Void = { _ in }
     /// The cover whose colours the month's last page takes: the library's,
     /// as the wait on the selection does.
@@ -308,7 +311,7 @@ struct HomeHeroCarousel: View {
     /// The prompts just turned down, whose eye fills to say so.
     @State private var dismissedPrompts: Set<HomePrompt> = []
     /// What the reader just took of each recommendation and each release: their
-    /// buttons say so, filling, until they leave the line.
+    /// buttons say so until the reader leaves the page.
     @State private var takes = HeroTakes()
     /// The pages whose "+ Ajouter" has « Ne pas partager » ticked.
     @State private var hiddenTicks: Set<HomeHeroItem.ID> = []
@@ -472,9 +475,8 @@ struct HomeHeroCarousel: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What a page's eye does once pressed, and its "+ Ajouter" once a choice
-    /// was made: the fill moves while the page is the one shown, then the page
-    /// leaves.
+    /// What a page's eye does once pressed: the fill moves while the page is
+    /// the one shown, then the page leaves.
     private func hiding(_ item: HomeHeroItem, showsWord: Bool = true) -> ActionToggle.Hiding {
         .init(showsWord: showsWord, isShown: item.id == (current ?? items.first?.id)) { hide(item) }
     }
@@ -592,7 +594,7 @@ struct HomeHeroCarousel: View {
     ) -> some View {
         let item = HomeHeroItem.release(release)
         let done = isAtRest ? release.awaitedState : takes.state(of: item.id, server: release.awaitedState)
-        let isLeaving = !isAtRest && takes.isTakenHere(item.id)
+        let isTakenHere = !isAtRest && takes.isTakenHere(item.id)
         let isRound = fit != .words
         return HStack(spacing: 12) {
             Button { onOpenRelease(release) } label: {
@@ -609,12 +611,13 @@ struct HomeHeroCarousel: View {
                     size: .page,
                     isRound: isRound,
                     isGlass: true,
-                    saysDoneByIcon: isRound,
+                    // A choice made here takes the eye's room for its word,
+                    // where the row holds it.
+                    saysDoneByIcon: isTakenHere ? fit == .icons : isRound,
                     done: done,
                     isDisabled: done == nil && release.draft == nil,
                     refusals: takes.refusals[item.id] ?? 0,
-                    onUndo: done == nil ? nil : { take(release, nil) },
-                    leaving: isLeaving ? hiding(item, showsWord: fit != .icons) : nil
+                    onUndo: done == nil ? nil : { take(release, nil) }
                 ) {
                     BookAddMenuItems(
                         formats: release.takenFormats,
@@ -625,16 +628,17 @@ struct HomeHeroCarousel: View {
                         onAwait: { format in take(release, .awaitEdition(format)) },
                         onWish: { format in take(release, .wish(format)) },
                         // A recording announced is wished for as it is.
-                        language: release.draft.flatMap { $0.format == .audiobook ? nil : $0.language }
+                        language: release.draft.flatMap { $0.format == .audiobook ? nil : $0.language },
+                        onKnown: { take(release, .known($0)) }
                     )
                 }
                 .accessibilityIdentifier("home-release-add")
                 .transition(.addMenuLeaving)
             }
             // Pressed, it widens into « Masqué », which the white fills until
-            // the release leaves; pressed again, the release comes back. Gone while
-            // a choice fills beside it: the release leaves anyway.
-            if !isLeaving {
+            // the release leaves; pressed again, the release comes back. Gone once
+            // a choice is made beside it: the release leaves anyway.
+            if !isTakenHere {
                 ActionToggle(
                     isOn: isSeen,
                     symbol: "eye.slash",
@@ -730,7 +734,7 @@ struct HomeHeroCarousel: View {
             // moving tap on a row over a neighbouring button.
             HStack(spacing: 12) {
                 let done = takes.state(of: id, server: serverState(recommendation))
-                let isLeaving = takes.isTakenHere(id)
+                let isTakenHere = takes.isTakenHere(id)
                 if !isDismissed {
                     AddMenuButton(
                         size: .page,
@@ -739,8 +743,7 @@ struct HomeHeroCarousel: View {
                         // Only a choice made from here is taken back from
                         // here: the server's own "in the wish list" names no
                         // wish to remove.
-                        onUndo: isLeaving ? { take(recommendation, nil) } : nil,
-                        leaving: isLeaving ? hiding(.recommendation(recommendation)) : nil
+                        onUndo: isTakenHere ? { take(recommendation, nil) } : nil
                     ) {
                         BookAddMenuItems(
                             formats: recommendation.format.takenAs,
@@ -750,13 +753,14 @@ struct HomeHeroCarousel: View {
                             onAdd: { status, format, hidden in take(recommendation, .add(status, format, hidden: hidden)) },
                             onAwait: { format in take(recommendation, .awaitEdition(format)) },
                             onWish: { format in take(recommendation, .wish(format)) },
-                            wishable: recommendation.wishableFormats
+                            wishable: recommendation.wishableFormats,
+                            onKnown: { take(recommendation, .known($0)) }
                         )
                     }
                     .accessibilityIdentifier("home-recommendation-add")
                     .transition(.addMenuLeaving)
                 }
-                if !isLeaving {
+                if !isTakenHere {
                     NotInterestedToggle(
                         isOn: isDismissed,
                         size: .page,
@@ -861,8 +865,7 @@ struct HomeHeroCarousel: View {
             .buttonStyle(.heroProminent)
             DiscoveryButtons(
                 item: book, choices: choices, onChoice: onPopularChoice, look: fit == .words ? .hero : .round,
-                hiding: hiding(.popular(book), showsWord: fit != .icons),
-                leaving: hiding(.popular(book), showsWord: fit != .icons)
+                hiding: hiding(.popular(book), showsWord: fit != .icons)
             )
         }
     }
@@ -885,8 +888,7 @@ struct HomeHeroCarousel: View {
             .buttonStyle(.heroProminent)
             DiscoveryButtons(
                 item: suggestion, choices: choices, onChoice: onChoice, look: fit == .words ? .hero : .round,
-                hiding: hiding(.discovery(suggestion), showsWord: fit != .icons),
-                leaving: hiding(.discovery(suggestion), showsWord: fit != .icons)
+                hiding: hiding(.discovery(suggestion), showsWord: fit != .icons)
             )
         }
     }

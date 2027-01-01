@@ -107,6 +107,12 @@ struct AddMenuSections: View {
     /// Each row's accessibility identifier, as each screen named it.
     let identifier: (AddMenuRow, AddMenuSection) -> String
     let onChoose: (AddMenuRow, AddMenuSection) -> Void
+    /// The reader knows the story and keeps no book of it. Given, "Déjà lu"
+    /// asks first whether the book goes to the library (`asksHowKnown`), and
+    /// « À l'écran » closes the menu. Nil for a book in hand, the scan's.
+    var onKnown: ((KnownAs) -> Void)? = nil
+
+    @Environment(\.howKnownAsk) private var howKnown
 
     var body: some View {
         if takesTheBook {
@@ -115,6 +121,14 @@ struct AddMenuSections: View {
         ForEach(sections) { section in
             Section(section.format.bookFormat.label) {
                 rows(section)
+            }
+        }
+        if takesTheBook, let onKnown {
+            Section("À l'écran") {
+                Button("Déjà vu", systemImage: "tv") {
+                    howKnown?.ask(HowKnownQuestion(kind: .seen, onKnown: onKnown))
+                }
+                .accessibilityIdentifier("add-seen")
             }
         }
     }
@@ -153,8 +167,17 @@ struct AddMenuSections: View {
     }
 
     private func row(_ kind: AddMenuRow, _ section: AddMenuSection, _ title: String, _ symbol: String) -> some View {
-        Button(title, systemImage: symbol) { onChoose(kind, section) }
+        Button(title, systemImage: symbol) { choose(kind, section) }
             .accessibilityIdentifier(identifier(kind, section))
+    }
+
+    private func choose(_ kind: AddMenuRow, _ section: AddMenuSection) {
+        guard kind == .read, let onKnown, let howKnown else { return onChoose(kind, section) }
+        howKnown.ask(HowKnownQuestion(
+            kind: .read(isAudio: section.format == .audiobook),
+            onAdd: { onChoose(kind, section) },
+            onKnown: onKnown
+        ))
     }
 }
 

@@ -86,6 +86,20 @@ final class AwaitedEditionViewModel {
         }
     }
 
+    /// The story known already, read or seen on screen: no book of it kept.
+    /// Says whether the server took it; its wait is then given up.
+    func know(_ known: KnownAs) async -> Bool {
+        do {
+            _ = try await client.tellKnown(KnownStory(shown, originalTitle: edition.originalTitle), known)
+            return true
+        } catch {
+            guard !isCancellation(error) else { return false }
+            refusals += 1
+            actionError = reportError(error)
+            return false
+        }
+    }
+
     /// Onto the pile as shown, or read already; kept from friends from its
     /// first write when `hidden`.
     func add(_ addition: UnownedBookAddition = .pile, hidden: Bool = false) async {

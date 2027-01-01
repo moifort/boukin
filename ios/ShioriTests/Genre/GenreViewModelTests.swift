@@ -88,6 +88,20 @@ struct GenreViewModelTests {
         #expect(viewModel.cards.wished.state(of: card, isWished: false) == .toRead(isAudio: false))
     }
 
+    /// It stays while the page is on screen, and leaves with it.
+    @Test func aBookTakenLeavesOnceThePageIsLeft() async {
+        let books = AcclaimedBook.previews
+        let viewModel = viewModel()
+        await viewModel.load()
+        let card = NewsCard.acclaimed(books[0])
+
+        await viewModel.cards.add(card, .toRead, as: .book, hidden: false)
+        #expect(viewModel.shown == viewModel.content)
+
+        viewModel.cards.leaveTaken { _ in false }
+        #expect(viewModel.shown.offers?.popular == viewModel.content.offers?.popular.filter { $0.id != books[0].id })
+    }
+
     /// Its eye filled: the card leaves, the others and the prizes stay.
     @Test func aBookTurnedDownLeavesOnceItsEyeHasFilled() async {
         let books = AcclaimedBook.previews

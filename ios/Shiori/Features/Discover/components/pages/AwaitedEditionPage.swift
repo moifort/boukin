@@ -10,6 +10,9 @@ enum AwaitedEditionAction {
     /// Taken off the wish list from the "…" or the capsule, once confirmed: the page closes
     /// behind it.
     case stopAwaiting
+    /// The story known already, no book of it kept: nothing is left to await,
+    /// and the page closes.
+    case known(KnownAs)
     /// The reader's copy, or another of their volumes, in the saga's row.
     case openVolume(Book)
     case openSaga
@@ -83,6 +86,7 @@ struct AwaitedEditionPage: View {
             onAdd: { await onAction(.add($0, hidden: $1)) },
             taken: taken,
             onUndo: { await onAction(.undoAdd) },
+            onKnow: { await onAction(.known($0)) },
             refusals: refusals,
             awaited: edition.format,
             storeAnswer: storeAnswer,

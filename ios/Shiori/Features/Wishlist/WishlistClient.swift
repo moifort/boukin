@@ -9,6 +9,8 @@ struct WishlistClient: Sendable {
     var stopAwaiting: @Sendable (_ editionId: String) async throws -> Void
     /// Who recommended a wish and what they said of it; nil forgets them.
     var setRecommendation: @Sendable (_ wishId: String, BookRecommendation?) async throws -> Wish
+    /// A story the reader knows and keeps no book of.
+    var tellKnown: @Sendable (KnownStory, KnownAs) async throws -> String = { _, _ in "" }
 }
 
 extension WishlistClient {
@@ -17,7 +19,8 @@ extension WishlistClient {
         remove: { try await WishlistAPI.remove(id: $0) },
         addBook: { _ = try await BookAddition.add($0, source: .manual) },
         stopAwaiting: { try await AwaitedAPI.stop(id: $0) },
-        setRecommendation: { try await WishlistAPI.setRecommendation(id: $0, recommendation: $1) }
+        setRecommendation: { try await WishlistAPI.setRecommendation(id: $0, recommendation: $1) },
+        tellKnown: { try await KnownStoryAPI.tell($0, as: $1) }
     )
 
     static let preview = WishlistClient(

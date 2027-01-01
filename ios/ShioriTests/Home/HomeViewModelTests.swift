@@ -688,6 +688,33 @@ struct HomeViewModelTests {
         #expect(calls.all == ["add \(ReadingStatus.read)", "delete book-1"])
     }
 
+    @Test func aStoryToldKnownEntersNoShelfAndIsForgottenOnceTakenBack() async {
+        let calls = Calls()
+        var client = HomeClient.preview
+        client.addBook = { _ in
+            calls.record("add")
+            return "book-1"
+        }
+        client.tellKnown = { story, known in
+            calls.record("known \(story.title) \(known.how) \(known.liked.map(String.init) ?? "")")
+            return "key"
+        }
+        client.forgetKnown = { calls.record("forget \($0)") }
+        let viewModel = HomeViewModel(client: client, caching: false)
+        let suggestion = Suggestion.preview, recommendation = ReceivedRecommendation.preview
+        let liked = KnownAs(how: .watched, liked: true)
+
+        #expect(await viewModel.choose(suggestion, .known(liked)))
+        #expect(await viewModel.choose(suggestion, .undoKnown))
+        #expect(await viewModel.take(recommendation, .known(KnownAs(how: .read))))
+        #expect(await viewModel.take(recommendation, nil))
+
+        #expect(calls.all == [
+            "known \(suggestion.title) watched true", "forget key",
+            "known \(recommendation.title) read ", "forget key",
+        ])
+    }
+
     @Test func refusedChoiceIsSaidAndAnsweredFalse() async {
         struct Refused: Error {}
         var client = HomeClient.preview

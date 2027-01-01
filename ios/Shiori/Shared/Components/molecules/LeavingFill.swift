@@ -2,21 +2,19 @@ import SwiftUI
 
 /// The white that says how long is left to take a choice back, laid over the
 /// glass button that said it, the ink inverted where it passes. It fills the
-/// button from its leading edge, « Masqué » as much as the choice made of
-/// "+ Ajouter". Once it is full, what the button belongs to leaves.
+/// button from its leading edge, and once it is full what the button belongs to
+/// leaves. « Masqué » alone counts down: a choice made of "+ Ajouter" stays
+/// until the reader leaves the screen.
 ///
 /// The reader who goes on to something else has made up their mind: a tap
 /// anywhere but on the button, the next card, the app left, and the choice
 /// stands at once. The page scrolled up or down says nothing: out of sight the
 /// white waits, and starts over when they come back. Under VoiceOver or Switch
 /// Control nothing moves and nothing leaves by itself: a few seconds are too
-/// short to come back to the button, and `standsWhole` says how it looks
-/// meanwhile.
+/// short to come back to the button, and the white stands whole, as on any
+/// toggle that is on.
 struct LeavingFill<Label: View>: View {
     let isOn: Bool
-    /// Where nothing counts down, the white stands whole: a toggle that is on
-    /// is white, a choice made stays on glass.
-    var standsWhole = false
     /// How far past its trailing edge the button still answers a touch.
     var trailingRoom: CGFloat = 0
     let hiding: ActionToggle.Hiding
@@ -52,7 +50,7 @@ struct LeavingFill<Label: View>: View {
             .background(Color.primary)
             .mask {
                 ZStack {
-                    Rectangle().scaleEffect(x: standsWhole && isUntimed ? 1 : elapsed, anchor: .leading)
+                    Rectangle().scaleEffect(x: isUntimed ? 1 : elapsed, anchor: .leading)
                     Rectangle().scaleEffect(x: isWhole ? 1 : 0, anchor: .leading)
                 }
             }

@@ -41,6 +41,12 @@ struct AnnexVolumePage: View {
     var onChooseCover: (() -> Void)? = nil
     /// The cover the reader picked here, drawn over the saga's.
     var drawnCover: URL? = nil
+    /// The story told known here, and the refusals that shake the button.
+    var known: WayKnown? = nil
+    var refusals = 0
+    var onKnow: (KnownAs) async -> Void = { _ in }
+    /// Its capsule pressed: the story may be offered again.
+    var onForgetKnown: () async -> Void = {}
     /// The pile or the books read, in the format of the menu's section; the
     /// last value says « Ne pas partager » was ticked.
     let onAdd: (ReadingStatus, BookFormat, _ hidden: Bool) async -> Void
@@ -59,6 +65,10 @@ struct AnnexVolumePage: View {
             onClose: { closing.close(dismiss) },
             additions: [.pile, .read],
             onAddInFormat: { addition, format, hidden in await onAdd(addition == .read ? .read : .toRead, format, hidden) },
+            taken: known.map(TakenState.known),
+            onUndo: onForgetKnown,
+            onKnow: onKnow,
+            refusals: refusals,
             onToggleBell: {},
             onChooseCover: onChooseCover
         )

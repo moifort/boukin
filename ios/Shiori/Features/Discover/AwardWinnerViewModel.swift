@@ -56,6 +56,8 @@ final class AwardWinnerViewModel {
     /// The editions awaited here, which "Guetter" or its capsule pressed
     /// again stops.
     private var awaitedIds: [ReleaseFormat: String] = [:]
+    /// The story told known here, by the key that forgets it.
+    private var knownKey: String?
     /// Why a choice could not be made, said in an alert.
     var actionError: String?
 
@@ -86,6 +88,11 @@ final class AwardWinnerViewModel {
                 let id = awaitedIds[format] ?? (winner.format == format ? winner.awaitedEditionId : nil)
                 if let id { try await client.stopAwaiting(id) }
                 awaitedIds[format] = nil
+            case let .known(known):
+                knownKey = try await client.tellKnown(KnownStory(shown, originalTitle: winner.originalTitle), known)
+            case .undoKnown:
+                if let knownKey { try await client.forgetKnown(knownKey) }
+                knownKey = nil
             case .notInterested:
                 if let key = winner.key { try await client.dismissWinner(key) }
             case .reconsider:

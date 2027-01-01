@@ -457,6 +457,41 @@ struct NewsViewModelTests {
         #expect(deleted.all == ["book-1"])
     }
 
+    @Test func aCardToldKnownSaysSoAndASecondTapForgetsIt() async {
+        let calls = Calls()
+        var client = NewsClient.preview
+        client.addReleased = { _ in
+            calls.record("add")
+            return "book-1"
+        }
+        client.tellKnown = { story, known in
+            calls.record("known \(story.title) \(known.how)")
+            return "key"
+        }
+        client.forgetKnown = { calls.record("forget \($0)") }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.know(card, KnownAs(how: .watched, liked: false))
+        #expect(viewModel.wished.state(of: card, isWished: false) == .known(.watched))
+
+        await viewModel.undo(card, isWished: false)
+        #expect(viewModel.wished.state(of: card, isWished: false) == nil)
+        #expect(calls.all == ["known \(Suggestion.preview.title) watched", "forget key"])
+    }
+
+    @Test func aStoryRefusedGoesBackToAdd() async {
+        var client = NewsClient.preview
+        client.tellKnown = { _, _ in throw Boom() }
+        let viewModel = NewsViewModel(client: client, caching: false)
+        let card = NewsCard.suggestion(.preview)
+
+        await viewModel.know(card, KnownAs(how: .read))
+
+        #expect(viewModel.wished.state(of: card, isWished: false) == nil)
+        #expect(viewModel.wished.refusals(of: card) == 1)
+    }
+
     @Test func aCardNotTakenBackInTimeLeavesAndReturnsWhenItsPageSaysSo() async {
         let viewModel = NewsViewModel(client: .preview, caching: false)
         let card = NewsCard.suggestion(.preview)

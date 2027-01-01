@@ -118,6 +118,10 @@ enum DiscoveryChoice: Equatable {
     case add(BookFormat, hidden: Bool)
     /// Among the books read, in the format chosen.
     case alreadyRead(BookFormat, hidden: Bool)
+    /// The story known already, with no book of it kept.
+    case known(KnownAs)
+    /// The capsule of a story known pressed: it may be offered again.
+    case undoKnown
     /// Onto the reader's wishlist, in the format chosen.
     case wish(ReleaseFormat)
     /// The "Envie" capsule pressed: off the wishlist.
@@ -141,6 +145,7 @@ enum DiscoveryMark: Equatable {
     case read(BookFormat)
     case wished
     case awaited(ReleaseFormat)
+    case known(WayKnown)
     /// Turned down from the eye: the book goes black and white.
     case notInterested
 
@@ -151,6 +156,7 @@ enum DiscoveryMark: Equatable {
         case let .read(format): .read(isAudio: format == .audiobook)
         case .wished: .wished
         case let .awaited(format): .awaited(format)
+        case let .known(how): .known(how)
         case .notInterested: nil
         }
     }
@@ -162,6 +168,7 @@ enum DiscoveryMark: Equatable {
         case .read: .undoAlreadyRead
         case .wished: .unwish
         case let .awaited(format): .unawait(format)
+        case .known: .undoKnown
         case .notInterested: nil
         }
     }
@@ -193,8 +200,8 @@ final class DiscoveryChoices {
         return item.serverMark
     }
 
-    /// The book taken from here: what the hero's countdown is for, unlike an
-    /// edition the server already said awaited.
+    /// The book taken from here: it leaves the hero once out of sight, unlike
+    /// an edition the server already said awaited.
     func isTakenHere<Item: Discovery>(_ item: Item) -> Bool { marks[item.id]??.taken != nil }
 
     /// A book offered anew after it had left: what was made of it then no
@@ -267,9 +274,6 @@ struct DiscoveryButtons<Item: Discovery>: View {
     /// Turned down and not taken back in time: the book leaves the hero's
     /// line, or its page closes.
     let hiding: ActionToggle.Hiding
-    /// Taken and not taken back in time: the book leaves the hero's line. Nil
-    /// on its page, which stays.
-    var leaving: ActionToggle.Hiding? = nil
 
     /// How the "+" is drawn.
     enum Look {
@@ -281,7 +285,7 @@ struct DiscoveryButtons<Item: Discovery>: View {
         case full
         /// The home's hero beside the white "Découvrir": "+ Ajouter" on
         /// glass; an edition awaited already says so by its icon alone, round;
-        /// a choice made here in words, filling, the eye gone; turned down, it
+        /// a choice made here in words, the eye gone; turned down, it
         /// leaves, the eye alone bringing the book back.
         case hero
     }
@@ -292,11 +296,17 @@ struct DiscoveryButtons<Item: Discovery>: View {
     private var mark: DiscoveryMark? { choices.mark(of: item) }
     private var isSending: Bool { choices.sending.contains(item.id) }
     private var isTurnedDown: Bool { mark == .notInterested }
-    private var isLeaving: Bool { leaving != nil && choices.isTakenHere(item) }
+    private var isTakenHere: Bool { choices.isTakenHere(item) }
+    /// A choice made here gives the eye's room to its word, where the row
+    /// holds it. Its page keeps both.
+    private var saysDoneByIcon: Bool {
+        guard look != .full else { return false }
+        return isTakenHere ? !hiding.showsWord : true
+    }
 
     var body: some View {
         if !isTurnedDown { addButton }
-        if !isLeaving { eye }
+        if look == .full || !isTakenHere { eye }
     }
 
     private var eye: some View {
@@ -325,15 +335,14 @@ struct DiscoveryButtons<Item: Discovery>: View {
             size: .page,
             isRound: look == .round,
             isGlass: look == .hero,
-            saysDoneByIcon: look != .full,
+            saysDoneByIcon: saysDoneByIcon,
             done: mark?.taken,
             refusals: choices.refusals[item.id] ?? 0,
             onUndo: {
                 // A choice taken back takes its tick with it.
                 hidden = false
                 if let undo = mark?.undo { choose(undo, from: .add, leaving: nil) }
-            },
-            leaving: isLeaving ? leaving : nil
+            }
         ) {
             DiscoveryAddActions(item: item, hidden: $hidden) { choose($0, from: .add, leaving: $1) }
         }
@@ -372,16 +381,18 @@ struct DiscoveryAddActions<Item: Discovery>: View {
                 takesEveryFormat: true
             ),
             hidden: $hidden,
-            identifier: Self.identifier
-        ) { row, section in
-            let format = section.format, taken = section.taken ?? format.bookFormat
-            switch row {
-            case .take: onChoose(.add(taken, hidden: hidden), .added(taken))
-            case .read, .reading: onChoose(.alreadyRead(taken, hidden: hidden), .read(taken))
-            case .wish: onChoose(.wish(format), .wished)
-            case .await: onChoose(.await(format), .awaited(format))
-            }
-        }
+            identifier: Self.identifier,
+            onChoose: { row, section in
+                let format = section.format, taken = section.taken ?? format.bookFormat
+                switch row {
+                case .take: onChoose(.add(taken, hidden: hidden), .added(taken))
+                case .read, .reading: onChoose(.alreadyRead(taken, hidden: hidden), .read(taken))
+                case .wish: onChoose(.wish(format), .wished)
+                case .await: onChoose(.await(format), .awaited(format))
+                }
+            },
+            onKnown: { onChoose(.known($0), .known($0.how)) }
+        )
     }
 
     /// The rows' identifiers: the book's wish keeps the one it had alone.

@@ -48,6 +48,10 @@ struct DiscoverClient: Sendable {
     var setSagaFollowed: @Sendable (_ seriesId: String, Bool) async throws -> Void = { _, _ in }
     /// The reader's own copy an edition is awaited of, for its saga.
     var book: @Sendable (_ bookId: String) async throws -> Book? = { _ in nil }
+    /// A story the reader knows and keeps no book of: answers its key, which
+    /// `forgetKnown` takes back.
+    var tellKnown: @Sendable (KnownStory, KnownAs) async throws -> String = { _, _ in "" }
+    var forgetKnown: @Sendable (_ key: String) async throws -> Void = { _ in }
 }
 
 extension DiscoverClient {
@@ -76,7 +80,9 @@ extension DiscoverClient {
         sagaVolumes: { try await BookAPI.sagaVolumes(seriesId: $0, language: $1) },
         cataloguedSagaVolumes: { try await BookAPI.cataloguedSagaVolumes(seriesId: $0, language: $1, proposal: $2) },
         setSagaFollowed: { _ = try await SeriesAPI.setFollowed(seriesId: $0, followed: $1) },
-        book: { try await BookAPI.book(id: $0) }
+        book: { try await BookAPI.book(id: $0) },
+        tellKnown: { try await KnownStoryAPI.tell($0, as: $1) },
+        forgetKnown: { try await KnownStoryAPI.forget(key: $0) }
     )
 
     static let preview = DiscoverClient(

@@ -72,6 +72,7 @@ struct AnnouncedVolumeScreen: View {
             case .chooseCover: choosesCover = true
             case let .add(addition, format, hidden): await viewModel.add(addition, format, hidden: hidden)
             case .undoAdd: await viewModel.undoAdd()
+            case let .known(known): await viewModel.know(known)
             case .toggleWish: await viewModel.toggleWish()
             case let .awaitEdition(format): await viewModel.awaitEdition(format)
             case .openSaga: showsSaga = true

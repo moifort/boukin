@@ -193,8 +193,8 @@ struct NewsLargeCard: View {
 /// tap taking it back. A book the reader holds already says "Ajouté". The
 /// eye turns the card black and white in one tap, « Masqué » filling until
 /// it leaves, in the room "+ Ajouter" gave up; a second brings the colour
-/// back. A choice made of "+ Ajouter" does the same: the eye leaves, the
-/// capsule fills, then the card goes.
+/// back. A choice made of "+ Ajouter" leaves the capsule saying it, without
+/// the eye, until the reader leaves the page.
 struct NewsCardButtons: View {
     let card: NewsCard
     var isWished = false
@@ -208,8 +208,8 @@ struct NewsCardButtons: View {
 
     private var isTurnedDown: Bool { wishes.isTurnedDown(card) }
     private var done: TakenState? { wishes.state(of: card, isWished: isWished) }
-    /// On a page of its own nothing leaves.
-    private var isLeaving: Bool { size != .page && wishes.isTakenHere(card) }
+    /// On a page of its own the eye stays.
+    private var isTakenHere: Bool { size != .page && wishes.isTakenHere(card) }
 
     var body: some View {
         if !card.isKeptRelease { buttons }
@@ -218,7 +218,7 @@ struct NewsCardButtons: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             if !isTurnedDown { addButton }
-            if card.isDismissable, !isLeaving {
+            if card.isDismissable, !isTakenHere {
                 NotInterestedToggle(isOn: isTurnedDown, size: size, hiding: .init { act(.hide(card)) }) { turnDown in
                     await onAction(turnDown ? .dismiss(card) : .reconsider(card))
                 }
@@ -227,7 +227,7 @@ struct NewsCardButtons: View {
                 .transition(.addMenuLeaving)
             }
         }
-        .animation(.snappy, value: isLeaving)
+        .animation(.snappy, value: isTakenHere)
     }
 
     private var addButton: some View {
@@ -240,8 +240,7 @@ struct NewsCardButtons: View {
                 // A choice taken back takes its tick with it.
                 hidden = false
                 act(.undo(card, isWished: isWished))
-            },
-            leaving: isLeaving ? .init { act(.hide(card)) } : nil
+            }
         ) {
             BookAddMenuItems(
                 formats: formats,
@@ -251,7 +250,8 @@ struct NewsCardButtons: View {
                 onAdd: { status, format, hidden in await onAction(.add(card, status, format, hidden: hidden)) },
                 onAwait: { format in act(.awaitEdition(card, format)) },
                 onWish: { format in await onAction(.wish(card, format)) },
-                wishable: wishable
+                wishable: wishable,
+                onKnown: { act(.known(card, $0)) }
             )
         }
         .transition(.addMenuLeaving)

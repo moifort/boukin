@@ -27,6 +27,11 @@ struct FriendBookAddMenu: View {
     var watch: EditionWatch? = nil
     /// The capsule of an edition awaited pressed: it is given up.
     var onStopAwaiting: (ReleaseFormat) -> Void = { _ in }
+    /// The story told known from this menu, with no book of it kept.
+    var known: WayKnown? = nil
+    var onKnown: (KnownAs) async -> Void = { _ in }
+    /// Its capsule pressed: the story may be offered again.
+    var onForgetKnown: () async -> Void = {}
 
     /// « Ne pas partager », ticked in the menu.
     @State private var hidden = false
@@ -52,7 +57,8 @@ struct FriendBookAddMenu: View {
                     onAdd: onAdd,
                     onAwait: onAwait,
                     onWish: onWish,
-                    language: language
+                    language: language,
+                    onKnown: { known in Task { await onKnown(known) } }
                 )
             }
             .accessibilityIdentifier("friend-book-add-menu")
@@ -65,6 +71,7 @@ struct FriendBookAddMenu: View {
     /// What the reader made of the book from here: on the wish list, or an
     /// edition awaited.
     private var done: TakenState? {
+        if let known { return .known(known) }
         if wished { return .wished }
         if let format = watch?.offered.first(where: { watch?.awaited.contains($0) == true }) {
             return .awaited(format)
@@ -73,7 +80,9 @@ struct FriendBookAddMenu: View {
     }
 
     private func undo() {
-        if wished {
+        if known != nil {
+            Task { await onForgetKnown() }
+        } else if wished {
             Task { await onWish(.book) }
         } else if case let .awaited(format) = done {
             onStopAwaiting(format)
@@ -127,6 +136,8 @@ struct BookAddMenuItems: View {
     var wishable: [ReleaseFormat]? = nil
     /// The book's language: see `AddMenuSection.of`.
     var language: BookLanguage? = nil
+    /// See `AddMenuSections.onKnown`.
+    var onKnown: ((KnownAs) -> Void)? = nil
 
     var body: some View {
         if owned {
@@ -145,17 +156,19 @@ struct BookAddMenuItems: View {
                 ),
                 wished: wished ? Set(ReleaseFormat.allCases) : [],
                 hidden: $hidden,
-                identifier: Self.identifier
-            ) { row, section in
-                let taken = section.taken ?? section.format.bookFormat
-                let hidden = hidden
-                switch row {
-                case .take: Task { await onAdd(.toRead, taken, hidden) }
-                case .read, .reading: Task { await onAdd(.read, taken, hidden) }
-                case .wish: Task { await onWish(section.format) }
-                case .await: onAwait(section.format)
-                }
-            }
+                identifier: Self.identifier,
+                onChoose: { row, section in
+                    let taken = section.taken ?? section.format.bookFormat
+                    let hidden = hidden
+                    switch row {
+                    case .take: Task { await onAdd(.toRead, taken, hidden) }
+                    case .read, .reading: Task { await onAdd(.read, taken, hidden) }
+                    case .wish: Task { await onWish(section.format) }
+                    case .await: onAwait(section.format)
+                    }
+                },
+                onKnown: onKnown
+            )
         }
     }
 

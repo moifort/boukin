@@ -51,6 +51,7 @@ struct WishScreen: View {
             showsClose: closing.showsCloseButton,
             onClose: dismiss,
             onAdd: { status, hidden in if await viewModel.add(status: status, hidden: hidden) { dismiss() } },
+            onKnow: { if await viewModel.know($0) { dismiss() } },
             onRemove: { if await viewModel.remove() { dismiss() } },
             onChooseCover: { choosesCover = true },
             onEditRecommendation: { editsRecommendation = true },

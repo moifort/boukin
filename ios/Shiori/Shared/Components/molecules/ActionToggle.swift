@@ -41,8 +41,7 @@ struct ActionToggle: View {
 
     /// The button once on, where it takes away what it belongs to: the eye
     /// widens into « Masqué », which the white fills to say how long is left
-    /// to take it back, as it does a choice made of "+ Ajouter"
-    /// (`LeavingFill`).
+    /// to take it back (`LeavingFill`).
     struct Hiding {
         /// False where the row has no room for the word: the white fills the
         /// round button.
@@ -145,7 +144,7 @@ private struct HidingLabel<Icon: View>: View {
             .background { Color.clear.glassEffect(.regular, in: .capsule) }
             .overlay {
                 LeavingFill(
-                    isOn: isOn, standsWhole: true, trailingRoom: hiding.trailingRoom(isOn: isOn, size: size),
+                    isOn: isOn, trailingRoom: hiding.trailingRoom(isOn: isOn, size: size),
                     hiding: hiding
                 ) { label }
             }

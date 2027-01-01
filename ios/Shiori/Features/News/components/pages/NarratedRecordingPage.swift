@@ -49,6 +49,7 @@ struct NarratedRecordingPage: View {
             },
             taken: wishes.state(of: card, isWished: isWished),
             onUndo: { await onAction(.undo(card, isWished: isWished)) },
+            onKnow: { await onAction(.known(card, $0)) },
             onChooseCover: onChooseCover
         )
     }

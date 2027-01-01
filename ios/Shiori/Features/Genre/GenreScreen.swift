@@ -40,6 +40,8 @@ struct GenreScreen: View {
         .performsBookQuickActions($quick, client: .live) { destination = .library($0) }
         .task { if viewModel.content.offers == nil { await viewModel.load() } }
         .reloadsOnDataChange { await viewModel.load() }
+        // The books taken leave while out of sight, as Découvrir's do.
+        .onDisappear { viewModel.cards.leaveTaken { _ in false } }
     }
 
     @ViewBuilder
@@ -78,6 +80,7 @@ struct GenreScreen: View {
             if case let .acclaimed(book) = card { destination = .popular(book) }
         case let .add(card, status, format, hidden): await cards.add(card, status, as: format, hidden: hidden)
         case let .awaitEdition(card, format): await cards.awaitEdition(card, format)
+        case let .known(card, known): await cards.know(card, known)
         case let .wish(card, format): await cards.wish(card, as: format)
         case let .unwish(card): await cards.unwish(card)
         case let .undo(card, isWished): await cards.undo(card, isWished: isWished)

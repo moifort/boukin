@@ -55,6 +55,8 @@ final class FriendWishViewModel {
     private var wishId: String?
     /// The edition awaited from here, which its capsule pressed again gives up.
     private var awaitedId: String?
+    /// The story told known from here, by the key that forgets it.
+    private var knownKey: String?
 
     /// The book as it lands on the reader's side: what the page showed of it,
     /// recommended by the friend whose list it came from.
@@ -92,12 +94,24 @@ final class FriendWishViewModel {
         }
     }
 
-    /// The capsule pressed again: the book leaves the shelf, or the edition
-    /// is no longer awaited.
+    /// The story known already, read or seen on screen: no book of it kept.
+    func know(_ known: KnownAs) async {
+        do {
+            knownKey = try await client.tellKnown(KnownStory(shown, originalTitle: describer.release.originalTitle), known)
+            withAnimation(.snappy) { taken = .known(known.how) }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The capsule pressed again: the book leaves the shelf, the edition is
+    /// no longer awaited, or the story may be offered again.
     func undoAdd() async {
         do {
             if let awaitedId { try await client.stopAwaiting(awaitedId) }
             awaitedId = nil
+            if let knownKey { try await client.forgetKnown(knownKey) }
+            knownKey = nil
             if let bookAdded { try await client.deleteBook(bookAdded) }
             bookAdded = nil
             withAnimation(.snappy) { taken = nil }

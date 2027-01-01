@@ -8,6 +8,8 @@ enum TakenState: Equatable, Sendable {
     case read(isAudio: Bool)
     case wished
     case awaited(ReleaseFormat)
+    /// Known already, with no book of it kept.
+    case known(WayKnown)
     /// In the library already, in any format: nothing left to take.
     case owned
 
@@ -17,6 +19,12 @@ enum TakenState: Equatable, Sendable {
         case let .read(isAudio): isAudio ? "Écouté" : "Lu"
         case .wished: "Envie"
         case let .awaited(format): format == .audiobook ? "Audio" : "Traduction"
+        case let .known(how):
+            switch how {
+            case .read: "Lu"
+            case .listened: "Écouté"
+            case .watched: "Vu"
+            }
         case .owned: "Ajouté"
         }
     }
@@ -25,7 +33,8 @@ enum TakenState: Equatable, Sendable {
     var symbol: String {
         switch self {
         case let .toRead(isAudio): isAudio ? "headphones" : "bookmark.fill"
-        case .read, .owned: "checkmark"
+        case .known(.watched): "tv"
+        case .read, .owned, .known: "checkmark"
         case .wished: "bookmark"
         case let .awaited(format): format.awaitedSymbol
         }
@@ -36,7 +45,7 @@ enum TakenState: Equatable, Sendable {
     var gesture: IconGesture {
         switch self {
         case .toRead, .wished: .slip
-        case .read, .owned: .hop
+        case .read, .owned, .known: .hop
         case .awaited: .sweep
         }
     }
@@ -50,8 +59,20 @@ enum TakenState: Equatable, Sendable {
         case let .read(isAudio): isAudio ? "Retirer des livres écoutés ?" : "Retirer des livres lus ?"
         case let .awaited(format):
             format == .audiobook ? "Ne plus guetter l'audio ?" : "Ne plus guetter la traduction ?"
+        case let .known(how):
+            switch how {
+            case .read: "Retirer des livres lus ?"
+            case .listened: "Retirer des livres écoutés ?"
+            case .watched: "Retirer des histoires vues ?"
+            }
         case .owned: ""
         }
+    }
+
+    /// What else taking it back does, under the question: a story known only
+    /// left the lists.
+    var undoConsequence: LocalizedStringKey? {
+        if case .known = self { "Le livre pourra être proposé à nouveau." } else { nil }
     }
 
     /// The dialog's red button, as short as it can be.
@@ -70,6 +91,12 @@ enum TakenState: Equatable, Sendable {
         case .wished: String(localized: "Dans vos envies")
         case let .awaited(format):
             format == .audiobook ? String(localized: "Audio guetté") : String(localized: "Traduction guettée")
+        case let .known(how):
+            switch how {
+            case .read: String(localized: "Lu")
+            case .listened: String(localized: "Écouté")
+            case .watched: String(localized: "Vu")
+            }
         case .owned: String(localized: "Déjà dans votre bibliothèque")
         }
     }
@@ -84,14 +111,11 @@ enum TakenState: Equatable, Sendable {
 ///
 /// Once the choice went through, the button turns to glass and says what was
 /// done, with the icon of the entry chosen: "Envie", "À lire", "À écouter",
-/// "Lu", "Écouté", "Traduction", "Audio". A second tap asks first, in a
+/// "Lu", "Écouté", "Vu", "Traduction", "Audio". A second tap asks first, in a
 /// dialog hung on the capsule ("Retirer de la liste d'envies ?"), then undoes
 /// it and gives "+ Ajouter" back. A book held already says "Ajouté" with a check.
-///
-/// Where a choice takes the book away — a page of the home's hero, a large
-/// card — the capsule says it over a white that fills from the leading edge
-/// for five seconds (`leaving`), then the page or the card goes. Until then a
-/// second tap undoes it at once, without the dialog.
+/// Nothing counts down: a book taken from the home's hero or a large card
+/// keeps its place, saying so, until the reader leaves the screen.
 ///
 /// Turned down (the closed eye beside it), the button greys but stays live:
 /// a tap says the book interests the reader after all, and takes the refusal
@@ -128,19 +152,12 @@ struct AddMenuButton<MenuItems: View>: View {
     /// A tap on the capsule: the choice taken back. Nil leaves it inert (a
     /// book held already).
     var onUndo: (() -> Void)? = nil
-    /// Set once a choice made here takes the book away: what leaves when the
-    /// white has filled the capsule. Nil where nothing leaves, a book's own
-    /// page or what the server says of the book.
-    var leaving: ActionToggle.Hiding? = nil
     @ViewBuilder let menu: () -> MenuItems
 
     /// Bumped as a choice is said: its icon plays its gesture then.
     @State private var capsuleShown = 0
     /// The capsule was tapped: its dialog asks before undoing.
     @State private var confirmsUndo = false
-    /// What last left with a choice. Taken back, the white fades out in place
-    /// rather than being torn off, and hears at once that nothing counts.
-    @State private var lastLeaving: ActionToggle.Hiding?
 
     /// One button throughout, whatever it says: the menu's own, its label
     /// morphing in place — the "+" turns into the chosen entry's icon, the
@@ -158,13 +175,7 @@ struct AddMenuButton<MenuItems: View>: View {
             .accessibilityHidden(done != nil)
             .accessibilityLabel("Ajouter")
             .accessibilityIdentifier("add-menu")
-            .overlay {
-                // Over the button rather than in it: white held inside a glass
-                // comes out grey.
-                if let leaving = leaving ?? lastLeaving {
-                    LeavingFill(isOn: isLeaving, hiding: leaving) { label }
-                }
-            }
+            .asksHowKnown()
             .overlay { tapOverlay }
             .opacity(isDisabled ? 0.45 : 1)
             .animation(.bouncy(duration: 0.4), value: done)
@@ -175,9 +186,6 @@ struct AddMenuButton<MenuItems: View>: View {
             .onChange(of: done) { _, done in
                 if done != nil { capsuleShown += 1 }
             }
-            .onChange(of: isLeaving, initial: true) { _, isLeaving in
-                if isLeaving { lastLeaving = leaving }
-            }
     }
 
     private var height: CGFloat { size == .card ? 28 : 50 }
@@ -187,13 +195,7 @@ struct AddMenuButton<MenuItems: View>: View {
 
     /// Round while it says nothing but its icon: the "+" beside a store, or
     /// a choice said by its icon alone.
-    /// Counting down, it says its word wherever the row holds it.
-    private var isIconOnly: Bool {
-        guard done != nil else { return isRound }
-        return leaving.map { !$0.showsWord } ?? saysDoneByIcon
-    }
-
-    private var isLeaving: Bool { done != nil && leaving != nil }
+    private var isIconOnly: Bool { done == nil ? isRound : saysDoneByIcon }
 
     /// A capsule drawn by the label itself (a circle is a capsule as wide as
     /// it is high), so the shape stretches rather than being swapped.
@@ -226,18 +228,11 @@ struct AddMenuButton<MenuItems: View>: View {
         .frame(minWidth: height, minHeight: height)
     }
 
-    /// Counting down, the tap is the way back itself: no dialog, which would
-    /// outlast the time it asks about.
-    private func undo(asks: Bool) {
-        guard let onUndo else { return }
-        if asks { confirmsUndo = true } else { onUndo() }
-    }
-
     /// Takes the tap once the menu has nothing to offer: a choice to take
     /// back.
     @ViewBuilder private var tapOverlay: some View {
         if let done {
-            Button { undo(asks: !isLeaving) } label: { Color.clear.contentShape(.capsule) }
+            Button { confirmsUndo = true } label: { Color.clear.contentShape(.capsule) }
                 .buttonStyle(.plain)
                 .allowsHitTesting(onUndo != nil)
                 .accessibilityLabel(Text(done.accessibilityTitle))
@@ -251,6 +246,8 @@ struct AddMenuButton<MenuItems: View>: View {
                     Button(done.undoAction, role: .destructive) { onUndo?() }
                         .accessibilityIdentifier("add-taken-confirm")
                     Button("Annuler", role: .cancel) {}
+                } message: {
+                    if let consequence = done.undoConsequence { Text(consequence) }
                 }
         }
     }
@@ -258,7 +255,7 @@ struct AddMenuButton<MenuItems: View>: View {
 
 extension AnyTransition {
     /// "+ Ajouter" leaving a row whose eye widens into « Masqué », and the eye
-    /// leaving one whose "+ Ajouter" fills.
+    /// leaving one whose "+ Ajouter" says a choice.
     static var addMenuLeaving: AnyTransition { .scale(scale: 0.6, anchor: .leading).combined(with: .opacity) }
 }
 
@@ -296,8 +293,7 @@ struct NotInterestedToggle: View {
         AddMenuButton(size: .page, done: .awaited(.book), onUndo: {}) { Button("À lire") {} }
         AddMenuButton(size: .page, isGlass: true) { Button("À lire") {} }
         AddMenuButton(size: .page, saysDoneByIcon: true, done: .wished, onUndo: {}) { Button("À lire") {} }
-        AddMenuButton(size: .page, done: .wished, onUndo: {}, leaving: .init {}) { Button("À lire") {} }
-        AddMenuButton(done: .awaited(.audiobook), onUndo: {}, leaving: .init {}) { Button("À lire") {} }
+        AddMenuButton(size: .page, done: .known(.watched), onUndo: {}) { Button("À lire") {} }
         AddMenuButton(done: .owned) { EmptyView() }
     }
     .padding()

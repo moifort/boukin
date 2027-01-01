@@ -48,8 +48,8 @@ final class NewsViewModel {
     private var heartWrites: [String: Task<Void, Never>] = [:]
     /// The hearts the server took on this visit, by person id.
     private var heartsKept: Set<String> = []
-    /// The cards whose book was turned down, or taken from the card and not
-    /// taken back in time: gone from the page at once.
+    /// The cards whose book was turned down and not taken back in time, or
+    /// taken on a visit now over: gone from the page.
     private(set) var dismissed: Set<String> = []
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
@@ -67,6 +67,8 @@ final class NewsViewModel {
         case wish(String)
         case book(String)
         case edition(String)
+        /// A story told known, by the key that forgets it.
+        case known(String)
     }
     /// By the card's key: its capsule pressed takes it back.
     private var made: [String: Made] = [:]
@@ -249,7 +251,7 @@ final class NewsViewModel {
                 errorMessage = nil
             }
             // A card whose book was just taken or turned down keeps its place
-            // while its button fills, though the server no longer offers the
+            // while the page is open, though the server no longer offers the
             // book.
             let taken = wished.takenHere.union(wished.turnedDown).union(choosing)
             if case let .success(favourites) = favourites {
@@ -424,6 +426,7 @@ final class NewsViewModel {
                 case let .wish(id): try await client.removeWish(id)
                 case let .book(id): try await client.deleteBook(id)
                 case let .edition(id): try await client.stopAwaiting(id)
+                case let .known(key): try await client.forgetKnown(key)
                 }
             }
             if isUndone { self.made[key] = nil }
@@ -513,8 +516,7 @@ final class NewsViewModel {
         }
     }
 
-    /// A card out of the page: its eye, or what its "+ Ajouter" made of the
-    /// book, was not taken back in time, or its book was turned down on its own
+    /// A card out of the page: its eye was not taken back in time, or its book was turned down on its own
     /// page. Back in it when that page takes the refusal back. The server was
     /// told already.
     func setHidden(_ hidden: Bool, _ card: NewsCard) {
@@ -635,6 +637,14 @@ final class NewsViewModel {
             write = { try await client.awaitReleased(draft, format, .discovery) }
         }
         await take(card.key, as: .awaited(format)) { .edition(try await write()) }
+    }
+
+    /// The "+ Ajouter" of a large card: the story known already, read or seen
+    /// on screen, with no book of it kept. Its capsule then says how.
+    func know(_ card: NewsCard, _ known: KnownAs) async {
+        let client = client
+        let story = card.story
+        await take(card.key, as: .known(known.how)) { .known(try await client.tellKnown(story, known)) }
     }
 
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back, and
@@ -777,5 +787,19 @@ final class NewsViewModel {
 
     private func capture<T: Sendable>(_ work: @Sendable () async throws -> T) async -> Result<T, Error> {
         do { return .success(try await work()) } catch { return .failure(error) }
+    }
+}
+
+private extension NewsCard {
+    /// The story the card offers, as telling it known names it.
+    var story: KnownStory {
+        switch self {
+        case let .friend(move): KnownStory(title: move.lead.title, authors: move.lead.authors)
+        case let .released(.release(release, _)), let .upcoming(release): KnownStory(release)
+        case let .released(item): KnownStory(item.draft)
+        case let .suggestion(suggestion): KnownStory(suggestion.cover, originalTitle: suggestion.originalTitle)
+        case let .award(winner): KnownStory(winner.cover, originalTitle: winner.originalTitle)
+        case let .acclaimed(book): KnownStory(book.draft)
+        }
     }
 }

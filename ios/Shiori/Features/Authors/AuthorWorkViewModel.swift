@@ -75,16 +75,21 @@ final class AuthorWorkViewModel {
     private var wishId: String?
     /// The edition awaited from here, which its capsule pressed again gives up.
     private var awaitedId: String?
+    /// The story told known from here, by the key that forgets it.
+    private var knownKey: String?
     /// Whether something was added from here: the author's page reloads on
     /// the way back, the work then off its rail.
     private(set) var changedLibrary = false
 
+    /// Everyone who wrote it, as its hero names them.
+    private var authors: [String] {
+        let named = shown.authors.filter { !$0.isEmpty }
+        return named.isEmpty && !author.isEmpty ? [author] : named
+    }
+
     /// The book as it lands on the reader's side: what the page showed of it,
     /// found on its author's page.
     private func draft(status: ReadingStatus, format: BookFormat) -> BookDraft {
-        // Everyone who wrote it, as its hero names them.
-        let named = shown.authors.filter { !$0.isEmpty }
-        let authors = named.isEmpty && !author.isEmpty ? [author] : named
         var draft = BookDraft(title: shown.title, authors: authors, format: format)
         draft.media = format == .audiobook ? [] : [.print]
         draft.language = shown.language ?? work.language
@@ -127,12 +132,30 @@ final class AuthorWorkViewModel {
         }
     }
 
-    /// The capsule pressed again: the book leaves the shelf, or the edition
-    /// is no longer awaited.
+    /// The story known already, read or seen on screen: no book of it kept.
+    func know(_ known: KnownAs) async {
+        do {
+            let series = shown.series ?? work.series
+            let story = KnownStory(
+                title: shown.title, originalTitle: describer.release.originalTitle, authors: authors,
+                seriesName: series?.name, volume: series?.volume
+            )
+            knownKey = try await client.tellKnown(story, known)
+            changedLibrary = true
+            withAnimation(.snappy) { taken = .known(known.how) }
+        } catch {
+            refused(error)
+        }
+    }
+
+    /// The capsule pressed again: the book leaves the shelf, the edition is
+    /// no longer awaited, or the story may be offered again.
     func undoAdd() async {
         do {
             if let awaitedId { try await client.stopAwaiting(awaitedId) }
             awaitedId = nil
+            if let knownKey { try await client.forgetKnown(knownKey) }
+            knownKey = nil
             if let bookAdded { try await client.deleteBook(bookAdded) }
             bookAdded = nil
             withAnimation(.snappy) { taken = nil }

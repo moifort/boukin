@@ -769,13 +769,17 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   card swiped to stays put (`keepsCardShown(of:)` on a row of cards). The page scrolled up or down settles nothing: the card would close up
   over what is being read. A book's own page is settled the same but stays open
   (`Hiding.leavesOnNextAction`). Refused by the server, even after it left, the book comes back. A new eye passes `hiding`.
-  A choice made of "+ Ajouter" does the same on the hero and on a large card: the eye leaves, the
-  capsule says the choice in words and the white fills it from the leading edge
-  (`AddMenuButton(leaving:)`, `LeavingFill`), then the page or the card goes. A second tap undoes
-  it at once, without the dialog. Adding and hiding fill alike, always from the leading edge, never
-  the reverse. Only a choice made here counts down, never what the server already said of the book;
-  the row stays on screen through the reload its own write sets off (`keeping(_:asIn:)`). A book's
-  own page keeps the dialog and closes on nothing.
+  **Only the eye fills.** A choice made of "+ Ajouter" is said by its capsule (« À lire »,
+  « Envie », « Vu »), on the hero and on a large card as on a book's page, with no countdown:
+  the eye leaves, the capsule takes its room, and the book stays until the reader leaves the
+  screen (`releaseTaken`, `leaveTaken(but:)`). A tap on the capsule asks before taking the choice
+  back. The row stays on screen through the reload its own write sets off (`keeping(_:asIn:)`).
+- **"+ Ajouter" asks what « Déjà lu » means** (`AddMenuSections(onKnown:)`, `.asksHowKnown()` on
+  the button): into the library, or known only, and « Déjà vu » asks whether the story was liked.
+  Known only, nothing enters the library: the client's `tellKnown` records a `KnownStory`, no
+  list offers it again, and `forgetKnown` takes it back with the key it answered. A new place
+  that offers a book the reader does not hold passes `onKnown`, or `onKnow` on `UnownedBookPage`;
+  the scan alone does not, since its book is in the reader's hands.
 - **Every menu that adds a book offers « Ne pas partager »**, at its head
   (`AddMenuSections`, which draws `AddHiddenToggle` wherever the book may be taken). Ticked, the
   menu stays open, the wishes go idle (friends see the wish list) and the status touched next

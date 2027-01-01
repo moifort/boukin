@@ -64,6 +64,10 @@ struct NewsClient: Sendable {
     var reconsiderAcclaimed: @Sendable (_ key: String) async throws -> Void = { _ in }
     /// A book taken from a card, its "À lire" or "Lu" capsule pressed.
     var deleteBook: @Sendable (_ id: String) async throws -> Void = { _ in }
+    /// A story the reader knows and keeps no book of: answers its key, which
+    /// `forgetKnown` takes back.
+    var tellKnown: @Sendable (KnownStory, KnownAs) async throws -> String = { _, _ in "" }
+    var forgetKnown: @Sendable (_ key: String) async throws -> Void = { _ in }
 }
 
 extension NewsClient {
@@ -107,7 +111,9 @@ extension NewsClient {
         },
         dismissAcclaimed: { try await AcclaimedAPI.dismiss(key: $0) },
         reconsiderAcclaimed: { try await AcclaimedAPI.reconsider(key: $0) },
-        deleteBook: { try await BookAPI.delete(id: $0) }
+        deleteBook: { try await BookAPI.delete(id: $0) },
+        tellKnown: { try await KnownStoryAPI.tell($0, as: $1) },
+        forgetKnown: { try await KnownStoryAPI.forget(key: $0) }
     )
 
     static let preview = NewsClient(

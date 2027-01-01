@@ -49,6 +49,8 @@ final class SuggestionViewModel {
     /// The editions awaited here, which "Guetter" or its capsule pressed
     /// again stops.
     private var awaitedIds: [ReleaseFormat: String] = [:]
+    /// The story told known here, by the key that forgets it.
+    private var knownKey: String?
     /// Why a choice could not be made, said in an alert.
     var actionError: String?
 
@@ -79,6 +81,11 @@ final class SuggestionViewModel {
                 let id = awaitedIds[format] ?? (suggestion.format == format ? suggestion.awaitedEditionId : nil)
                 if let id { try await client.stopAwaiting(id) }
                 awaitedIds[format] = nil
+            case let .known(known):
+                knownKey = try await client.tellKnown(KnownStory(shown, originalTitle: suggestion.originalTitle), known)
+            case .undoKnown:
+                if let knownKey { try await client.forgetKnown(knownKey) }
+                knownKey = nil
             case .notInterested:
                 try await client.dismissSuggestion(suggestion.id, .notInterested)
             case .reconsider:

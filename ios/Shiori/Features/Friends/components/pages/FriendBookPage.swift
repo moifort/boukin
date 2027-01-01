@@ -21,6 +21,8 @@ enum FriendBookAction {
     case awaitEdition(ReleaseFormat)
     /// Onto the reader's wishlist.
     case wish(ReleaseFormat)
+    /// The story known already, no book of it kept; nil takes it back.
+    case known(KnownAs?)
     /// Another volume of the saga, as the friend holds it.
     case openVolume(Book)
     /// A volume of the saga the friend lacks, opened on its own page.
@@ -56,6 +58,8 @@ struct FriendBookPage: View {
     var awaitFormats: [ReleaseFormat] = []
     /// On the reader's wishlist already.
     var wished = false
+    /// The story told known from the hero's menu.
+    var known: WayKnown? = nil
     /// Opened from the friend's recommendation: their words lead the
     /// comments, "Je te le conseille.", as a book's page draws who
     /// recommended it.
@@ -210,7 +214,10 @@ struct FriendBookPage: View {
                 onStopAwaiting: { format in
                     guard let edition = awaited.first(where: { $0.format == format }) else { return }
                     Task { await onAction(.stopAwaiting(edition)) }
-                }
+                },
+                known: known,
+                onKnown: { await onAction(.known($0)) },
+                onForgetKnown: { await onAction(.known(nil)) }
             )
             // One or the other: a heart is the top mark, so it stands
             // in for the stars rather than sitting beside them.

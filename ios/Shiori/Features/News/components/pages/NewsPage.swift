@@ -12,7 +12,7 @@ enum NewsAction {
     case dismiss(NewsCard)
     /// The eye pressed again: in colour again.
     case reconsider(NewsCard)
-    /// Turned down, or taken, and not taken back in time: the card leaves.
+    /// Turned down and not taken back in time: the card leaves.
     case hide(NewsCard)
     /// A card's capsule pressed: what its "+ Ajouter" did is taken back.
     case undo(NewsCard, isWished: Bool)
@@ -22,6 +22,8 @@ enum NewsAction {
     case add(NewsCard, CopiedStatus, BookFormat, hidden: Bool)
     /// The "+" of a large card: the edition in the phone's language awaited.
     case awaitEdition(NewsCard, ReleaseFormat)
+    /// The "+" of a large card: the story known already, no book of it kept.
+    case known(NewsCard, KnownAs)
     /// A rail's title: the Library view that answers it, already filtered —
     /// "Séries suivies ›" the series, "Auteurs préférés ›" and "Narrateurs
     /// préférés ›" the hearted ones, "Liste d'envies ›" the wish list.

@@ -1,0 +1,7 @@
+mutation TellStoryKnown($story: KnownStoryInput!, $how: WayKnown!, $liked: Boolean) {
+  tellStoryKnown(story: $story, how: $how, liked: $liked)
+}
+
+mutation ForgetKnownStory($key: String!) {
+  forgetKnownStory(key: $key)
+}

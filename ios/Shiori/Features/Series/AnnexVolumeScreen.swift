@@ -5,6 +5,7 @@ import SwiftUI
 struct AnnexVolumeScreen: View {
     let annex: AnnexVolume
     var coverClient: ReleaseCoverClient = .live
+    var client: DiscoverClient = .live
     /// Says why it was refused, nil once it is in.
     let onAdd: (ReadingStatus, BookFormat, _ hidden: Bool) async -> String?
 
@@ -16,13 +17,19 @@ struct AnnexVolumeScreen: View {
     @State private var addFailed: String?
     /// The cover picked here, drawn at once.
     @State private var drawnCover: URL?
+    /// The story told known here, and the key that forgets it.
+    @State private var known: WayKnown?
+    @State private var knownKey: String?
+    @State private var refusals = 0
 
     /// The page as it stands, for it to be put away and taken up again. Built
     /// anew: a copy of a view on screen keeps the surroundings it was read in,
     /// its way of closing among them.
     private var asItStands: Self {
-        var page = Self(annex: annex, coverClient: coverClient, onAdd: onAdd)
+        var page = Self(annex: annex, coverClient: coverClient, client: client, onAdd: onAdd)
         page._drawnCover = State(initialValue: drawnCover)
+        page._known = State(initialValue: known)
+        page._knownKey = State(initialValue: knownKey)
         return page
     }
 
@@ -31,6 +38,10 @@ struct AnnexVolumeScreen: View {
             annex: annex,
             onChooseCover: { choosesCover = true },
             drawnCover: drawnCover,
+            known: known,
+            refusals: refusals,
+            onKnow: know,
+            onForgetKnown: forgetKnown,
             onAdd: { status, format, hidden in
                 let refusal = await onAdd(status, format, hidden)
                 // Pushed, the saga's page closed it already and says a refusal;
@@ -57,6 +68,33 @@ struct AnnexVolumeScreen: View {
         }
     }
 
+    /// Known already, read or seen on screen: no book of it kept, the page
+    /// staying open to take it back.
+    private func know(_ knownAs: KnownAs) async {
+        do {
+            knownKey = try await client.tellKnown(KnownStory(shown), knownAs)
+            withAnimation(.snappy) { known = knownAs.how }
+        } catch {
+            refused(error)
+        }
+    }
+
+    private func forgetKnown() async {
+        do {
+            if let knownKey { try await client.forgetKnown(knownKey) }
+            knownKey = nil
+            withAnimation(.snappy) { known = nil }
+        } catch {
+            refused(error)
+        }
+    }
+
+    private func refused(_ error: Error) {
+        guard !isCancellation(error) else { return }
+        refusals += 1
+        addFailed = reportError(error)
+    }
+
     private var shown: Book {
         var book = annex.book
         if let drawnCover { book.coverURL = drawnCover }
@@ -74,7 +112,8 @@ struct AnnexVolumeScreen: View {
                 author: "Pierce Brown",
                 format: .book
             ),
-            coverClient: .preview
+            coverClient: .preview,
+            client: .preview
         ) { _, _, _ in nil }
     }
 }

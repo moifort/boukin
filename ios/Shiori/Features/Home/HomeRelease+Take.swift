@@ -24,6 +24,13 @@ extension HomeRelease {
         }
     }
 
+    /// What telling it known names: news says its saga and number, which its
+    /// draft leaves out.
+    var story: KnownStory? {
+        if case let .announced(release) = self, release.title != nil { return KnownStory(release) }
+        return draft.map { KnownStory($0) }
+    }
+
     /// The menu's sections: in print and as a recording.
     var takenFormats: [BookFormat] {
         HomePage.releaseTile(self).format.takenAs

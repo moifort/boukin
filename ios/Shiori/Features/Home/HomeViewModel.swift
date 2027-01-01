@@ -84,8 +84,8 @@ final class HomeViewModel {
     /// The books friends recommended that lead the hero, the latest first.
     private(set) var recommendations: [ReceivedRecommendation] = []
     /// The recommendations and the releases the reader took something of from
-    /// the hero: the server drops them, but they stay on screen until their
-    /// button has filled, or the reader leaves the page.
+    /// the hero: the server drops them, but they stay on screen until
+    /// the reader leaves the page.
     private var takenRecommendations: [ReceivedRecommendation] = []
     private var takenReleases: [HomeRelease] = []
     /// The wishlist's latest books, the rail under the pile.
@@ -231,12 +231,16 @@ final class HomeViewModel {
             case let .awaitEdition(format):
                 let id = try await client.awaitRecommended(friendId, bookId, format)
                 recommendationTakes[recommendation.id] = (.awaitEdition(format), id)
+            case let .known(known):
+                let key = try await client.tellKnown(KnownStory(recommendation), known)
+                recommendationTakes[recommendation.id] = (.known(known), key)
             case nil:
                 guard let made = recommendationTakes[recommendation.id] else { return true }
                 switch made.0 {
                 case .add: try await client.deleteBook(made.1)
                 case .wish: try await client.removeWish(made.1)
                 case .awaitEdition: try await client.stopAwaiting(made.1)
+                case .known: try await client.forgetKnown(made.1)
                 }
                 recommendationTakes[recommendation.id] = nil
             }
@@ -269,12 +273,16 @@ final class HomeViewModel {
             case let .awaitEdition(format):
                 guard let draft = release.draft else { return false }
                 releaseTakes[release.id] = (.awaitEdition(format), try await client.awaitEdition(draft, format))
+            case let .known(known):
+                guard let story = release.story else { return false }
+                releaseTakes[release.id] = (.known(known), try await client.tellKnown(story, known))
             case nil:
                 if let made = releaseTakes[release.id] {
                     switch made.0 {
                     case .add: try await client.deleteBook(made.1)
                     case .wish: try await client.removeWish(made.1)
                     case .awaitEdition: try await client.stopAwaiting(made.1)
+                    case .known: try await client.forgetKnown(made.1)
                     }
                     releaseTakes[release.id] = nil
                 } else if case let .awaited(edition) = release {
@@ -458,9 +466,9 @@ final class HomeViewModel {
         await loadDiscoveries()
     }
 
-    /// A hero page whose book was turned down, or taken, and not taken back in
-    /// time: it leaves the line at once, the others held where they stand. The
-    /// choice itself went out on the tap.
+    /// A hero page whose book was turned down and not taken back in time, or
+    /// decided on its own page: it leaves the line at once, the others held
+    /// where they stand. The choice itself went out on the tap.
     /// The carousel animates it.
     func hideFromHero(_ item: HomeHeroItem) {
         switch item {
@@ -720,6 +728,8 @@ final class HomeViewModel {
     /// from one, which their capsule on its page takes back.
     private var booksAdded: [Suggestion.ID: String] = [:]
     private var awaitedIds: [Suggestion.ID: [ReleaseFormat: String]] = [:]
+    /// The stories told known from a discovery, by the key that forgets them.
+    private var knownKeys: [Suggestion.ID: String] = [:]
 
     /// A choice from a discovery's "+" or eye. The discovery stays on
     /// screen until the reader leaves the page. Says whether the server took
@@ -751,6 +761,12 @@ final class HomeViewModel {
                     ?? (suggestion.format == format ? suggestion.awaitedEditionId : nil)
                 if let id { try await client.stopAwaiting(id) }
                 awaitedIds[suggestion.id]?[format] = nil
+            case let .known(known):
+                let story = KnownStory(suggestion.cover, originalTitle: suggestion.originalTitle)
+                knownKeys[suggestion.id] = try await client.tellKnown(story, known)
+            case .undoKnown:
+                if let key = knownKeys[suggestion.id] { try await client.forgetKnown(key) }
+                knownKeys[suggestion.id] = nil
             // Black and white on the hero, held there until the reader leaves
             // the page, when it leaves the line (`releaseTaken`).
             case .notInterested:
@@ -769,10 +785,11 @@ final class HomeViewModel {
         }
     }
 
-    /// The books put on the shelf or wished from a popular book's buttons,
-    /// which its capsule takes back.
+    /// The books put on the shelf or wished from a popular book's buttons, and
+    /// the stories told known there, which its capsule takes back.
     private var popularBooks: [AcclaimedBook.ID: String] = [:]
     private var popularWishes: [AcclaimedBook.ID: String] = [:]
+    private var popularKnown: [AcclaimedBook.ID: String] = [:]
 
     /// A choice from a popular book's "+" or eye, as a discovery's: the book
     /// stays on screen until the reader leaves the page.
@@ -792,6 +809,11 @@ final class HomeViewModel {
             case .undoAdd, .undoAlreadyRead:
                 if let bookId = popularBooks[book.id] { try await client.deleteBook(bookId) }
                 popularBooks[book.id] = nil
+            case let .known(known):
+                popularKnown[book.id] = try await client.tellKnown(KnownStory(book.draft), known)
+            case .undoKnown:
+                if let key = popularKnown[book.id] { try await client.forgetKnown(key) }
+                popularKnown[book.id] = nil
             // In the app's language already: no edition to await.
             case .await, .unawait:
                 break

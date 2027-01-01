@@ -46,6 +46,10 @@ struct FriendsClient: Sendable {
     var sagaVolumes: @Sendable (_ friendId: String, _ seriesId: String) async throws -> FriendSagaShelf = { _, _ in
         FriendSagaShelf(volumes: [])
     }
+    /// A story the reader knows and keeps no book of: answers its key, which
+    /// `forgetKnown` takes back.
+    var tellKnown: @Sendable (KnownStory, KnownAs) async throws -> String = { _, _ in "" }
+    var forgetKnown: @Sendable (_ key: String) async throws -> Void = { _ in }
 }
 
 /// A saga as a friend holds it: the volumes they share, in reading order, and
@@ -99,7 +103,9 @@ extension FriendsClient {
         friendsOf: { try await FriendsAPI.friendsOf(friendId: $0) },
         inviteFriendOfFriend: { try await FriendsAPI.inviteFriendOfFriend(friendId: $0, userId: $1) },
         opinions: { try await BookAPI.friendBookOpinions(friendId: $0, bookId: $1) },
-        sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) }
+        sagaVolumes: { try await FriendsAPI.sagaVolumes(friendId: $0, seriesId: $1) },
+        tellKnown: { try await KnownStoryAPI.tell($0, as: $1) },
+        forgetKnown: { try await KnownStoryAPI.forget(key: $0) }
     )
 
     /// Answers from the fixtures, at once, and accepts every write.

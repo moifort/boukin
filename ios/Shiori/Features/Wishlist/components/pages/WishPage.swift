@@ -16,6 +16,8 @@ struct WishPage: View {
     var showsClose = true
     var onClose: () -> Void = {}
     let onAdd: (ReadingStatus, _ hidden: Bool) async -> Void
+    /// The story known already, no book of it kept: it leaves the list.
+    var onKnow: (KnownAs) async -> Void = { _ in }
     let onRemove: () async -> Void
     /// Another cover picked for the book, for every reader.
     var onChooseCover: (() -> Void)? = nil
@@ -59,6 +61,7 @@ struct WishPage: View {
             // on it asks before taking it off. No "Retirer" beside it.
             isWished: true,
             onToggleWish: onRemove,
+            onKnow: onKnow,
             onToggleBell: {},
             onOpenSaga: onOpenSaga,
             onOpenVolume: onOpenSagaVolume,

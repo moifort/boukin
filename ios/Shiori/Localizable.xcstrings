@@ -2341,6 +2341,22 @@
         }
       }
     },
+    "Aimée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liked it"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aimée"
+          }
+        }
+      }
+    },
     "Ajout impossible" : {
       "localizations" : {
         "en" : {
@@ -2433,6 +2449,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un livre"
+          }
+        }
+      }
+    },
+    "Ajouter à la bibliothèque ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to library?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à la bibliothèque ?"
           }
         }
       }
@@ -5061,6 +5093,22 @@
         }
       }
     },
+    "Ce livre ne sera plus proposé. L'avis guide les prochaines découvertes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This book won’t be suggested again. The opinion guides the next discoveries."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce livre ne sera plus proposé. L'avis guide les prochaines découvertes."
+          }
+        }
+      }
+    },
     "Ce livre s'écoute directement dans Boukin, et reprend là où il s'était arrêté sur Audible." : {
       "localizations" : {
         "en" : {
@@ -7077,6 +7125,22 @@
         }
       }
     },
+    "Dans les deux cas, ce livre ne sera plus proposé." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Either way, this book won’t be suggested again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans les deux cas, ce livre ne sera plus proposé."
+          }
+        }
+      }
+    },
     "Dans vos envies" : {
       "localizations" : {
         "en" : {
@@ -8113,6 +8177,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Déjà présent"
+          }
+        }
+      }
+    },
+    "Déjà vu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already watched"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà vu"
           }
         }
       }
@@ -9505,6 +9585,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Histoire"
+          }
+        }
+      }
+    },
+    "Histoire aimée ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liked the story?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histoire aimée ?"
           }
         }
       }
@@ -11493,6 +11589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le livre apparaît sur son accueil."
+          }
+        }
+      }
+    },
+    "Le livre pourra être proposé à nouveau." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The book may be suggested again."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le livre pourra être proposé à nouveau."
           }
         }
       }
@@ -13813,6 +13925,22 @@
         }
       }
     },
+    "Ne pas ajouter" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t add"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas ajouter"
+          }
+        }
+      }
+    },
     "Ne pas partager" : {
       "localizations" : {
         "en" : {
@@ -15313,6 +15441,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parution"
+          }
+        }
+      }
+    },
+    "Pas aimée" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Didn’t like it"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas aimée"
           }
         }
       }
@@ -17553,6 +17697,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer des favoris"
+          }
+        }
+      }
+    },
+    "Retirer des histoires vues ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from stories watched?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer des histoires vues ?"
           }
         }
       }
@@ -22293,6 +22453,22 @@
         }
       }
     },
+    "Vu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watched"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vu"
+          }
+        }
+      }
+    },
     "Vus récemment" : {
       "localizations" : {
         "en" : {
@@ -23565,6 +23741,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À jour chaque nuit"
+          }
+        }
+      }
+    },
+    "À l'écran" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On screen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À l'écran"
           }
         }
       }

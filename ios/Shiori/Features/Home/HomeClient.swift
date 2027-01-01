@@ -70,6 +70,10 @@ struct HomeClient: Sendable {
     var removeRating: @Sendable (_ bookId: String) async throws -> Void = { _ in }
     /// A hero prompt turned down from its closed eye, or taken back.
     var dismissPrompt: @Sendable (HomePrompt, _ dismissed: Bool) async throws -> Void = { _, _ in }
+    /// A story the reader knows and keeps no book of: answers its key, which
+    /// `forgetKnown` takes back.
+    var tellKnown: @Sendable (KnownStory, KnownAs) async throws -> String = { _, _ in "" }
+    var forgetKnown: @Sendable (_ key: String) async throws -> Void = { _ in }
 }
 
 extension HomeClient {
@@ -112,7 +116,9 @@ extension HomeClient {
         },
         rate: { _ = try await BookAPI.rate(id: $0, stars: $1) },
         removeRating: { _ = try await BookAPI.save(id: $0, correction: BookCorrection(), rating: .some(nil)) },
-        dismissPrompt: { try await HomeAPI.dismiss($0, dismissed: $1) }
+        dismissPrompt: { try await HomeAPI.dismiss($0, dismissed: $1) },
+        tellKnown: { try await KnownStoryAPI.tell($0, as: $1) },
+        forgetKnown: { try await KnownStoryAPI.forget(key: $0) }
     )
 }
 

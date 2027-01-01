@@ -25,6 +25,12 @@ final class FriendBookViewModel {
     private(set) var wished = false
     /// The wish made here, which "Envies" tapped again takes back.
     private var wishId: String?
+    /// How the story was told known from the hero's menu, no book of it kept.
+    private(set) var known: WayKnown?
+    /// The key that forgets it, which its capsule pressed takes back.
+    private var knownKey: String?
+    /// Taken back before the server answered, it is once it has.
+    private let writes = WriteQueue()
     /// Whether Audible sells the book, for a printed one: until it answers,
     /// and when it cannot, the reader may still take it heard — save a drawn
     /// story, taken heard only once Audible is known to sell it.
@@ -199,6 +205,29 @@ final class FriendBookViewModel {
             guard !isCancellation(error) else { return }
             addFailed = reportError(error)
         }
+    }
+
+    /// The story known already, or nil to take it back. Shown at once, back
+    /// if the server refused.
+    func know(_ knownAs: KnownAs?) async {
+        guard let book = entry?.book else { return }
+        let before = known
+        known = knownAs?.how
+        let sent = writes.send("known", undoes: knownAs == nil) { [self] in
+            do {
+                if let knownAs {
+                    knownKey = try await client.tellKnown(KnownStory(book), knownAs)
+                } else {
+                    if let knownKey { try await client.forgetKnown(knownKey) }
+                    knownKey = nil
+                }
+                return true
+            } catch {
+                if !isCancellation(error) { addFailed = reportError(error) }
+                return false
+            }
+        }
+        if await writes.isRefused(sent, "known") { known = before }
     }
 
     /// Awaits the book's edition in the app's language. The page shows it

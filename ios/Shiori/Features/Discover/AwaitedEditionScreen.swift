@@ -50,6 +50,16 @@ struct AwaitedEditionScreen: View {
         _viewModel = State(initialValue: page.viewModel)
     }
 
+    /// Off the wish list, by the opener or from here: the page closes.
+    private func stopAwaiting() async {
+        if let onStop {
+            onStop()
+            dismiss()
+        } else if await viewModel.stopAwaiting() {
+            dismiss()
+        }
+    }
+
     var body: some View {
         AwaitedEditionPage(
             edition: viewModel.edition,
@@ -75,12 +85,9 @@ struct AwaitedEditionScreen: View {
             case .undoAdd:
                 await viewModel.undoAdd()
             case .stopAwaiting:
-                if let onStop {
-                    onStop()
-                    dismiss()
-                } else if await viewModel.stopAwaiting() {
-                    dismiss()
-                }
+                await stopAwaiting()
+            case let .known(known):
+                if await viewModel.know(known) { await stopAwaiting() }
             case let .openVolume(book):
                 openedFromSaga = .volume(book)
             case let .openLacking(volume):

@@ -34,6 +34,8 @@ final class AnnouncedVolumeViewModel {
     /// The edition awaited, here or before the page opened, which its
     /// capsule pressed again gives up.
     private var awaitedId: String?
+    /// The story told known here, by the key that forgets it.
+    private var knownKey: String?
     /// Whether the saga alerts on its volumes' days: it is followed, or the
     /// volume would not be shown. Turned at once on a tap, the call made
     /// behind it, as on the saga's page.
@@ -165,9 +167,32 @@ final class AnnouncedVolumeViewModel {
         }
     }
 
-    /// The capsule pressed again: the volume leaves the shelf, or the
-    /// edition awaited stops being watched.
+    /// The volume known already, read or seen on screen: no book of it kept.
+    func know(_ known: KnownAs) async {
+        do {
+            let story = KnownStory(opened.draft(from: shown), originalTitle: describer.release.originalTitle)
+            knownKey = try await client.tellKnown(story, known)
+            taken = .known(known.how)
+        } catch {
+            refusals += 1
+            addFailed = reportError(error)
+        }
+    }
+
+    /// The capsule pressed again: the volume leaves the shelf, the edition
+    /// awaited stops being watched, or the story may be offered again.
     func undoAdd() async {
+        if case .known = taken {
+            do {
+                if let knownKey { try await client.forgetKnown(knownKey) }
+                knownKey = nil
+                taken = nil
+            } catch {
+                refusals += 1
+                addFailed = reportError(error)
+            }
+            return
+        }
         if case .awaited = taken {
             do {
                 if let awaitedId { try await client.stopAwaiting(awaitedId) }

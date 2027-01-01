@@ -27,6 +27,8 @@ struct FriendWishPage: View {
     /// menu's section: « Livre » or « Livre audio ».
     let onAdd: (UnownedBookAddition, BookFormat, _ hidden: Bool) async -> Void
     var onUndo: () async -> Void = {}
+    /// The story known already, no book of it kept.
+    var onKnow: (KnownAs) async -> Void = { _ in }
     let onToggleWish: () async -> Void
     /// The recording of a book in another language, awaited in the app's.
     var onAwait: (ReleaseFormat) async -> Void = { _ in }
@@ -66,6 +68,7 @@ struct FriendWishPage: View {
             onToggleWish: onToggleWish,
             taken: taken,
             onUndo: onUndo,
+            onKnow: onKnow,
             refusals: refusals,
             onAwait: onAwait,
             onToggleBell: {},

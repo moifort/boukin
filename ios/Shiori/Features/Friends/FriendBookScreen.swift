@@ -82,6 +82,7 @@ struct FriendBookScreen: View {
                     awaitable: viewModel.offer.awaitable,
                     awaitFormats: viewModel.offer.formats,
                     wished: viewModel.wished,
+                    known: viewModel.known,
                     isRecommended: isRecommended,
                     opinions: viewModel.opinions,
                     sagaVolumes: viewModel.sagaVolumes,
@@ -98,6 +99,7 @@ struct FriendBookScreen: View {
                         if await viewModel.add(status, as: format, hidden: hidden) { onAdded() }
                     case let .awaitEdition(format): viewModel.awaitEdition(format)
                     case let .wish(format): await viewModel.wish(format)
+                    case let .known(known): await viewModel.know(known)
                     case let .openVolume(volume): openVolume = volume
                     case let .openLacking(volume): openLacking = viewModel.destination(ofLacking: volume)
                     case .chooseCover: choosesCover = true

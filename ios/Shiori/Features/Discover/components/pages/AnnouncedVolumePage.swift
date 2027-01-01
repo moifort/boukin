@@ -8,6 +8,8 @@ enum AnnouncedVolumeAction {
     case add(UnownedBookAddition, BookFormat, hidden: Bool)
     /// The "+"'s capsule pressed again: off the shelf.
     case undoAdd
+    /// The story known already, no book of it kept.
+    case known(KnownAs)
     /// "Envies": onto the wishlist, or off it.
     case toggleWish
     /// Its edition awaited in a format, from the "+".
@@ -78,6 +80,7 @@ struct AnnouncedVolumePage: View {
             onToggleWish: { await onAction(.toggleWish) },
             taken: taken,
             onUndo: { await onAction(.undoAdd) },
+            onKnow: { await onAction(.known($0)) },
             refusals: refusals,
             awaitable: awaitable,
             onAwait: { await onAction(.awaitEdition($0)) },
