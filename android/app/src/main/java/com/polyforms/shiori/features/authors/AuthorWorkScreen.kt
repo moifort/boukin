@@ -100,7 +100,8 @@ class AuthorWorkViewModel(val work: AuthorWork, private val item: ReleaseItem, a
         val shown = shown
         return BookDraft(
             title = shown.title,
-            authors = listOf(author),
+            // Everybody its page named; else whose list it came from, when anybody is known.
+            authors = shown.authors.filter { it.isNotEmpty() }.ifEmpty { listOf(author).filter { it.isNotEmpty() } },
             format = selected,
             media = if (isAudio) emptyList() else BookDraft(shown.title).media,
             language = shown.language ?: work.language,

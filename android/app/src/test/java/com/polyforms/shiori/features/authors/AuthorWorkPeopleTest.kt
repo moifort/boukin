@@ -4,9 +4,13 @@ import com.polyforms.shiori.DebugFixtures
 import com.polyforms.shiori.features.discover.DiscoverClient
 import com.polyforms.shiori.features.discover.ReleaseFormat
 import com.polyforms.shiori.features.discover.ReleaseItem
+import com.polyforms.shiori.features.discover.components.pages.UnownedBookAddition
+import com.polyforms.shiori.features.book.BookDraft
+import com.polyforms.shiori.shared.BookFormat
 import com.polyforms.shiori.shared.book.PersonDestination
 import com.polyforms.shiori.shared.book.authorDestinations
 import com.polyforms.shiori.shared.book.narratorDestinations
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -44,5 +48,25 @@ class AuthorWorkPeopleTest {
         val shown = page(pick.work, ReleaseItem.AcclaimedBook("good-omens", pick.format), "Terry Pratchett")
         assertEquals(listOf("terry-pratchett", "neil-gaiman"), shown.authorDestinations.map { it.key })
         assertEquals(listOf("kelly-marot"), shown.narratorDestinations.map { it.key })
+    }
+
+    private fun kept(work: AuthorWork, author: String): List<String> = runBlocking {
+        val drafts = mutableListOf<BookDraft>()
+        val client = object : DiscoverClient by DiscoverClient.live {
+            override suspend fun addSuggestion(draft: BookDraft): String {
+                drafts += draft
+                return "book-1"
+            }
+        }
+        AuthorWorkViewModel(work, ReleaseItem.AuthorWork("key", work.title), author, client).add(UnownedBookAddition.PILE, BookFormat.BOOK)
+        drafts.single().authors
+    }
+
+    @Test
+    fun `a book kept from its page keeps every author`() {
+        val people = WorkPeople(authors = listOf("Terry Pratchett", "Neil Gaiman"))
+        assertEquals(listOf("Terry Pratchett", "Neil Gaiman"), kept(AuthorWork("De bons présages", 1990, null, people = people), "Terry Pratchett"))
+        assertEquals(listOf("Terry Pratchett"), kept(AuthorWork("De bons présages", 1990, null, people = WorkPeople()), "Terry Pratchett"))
+        assertEquals(emptyList<String>(), kept(AuthorWork("De bons présages", 1990, null, people = WorkPeople()), ""))
     }
 }
