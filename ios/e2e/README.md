@@ -144,7 +144,8 @@ part with a token its server refuses. Between two Maestro sessions, `run.sh` end
 `run.sh` keeps the Mac awake while it runs (`caffeinate -w`), stops with a clear message when
 there is no GUI session, takes the build slot for the build alone
 (`~/.cache/build-slot-1.lock`, shared by every project on the Mac) and the simulator for the whole run
-(`build/ios-simulator.lock`), and never creates a simulator: it uses the booted one, else the
+(`build/ios-simulator.lock`: `local-app.sh` refuses to start and `ios-test.sh` waits, for either
+would install its own app over the one being driven), and never creates a simulator: it uses the booted one, else the
 existing `iPhone 17`, booted with DeviceHub open (`open -g`). pi6 reads exit 2 as "not run" and
 an SSH failure as "Mac unreachable (asleep, off, or off the network)".
 

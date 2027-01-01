@@ -83,6 +83,20 @@ if [ "$where" = device ]; then
   trap 'rm -rf "$LOCK"' EXIT
 fi
 
+# The tests install this checkout's app on the simulator: never over the one an end-to-end run
+# (ios/e2e/run.sh) is driving there. A lock whose owner died holds nobody.
+if [ "$where" = sim ]; then
+  LOCK="$MAIN_CHECKOUT/build/ios-simulator.lock"
+  told=0
+  while [ -d "$LOCK" ]; do
+    owner=$(sed -n 's/.*pid=\([0-9]*\).*/\1/p' "$LOCK/owner" 2>/dev/null | head -1)
+    [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null && break
+    [ "$told" -eq 0 ] && echo "    the end-to-end run holds the simulator, waiting" >&2
+    told=1
+    sleep 10
+  done
+fi
+
 bundle="$WORKTREE/build/ios-test.xcresult"
 rm -rf "$bundle"
 run_start=$SECONDS
