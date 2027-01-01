@@ -64,6 +64,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.requiredHeight
 import com.polyforms.shiori.features.home.components.organisms.HomeEmptyHero
+import com.polyforms.shiori.features.home.components.organisms.HomeEmptyWall
 import com.polyforms.shiori.features.home.components.organisms.HomeFiguresLine
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroCarousel
 import com.polyforms.shiori.features.home.components.organisms.HomeHeroItem
@@ -271,6 +272,8 @@ fun HomePage(
             refreshing = false
         }
     }, Modifier.fillMaxSize()) {
+        // Put while the page scrolls over it.
+        if (dashboard.libraryIsEmpty && items.isEmpty()) HomeEmptyWall()
         Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = pageEndRoom())) {
             if (onBareBackdrop) {
                 Box {
