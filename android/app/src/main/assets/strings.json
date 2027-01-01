@@ -906,9 +906,6 @@
  "Bientôt en audio": {
   "en": "Coming to audio"
  },
- "Bienvenue dans Boukin": {
-  "en": "Welcome to Boukin"
- },
  "Bilan de lecture": {
   "en": "Reading stats"
  },
@@ -930,8 +927,8 @@
  "Boukin n'a pas réussi à constituer le catalogue de cette série. Réessayez plus tard, ou scannez la couverture d'un de ses tomes.": {
   "en": "Boukin couldn’t put together the catalogue of this series. Try again later, or scan the cover of one of its volumes."
  },
- "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'iPhone pour recevoir ces alertes.": {
-  "en": "Boukin isn’t allowed to notify you. Turn its notifications on in the iPhone’s Settings to get these alerts."
+ "Boukin n'est pas autorisé à vous prévenir. Activez ses notifications dans les réglages de l'appareil pour recevoir ces alertes.": {
+  "en": "Boukin isn’t allowed to notify you. Turn its notifications on in the device’s Settings to get these alerts."
  },
  "Boukin se connecte à Audible pour ranger vos livres audio avec les autres.": {
   "en": "Boukin connects to Audible to shelve your audiobooks with the rest."
@@ -1023,8 +1020,8 @@
  "Ces séries ne sont plus suivies : elles n'apparaissent ni dans « Séries à continuer », ni dans les sorties, ni sur l'accueil. Leurs tomes restent dans la bibliothèque.": {
   "en": "These series are no longer followed: they appear neither in “Series to Continue”, nor in the releases, nor on the home screen. Their volumes stay in the library."
  },
- "Cet iPhone n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.": {
-  "en": "This iPhone does not allow notifications yet: none of these alerts can arrive."
+ "Cet appareil n'autorise pas encore les notifications : aucune de ces alertes ne peut arriver.": {
+  "en": "This device does not allow notifications yet: none of these alerts can arrive."
  },
  "Cette adresse mène à une page, pas à une image. Ouvrez l'image de la couverture seule, puis copiez son adresse.": {
   "en": "This address leads to a page, not an image. Open the cover image on its own, then copy its address."
@@ -1569,8 +1566,8 @@
  "Déjà écouté": {
   "en": "Already listened"
  },
- "Désactivées dans les réglages de l'iPhone": {
-  "en": "Turned off in the iPhone’s Settings"
+ "Désactivées dans les réglages de l'appareil": {
+  "en": "Turned off in the device’s Settings"
  },
  "Dév. perso": {
   "en": "Self-help"
@@ -2858,8 +2855,8 @@
  "Ouvrir dans %@": {
   "en": "Open in %@"
  },
- "Ouvrir les réglages de l'iPhone": {
-  "en": "Open the iPhone’s Settings"
+ "Ouvrir les réglages de l'appareil": {
+  "en": "Open the device’s Settings"
  },
  "Où en êtes-vous ?": {
   "en": "Where are you?"
@@ -2934,8 +2931,8 @@
  "Pas de connexion internet. Réessayez une fois en ligne.": {
   "en": "No internet connection. Try again once you're online."
  },
- "Pas encore activées sur cet iPhone": {
-  "en": "Not turned on on this iPhone yet"
+ "Pas encore activées sur cet appareil": {
+  "en": "Not turned on on this device yet"
  },
  "Pas encore annoncé": {
   "en": "Not announced yet"
@@ -3233,6 +3230,9 @@
  },
  "Rayon": {
   "en": "Shelf"
+ },
+ "Rayons": {
+  "en": "Shelves"
  },
  "Recherche": {
   "en": "Search"
@@ -3662,6 +3662,9 @@
  },
  "Supprimer ce livre ?": {
   "en": "Delete this book?"
+ },
+ "Supprimer ce scan ?": {
+  "en": "Delete this scan?"
  },
  "Supprimer définitivement le compte ?": {
   "en": "Permanently delete the account?"
