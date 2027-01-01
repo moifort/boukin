@@ -213,7 +213,7 @@ private fun FriendChoice(friend: Friend, isSent: Boolean, isPicked: Boolean, any
                         .align(Alignment.BottomEnd)
                         .size(22.dp)
                         .background(colors.label, CircleShape)
-                        .border(2.dp, colors.background, CircleShape),
+                        .border(2.dp, colors.groupedBackground, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Symbol("checkmark"), null, Modifier.size(12.dp), tint = colors.background)
@@ -267,7 +267,7 @@ private fun SentConfirmation(book: Book, friends: List<Friend>) {
                 horizontalArrangement = Arrangement.spacedBy((-10).dp),
             ) {
                 friends.take(3).forEach { friend ->
-                    Box(Modifier.background(colors.background, CircleShape).padding(3.dp)) {
+                    Box(Modifier.background(colors.groupedBackground, CircleShape).padding(3.dp)) {
                         AccountAvatarView(friend.avatar, friend.firstName, 48.dp)
                     }
                 }
