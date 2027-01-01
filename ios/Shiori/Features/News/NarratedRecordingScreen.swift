@@ -38,6 +38,7 @@ struct NarratedRecordingScreen: View {
         )
         .putsAway("recording-\(card.key)", cover: recording) { asItStands }
         .bookPersonDestinations($openPerson)
+        .discoveryTips([.reportError])
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: recording,

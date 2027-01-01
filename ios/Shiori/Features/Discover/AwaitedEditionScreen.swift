@@ -104,6 +104,7 @@ struct AwaitedEditionScreen: View {
         }
         .putsAway("awaited-\(viewModel.edition.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .bookPersonDestinations($openPerson)
+        .discoveryTips([.reportError])
         .opensRecommender($openedRecommender, portrait: portrait)
         .task(id: viewModel.edition.recommender) {
             known?.recognize([viewModel.edition.recommendedBy])

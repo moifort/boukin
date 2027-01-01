@@ -7093,6 +7093,22 @@
         }
       }
     },
+    "Couverture, résumé, série… Signalée depuis le menu, elle sera résolue dans les 24 heures." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover, summary, series… Reported from the menu, it will be fixed within 24 hours."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couverture, résumé, série… Signalée depuis le menu, elle sera résolue dans les 24 heures."
+          }
+        }
+      }
+    },
     "Couvertures et séries" : {
       "localizations" : {
         "en" : {
@@ -21537,6 +21553,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une couverture ou une étagère en photo, autant que vous voulez : résumé, série et couverture."
+          }
+        }
+      }
+    },
+    "Une erreur sur la fiche ?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An error on the page?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une erreur sur la fiche ?"
           }
         }
       }

@@ -132,7 +132,7 @@ struct FriendBookScreen: View {
         )
         .task { await viewModel.load() }
         // Not over a row's worth: whether the reader holds the book is unknown.
-        .discoveryTips(viewModel.isPartial ? [] : [.awaitAudioToAdd])
+        .discoveryTips(viewModel.isPartial ? [] : [.awaitAudioToAdd, .reportError])
         .task { await viewModel.loadAudio() }
         .task { await viewModel.loadOffer() }
         .task { await viewModel.loadOpinions() }

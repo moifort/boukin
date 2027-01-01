@@ -27,6 +27,8 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     case hideScanned
     /// The lock of a book about to be imported.
     case hideImported
+    /// The menu of a book's page, whoever holds it: « Signaler une erreur ».
+    case reportError
 
     /// What "Compris" is remembered under: the two audio bubbles say one
     /// thing from two buttons, and one "Compris" settles both.
@@ -46,6 +48,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .statistics: "chart.bar"
         case .awaitAudioToAdd, .awaitAudio, .awaitTranslation: "binoculars"
         case .hideScanned, .hideImported: "lock"
+        case .reportError: "exclamationmark.bubble"
         }
     }
 
@@ -61,6 +64,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         // The app's own language: the English catalogue says English.
         case .awaitTranslation: "Pas encore en français ?"
         case .hideScanned, .hideImported: "Ne pas partager"
+        case .reportError: "Une erreur sur la fiche ?"
         }
     }
 
@@ -77,6 +81,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         case .awaitTranslation: "Le menu guette la traduction et prévient le jour de sa sortie."
         case .hideScanned: "Coché en tête du menu, il cache aux amis le livre ajouté."
         case .hideImported: "Un cadenas fermé cache le livre aux amis. Le menu les ferme tous."
+        case .reportError: "Couverture, résumé, série… Signalée depuis le menu, elle sera résolue dans les 24 heures."
         }
     }
 
@@ -85,7 +90,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     var endsInAnAlert: Bool {
         switch self {
         case .series, .awaitAudioToAdd, .awaitAudio, .awaitTranslation: true
-        case .author, .narrator, .listen, .longPress, .statistics, .hideScanned, .hideImported: false
+        case .author, .narrator, .listen, .longPress, .statistics, .hideScanned, .hideImported, .reportError: false
         }
     }
 
@@ -96,7 +101,7 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
     /// Whether its button sits in the navigation bar, which nothing scrolls.
     var isInBar: Bool {
         switch self {
-        case .author, .narrator, .awaitAudio, .awaitTranslation: true
+        case .author, .narrator, .awaitAudio, .awaitTranslation, .reportError: true
         case .series, .listen, .longPress, .statistics, .awaitAudioToAdd, .hideScanned, .hideImported: false
         }
     }

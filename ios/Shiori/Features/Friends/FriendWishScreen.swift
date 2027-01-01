@@ -77,6 +77,7 @@ struct FriendWishScreen: View {
         )
         .putsAway("friend-wish-\(friendId)-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .bookPersonDestinations($openPerson)
+        .discoveryTips([.reportError])
         .pushesDetail(item: $openFriend) { friend in
             FriendScreen(friendId: friend.friendId, name: friend.name, avatar: friend.avatar)
         }

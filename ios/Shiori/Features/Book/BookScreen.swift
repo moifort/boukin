@@ -241,7 +241,7 @@ struct BookScreen: View {
         .discoveryTipUsed(.listen, when: player?.title != nil)
         .discoveryTipUsed(.awaitAudio, when: viewModel.offer.awaits(.awaitAudio))
         .discoveryTipUsed(.awaitTranslation, when: viewModel.offer.awaits(.awaitTranslation))
-        .discoveryTips([.listen, .awaitTranslation, .awaitAudio])
+        .discoveryTips([.listen, .awaitTranslation, .awaitAudio, .reportError])
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {
                 Task { await viewModel.stopAwaiting(edition) }
@@ -511,7 +511,7 @@ struct BookScreen: View {
                 // The menu edits, shares and deletes the whole record: not
                 // over the row's worth the page opened on.
                 menu(for: book).disabled(viewModel.isPartial)
-                    .discoveryTipTarget(viewModel.isPartial ? [] : viewModel.offer.tips)
+                    .discoveryTipTarget(viewModel.isPartial ? [] : viewModel.offer.tips + [.reportError])
             }
         }
     }

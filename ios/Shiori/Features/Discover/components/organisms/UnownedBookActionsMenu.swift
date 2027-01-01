@@ -55,6 +55,7 @@ struct UnownedBookActionsMenu<Extra: View>: View {
         .accessibilityLabel(Text("Plus d'actions"))
         .accessibilityIdentifier("unowned-menu")
         .dataReportSheet($reporting)
+        .discoveryTipTarget(report == nil ? [] : [.reportError])
         .onChange(of: reporting != nil) { _, isReporting in onReporting(isReporting) }
         // Attached to the menu, as a book's "Supprimer": the dialog rises from
         // the "…" that asked.

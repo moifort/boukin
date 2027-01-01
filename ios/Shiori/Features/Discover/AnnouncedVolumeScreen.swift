@@ -83,7 +83,7 @@ struct AnnouncedVolumeScreen: View {
         }
         .putsAway("volume-\(viewModel.opened.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .bookPersonDestinations($openPerson)
-        .discoveryTips([.awaitAudioToAdd])
+        .discoveryTips([.awaitAudioToAdd, .reportError])
         .task { await viewModel.describe() }
         .releaseCoverPicker(
             isPresented: $choosesCover,

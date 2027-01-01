@@ -101,7 +101,7 @@ struct SuggestionScreen: View {
             Text(viewModel.actionError ?? "")
         }
         .onChange(of: choices.isTurnedDown(viewModel.suggestion)) { _, turnedDown in onTurnedDown(turnedDown) }
-        .discoveryTips([.awaitAudioToAdd])
+        .discoveryTips([.awaitAudioToAdd, .reportError])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .reloadsOnWideChange { await viewModel.saga.refresh() }

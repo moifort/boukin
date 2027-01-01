@@ -67,6 +67,7 @@ struct WishScreen: View {
         )
         .putsAway("wish-\(viewModel.wish.id)", cover: viewModel.shown) { Self(asItStands: self) }
         .bookPersonDestinations($openPerson)
+        .discoveryTips([.reportError])
         .opensRecommender($openedRecommender, portrait: portrait)
         .task(id: viewModel.wish.recommender) {
             known?.recognize([viewModel.wish.recommendedBy])

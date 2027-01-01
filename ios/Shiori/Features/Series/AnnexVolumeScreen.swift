@@ -52,6 +52,7 @@ struct AnnexVolumeScreen: View {
         )
         .putsAway("annex-\(annex.author)-\(annex.id)", cover: shown) { asItStands }
         .bookPersonDestinations($openPerson)
+        .discoveryTips([.reportError])
         .editionCoverPicker(
             isPresented: $choosesCover,
             book: shown,

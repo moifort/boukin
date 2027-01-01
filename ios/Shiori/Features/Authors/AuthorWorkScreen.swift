@@ -76,6 +76,7 @@ struct AuthorWorkScreen: View {
         )
         .putsAway("work-\(item)", cover: viewModel.shown) { Self(asItStands: self) }
         .bookPersonDestinations($openPerson)
+        .discoveryTips([.reportError])
         .task { await viewModel.describe() }
         .task(id: viewModel.namedSeriesId) { await viewModel.loadSaga() }
         .reloadsOnWideChange { await viewModel.saga.refresh() }

@@ -9,7 +9,7 @@ struct ShowcaseTips: View {
     static let names: Set<String> = [
         "tip-author", "tip-narrator", "tip-series", "tip-series-allowed", "tip-listen", "tip-long-press",
         "tip-statistics",
-        "tip-await-audio-add", "tip-await-audio", "tip-await-translation",
+        "tip-await-audio-add", "tip-await-audio", "tip-await-translation", "tip-report-error", "tip-report-error-wish",
         "tip-hide-scan", "tip-hide-shelf", "tip-hide-kindle", "tip-hide-audible", "tip-hide-goodreads",
     ]
 
@@ -79,6 +79,14 @@ struct ShowcaseTips: View {
         case "tip-hide-goodreads":
             GoodreadsBooksPage(preview: .preview, choices: $goodreads, filter: .all, onDecide: { _ in })
                 .discoveryTips([.hideImported])
+        case "tip-report-error":
+            BookScreen(bookId: "dungeon-crawler-carl-5", client: Self.client(offering: []))
+        // The menu of a book nobody here holds is another one.
+        case "tip-report-error-wish":
+            WishScreen(
+                wish: Wish.previews[0], client: .preview, discover: .preview, coverClient: .preview,
+                influencers: .preview
+            )
         case "tip-await-translation":
             BookScreen(bookId: "dungeon-crawler-carl-5", client: Self.client(offering: [.book, .audiobook]))
         default:

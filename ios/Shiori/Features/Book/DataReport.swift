@@ -72,5 +72,7 @@ private struct DataReportSheetHost: ViewModifier {
                 try await reporter.send(subject, problem, note)
             }
         }
+        // Opened once, from any page: its bubble has nothing left to say.
+        .discoveryTipUsed(.reportError, when: subject != nil)
     }
 }
