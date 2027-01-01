@@ -148,6 +148,7 @@ struct AuthorScreen: View {
         // The AI at work, said by a pill floating over the page: the page
         // under it stays readable and every action at hand.
         .generatingPill(viewModel.isGenerating)
+        .discoveryTipUsed(.author, when: viewModel.isFavorite)
         .discoveryTips([.author])
         .alert(
             "Action impossible",

@@ -97,6 +97,78 @@ struct DiscoveryTipsTests {
         #expect(!DiscoveryTips(defaults: defaults, isOn: false).isWanted(.series))
     }
 
+    /// A reader's own bubbles, on a day after their first one: a launch each time.
+    private func tips(onDay day: Int) -> DiscoveryTips {
+        // Noon: never near midnight, whatever the time zone.
+        let first = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: 4, hour: 12))!
+        let now = Calendar.current.date(byAdding: .day, value: day, to: first)!
+        return DiscoveryTips(defaults: defaults, isPaced: true, now: { now })
+    }
+
+    @Test func noneComesOnTheFirstDayButTheLockOfAnImport() {
+        #expect(DiscoveryTip.allCases.filter(tips(onDay: 0).isWanted) == [.hideImported])
+        #expect(DiscoveryTip.allCases.allSatisfy(tips(onDay: 1).isWanted))
+    }
+
+    @Test func oneADayInTheWholeApp() {
+        _ = tips(onDay: 0)
+        let day = tips(onDay: 1)
+        day.noteShown(.author)
+
+        #expect(DiscoveryTip.allCases.filter(day.isWanted) == [.hideImported])
+        // Relaunched the same day, and the next one.
+        #expect(DiscoveryTip.allCases.filter(tips(onDay: 1).isWanted) == [.hideImported])
+        #expect(tips(onDay: 2).isWanted(.narrator))
+    }
+
+    @Test func theLockOfAnImportTakesTheDayOfTheOthers() {
+        _ = tips(onDay: 0)
+        tips(onDay: 1).noteShown(.hideImported)
+
+        #expect(DiscoveryTip.allCases.allSatisfy { !tips(onDay: 1).isWanted($0) })
+    }
+
+    @Test func oneNotAnsweredComesBackAWeekLaterThreeTimesInAll() {
+        _ = tips(onDay: 0)
+        tips(onDay: 1).noteShown(.awaitAudio)
+        #expect(!tips(onDay: 7).isWanted(.awaitAudio))
+        // The two audio bubbles say one thing.
+        #expect(!tips(onDay: 7).isWanted(.awaitAudioToAdd))
+        #expect(tips(onDay: 7).isWanted(.awaitTranslation))
+
+        #expect(tips(onDay: 8).isWanted(.awaitAudio))
+        tips(onDay: 8).noteShown(.awaitAudioToAdd)
+        tips(onDay: 15).noteShown(.awaitAudio)
+        #expect(!tips(onDay: 60).isWanted(.awaitAudio))
+    }
+
+    @Test func aBubbleOnScreenIsNotTakenForUnderstood() {
+        _ = tips(onDay: 0)
+        let day = tips(onDay: 1)
+        day.noteShown(.series)
+
+        #expect(!day.isWanted(.series))
+        #expect(!day.isUnderstood(.series))
+    }
+
+    @Test func whatTheReaderUsesIsNeverShown() {
+        tips(onDay: 0).learn(fromUseOf: .author)
+
+        #expect(!tips(onDay: 1).isWanted(.author))
+        #expect(tips(onDay: 1).isWanted(.narrator))
+
+        // The captures show theirs whatever the showcase follows.
+        let captured = DiscoveryTips(defaults: nil)
+        captured.learn(fromUseOf: .author)
+        #expect(captured.isWanted(.author))
+    }
+
+    @Test func anEditionAwaitedShowsTheReaderKnowsHow() {
+        let offer = EditionOffer(formats: [.book, .audiobook], awaited: [.pending(format: .audiobook, of: .preview)])
+        #expect(offer.awaits(.awaitAudio))
+        #expect(!offer.awaits(.awaitTranslation))
+    }
+
     @Test func anAuthorHeldThroughASagaAloneIsWorthFollowing() throws {
         // Every book of theirs in the showcase is a volume of one saga.
         let page = try #require(Showcase.authorPage(key: "matt dinniman"))

@@ -144,6 +144,7 @@ private struct BookQuickActions: ViewModifier {
     /// Books queued next, for the haptic.
     @State private var queued = 0
     @Environment(AudiblePlayer.self) private var player: AudiblePlayer?
+    @Environment(\.discoveryTips) private var discoveryTips
 
     func body(content: Content) -> some View {
         content
@@ -151,6 +152,7 @@ private struct BookQuickActions: ViewModifier {
             .onChange(of: request) { _, request in
                 guard let request else { return }
                 self.request = nil
+                (discoveryTips ?? .shared).learn(fromUseOf: .longPress)
                 perform(request)
             }
             .sheet(item: $finishing) { book in

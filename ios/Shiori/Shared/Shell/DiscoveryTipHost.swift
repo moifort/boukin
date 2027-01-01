@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// Shows a page's first-time bubble, over the page and its bar: the first
-    /// of `tips` the reader has not understood and whose button
+    /// of `tips` whose day it is (`DiscoveryTips`) and whose button
     /// (`discoveryTipTarget`) is on the page. One an opening, and one on the
     /// whole screen. Applied by a Screen outside its `.toolbar`, so the
     /// buttons in the bar hear of it too. Only the bubble takes a touch: the
@@ -19,6 +19,7 @@ private struct DiscoveryTipHost: ViewModifier {
 
     @Environment(\.discoveryTips) private var given
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var anchor = DiscoveryTipAnchor()
     @State private var page = UUID()
     @State private var isOnScreen = false
@@ -82,12 +83,16 @@ private struct DiscoveryTipHost: ViewModifier {
             }
             // A page completed after it opened may show more.
             .onChange(of: order) { watch() }
+            // Left open overnight: another day, another bubble.
+            .onChange(of: scenePhase) { _, phase in if phase == .active { watch() } }
+            // Used already, its button is let go: the next one may come.
+            .onChange(of: order.filter(tips.isUnderstood)) { watch() }
             .onChange(of: anchor.withdrawn) { _, tip in
                 if let tip, tip == shown, chosen == nil { Task { await leave() } }
             }
             // Understood without its "Compris": the reader did what it shows.
-            .onChange(of: shown.map(tips.isWanted)) { _, isWanted in
-                if isWanted == false, chosen == nil { Task { await leave() } }
+            .onChange(of: shown.map(tips.isUnderstood)) { _, isUnderstood in
+                if isUnderstood == true, chosen == nil { Task { await leave() } }
             }
             // Back on the page while the one that covered it still held the screen.
             .onChange(of: tips.holder) { _, holder in
@@ -105,12 +110,14 @@ private struct DiscoveryTipHost: ViewModifier {
         guard let tip = turn.tip, turn.isFree else { return }
         try? await Task.sleep(for: tips.delay)
         guard !Task.isCancelled else { return }
-        // The reader did what it shows before it came: its button is let go.
+        // The reader did what it shows before it came, or another page's came
+        // first today: its button is let go.
         guard tips.isWanted(tip) else { return watch() }
         let offers = tip.endsInAnAlert ? await tips.mayAskForAlerts() : false
         // Understood from another page meanwhile, or this one left: a page gone
         // would hold the screen for good.
         guard !Task.isCancelled, isOnScreen, tips.isWanted(tip), tips.take(for: page) else { return }
+        tips.noteShown(tip)
         offersAlerts = offers
         anchor.watched = [tip]
         shown = tip

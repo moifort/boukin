@@ -463,6 +463,7 @@ struct ScanReviewPage: View {
             .disabled(!canSave)
             .accessibilityIdentifier("review-hero-add")
             .discoveryTipTarget(canSave ? [.hideScanned] : [])
+            .discoveryTipUsed(.hideScanned, when: draft.hidden)
         }
         .font(.headline)
         .controlSize(.large)

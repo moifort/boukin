@@ -325,6 +325,7 @@ struct UnownedBookPage: View {
             // taps that move over a neighbouring button.
             if let awaited {
                 awaitedCapsule(awaited, byIcon: saysAwaitedByIcon)
+                    .discoveryTipUsed(.awaitAudioToAdd, when: awaited == .audiobook)
             } else if offeredAddition != nil, isWished != nil || additions.count > 1 {
                 addMenu(isWished: isWished ?? false)
             }
@@ -361,6 +362,7 @@ struct UnownedBookPage: View {
         .discoveryTipTarget(
             done == nil && awaitable.contains(.audiobook) && book.format != .audiobook ? [.awaitAudioToAdd] : []
         )
+        .discoveryTipUsed(.awaitAudioToAdd, when: done == .awaited(.audiobook))
     }
 
     /// The edition awaited, as the home's hero says it; what the "…" made of

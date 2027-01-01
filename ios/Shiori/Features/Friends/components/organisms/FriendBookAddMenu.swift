@@ -65,6 +65,7 @@ struct FriendBookAddMenu: View {
             .discoveryTipTarget(
                 done == nil && awaitable.contains(.audiobook) && !formats.contains(.audiobook) ? [.awaitAudioToAdd] : []
             )
+            .discoveryTipUsed(.awaitAudioToAdd, when: done == .awaited(.audiobook))
         }
     }
 

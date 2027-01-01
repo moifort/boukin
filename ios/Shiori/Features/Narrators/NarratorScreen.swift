@@ -138,6 +138,7 @@ struct NarratorScreen: View {
         }
         // The AI at work, said by a pill floating over the page.
         .generatingPill(viewModel.isCataloguing)
+        .discoveryTipUsed(.narrator, when: viewModel.isFavorite)
         .discoveryTips([.narrator])
         .alert(
             "Action impossible",

@@ -171,7 +171,14 @@ struct EditionOffer: Sendable, Equatable {
     var tips: [DiscoveryTip] {
         formats
             .filter { format in !awaited.contains { $0.format == format && $0.state == .available } }
-            .map { $0 == .audiobook ? .awaitAudio : .awaitTranslation }
+            .map(Self.tip)
+    }
+
+    /// Whether the reader awaits an edition a bubble shows how to await.
+    func awaits(_ tip: DiscoveryTip) -> Bool { awaited.contains { Self.tip($0.format) == tip } }
+
+    private static func tip(_ format: ReleaseFormat) -> DiscoveryTip {
+        format == .audiobook ? .awaitAudio : .awaitTranslation
     }
 }
 

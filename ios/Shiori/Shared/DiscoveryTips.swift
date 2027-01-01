@@ -1,9 +1,9 @@
 import SwiftUI
 import UserNotifications
 
-/// What a first-time bubble shows the reader, on the button it points at.
-/// Shown to everybody, the reader who uses the feature already included, at
-/// each opening of the page until "Compris" is pressed.
+/// What a first-time bubble shows the reader, on the button it points at:
+/// never to one who already uses it, and spread over the days
+/// (`DiscoveryTips`), so that each is read.
 enum DiscoveryTip: String, CaseIterable, Sendable {
     /// The heart of an author's page.
     case author
@@ -89,6 +89,10 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
         }
     }
 
+    /// Whether it waits for its day. An import is the only moment the lock of
+    /// its books is of any use: that bubble alone comes at once.
+    var waitsItsTurn: Bool { self != .hideImported }
+
     /// Whether its button sits in the navigation bar, which nothing scrolls.
     var isInBar: Bool {
         switch self {
@@ -100,49 +104,111 @@ enum DiscoveryTip: String, CaseIterable, Sendable {
 
 /// Which bubbles the reader understood, on this device, and the one bubble on
 /// screen: a page beside another never shows a second.
+///
+/// Too many at once are all skipped, so they are spaced out: none on the first
+/// day, then one a day in the whole app. One left without its "Compris" lets
+/// the others pass and comes back a week later, three times in all.
 @MainActor
 @Observable
 final class DiscoveryTips {
     static let shared = DiscoveryTips(
         defaults: .standard,
         isOn: isOfferedInThisLaunch,
+        isPaced: true,
         mayAskForAlerts: { await PushRegistrar.shared.authorizationStatus() == .notDetermined },
         askForAlerts: { await PushRegistrar.shared.requestPermission() }
     )
 
     private static let key = "discovery-tips-understood"
+    private static let sinceKey = "discovery-tips-since"
+    private static let shownKey = "discovery-tips-shown"
+    /// How many times one comes without its "Compris", and the days between two.
+    private static let showings = 3, daysApart = 7
 
     private var understood: Set<String>
+    /// The days each came, under what its "Compris" is remembered by.
+    private var shown: [String: [Date]]
+    /// The first day on this device.
+    private let since: Date
     /// The page whose bubble is on screen.
     private(set) var holder: UUID?
     private let defaults: UserDefaults?
     private let isOn: Bool
+    private let isPaced: Bool
+    private let now: () -> Date
     /// A pause before a bubble comes: the page is read first.
     let delay: Duration
     let mayAskForAlerts: () async -> Bool
     let askForAlerts: () async -> Bool
 
-    /// - Parameter defaults: where "Compris" is kept; nil keeps it in memory.
+    /// - Parameters:
+    ///   - defaults: where "Compris" is kept; nil keeps it in memory.
+    ///   - isPaced: spaced out over the days, and never for what the reader
+    ///     uses. Off, for the captures and the previews: at each opening.
     init(
         defaults: UserDefaults?,
         isOn: Bool = true,
+        isPaced: Bool = false,
+        now: @escaping () -> Date = { .now },
         delay: Duration = .milliseconds(600),
         mayAskForAlerts: @escaping () async -> Bool = { false },
         askForAlerts: @escaping () async -> Bool = { true }
     ) {
         self.defaults = defaults
         self.isOn = isOn
+        self.isPaced = isPaced
+        self.now = now
         self.delay = delay
         self.mayAskForAlerts = mayAskForAlerts
         self.askForAlerts = askForAlerts
         understood = Set(defaults?.stringArray(forKey: Self.key) ?? [])
+        shown = defaults?.dictionary(forKey: Self.shownKey) as? [String: [Date]] ?? [:]
+        if let since = defaults?.object(forKey: Self.sinceKey) as? Date {
+            self.since = since
+        } else {
+            since = now()
+            if isOn, isPaced { defaults?.set(since, forKey: Self.sinceKey) }
+        }
     }
 
-    func isWanted(_ tip: DiscoveryTip) -> Bool { isOn && !understood.contains(tip.memory) }
+    /// Whether a bubble may come now.
+    func isWanted(_ tip: DiscoveryTip) -> Bool { isOn && !isUnderstood(tip) && isDue(tip) }
+
+    /// "Compris" was pressed, or the reader did what it shows.
+    func isUnderstood(_ tip: DiscoveryTip) -> Bool { understood.contains(tip.memory) }
 
     func understand(_ tip: DiscoveryTip) {
+        guard isOn, !isUnderstood(tip) else { return }
         understood.insert(tip.memory)
         defaults?.set(understood.sorted(), forKey: Self.key)
+    }
+
+    /// The reader uses what a bubble shows: it has nothing left to say.
+    func learn(fromUseOf tip: DiscoveryTip) {
+        if isPaced { understand(tip) }
+    }
+
+    /// A bubble came: its day is taken, whatever becomes of it.
+    func noteShown(_ tip: DiscoveryTip) {
+        guard isPaced else { return }
+        shown[tip.memory, default: []].append(now())
+        defaults?.set(shown, forKey: Self.shownKey)
+    }
+
+    private func isDue(_ tip: DiscoveryTip) -> Bool {
+        guard isPaced else { return true }
+        let calendar = Calendar.current, today = calendar.startOfDay(for: now())
+        let past = shown[tip.memory] ?? []
+        guard past.count < Self.showings else { return false }
+        if let last = past.last,
+           let back = calendar.date(byAdding: .day, value: Self.daysApart, to: calendar.startOfDay(for: last)),
+           today < back
+        {
+            return false
+        }
+        guard tip.waitsItsTurn else { return true }
+        return !calendar.isDate(since, inSameDayAs: today)
+            && !shown.values.joined().contains { calendar.isDate($0, inSameDayAs: today) }
     }
 
     /// Takes the screen for a page's bubble, or says another holds it.
@@ -226,6 +292,28 @@ extension View {
     ///   is there only while something drives the app, never on a reader's phone.
     func discoveryTipTarget(_ tips: [DiscoveryTip], barButton: [LocalizedStringResource] = []) -> some View {
         modifier(DiscoveryTipTarget(tips: tips, barButton: barButton))
+    }
+}
+
+extension View {
+    /// Says from a page whether the reader already uses what a bubble shows: an
+    /// author followed, a book kept from friends. The bubble then never comes,
+    /// on this page nor on another, whether or not this one shows bubbles.
+    func discoveryTipUsed(_ tip: DiscoveryTip, when isUsed: Bool) -> some View {
+        modifier(DiscoveryTipUse(tip: tip, isUsed: isUsed))
+    }
+}
+
+private struct DiscoveryTipUse: ViewModifier {
+    let tip: DiscoveryTip
+    let isUsed: Bool
+
+    @Environment(\.discoveryTips) private var given
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isUsed, initial: true) { _, isUsed in
+            if isUsed { (given ?? .shared).learn(fromUseOf: tip) }
+        }
     }
 }
 

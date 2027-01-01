@@ -348,6 +348,7 @@ struct DiscoveryButtons<Item: Discovery>: View {
         }
         .accessibilityIdentifier("discovery-menu")
         .discoveryTipTarget(look == .full && mark == nil && awaitsRecording ? [.awaitAudioToAdd] : [])
+        .discoveryTipUsed(.awaitAudioToAdd, when: mark?.taken == .awaited(.audiobook))
         .transition(.addMenuLeaving)
     }
 

@@ -18,6 +18,7 @@ struct ShareLockButton: View {
             // The others measure nothing.
             if showsTip { button.discoveryTipTarget([.hideImported]) } else { button }
         }
+        .discoveryTipUsed(.hideImported, when: isHidden)
         .transition(.scale.combined(with: .opacity))
     }
 

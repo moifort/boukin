@@ -238,6 +238,9 @@ struct BookScreen: View {
         // said by a pill floating over the page, so the page under it stays
         // readable and every action stays at hand.
         .generatingPill(viewModel.isDescribing)
+        .discoveryTipUsed(.listen, when: player?.title != nil)
+        .discoveryTipUsed(.awaitAudio, when: viewModel.offer.awaits(.awaitAudio))
+        .discoveryTipUsed(.awaitTranslation, when: viewModel.offer.awaits(.awaitTranslation))
         .discoveryTips([.listen, .awaitTranslation, .awaitAudio])
         .pushesDetail(item: $openAwaited) { edition in
             AwaitedEditionScreen(edition: edition) {

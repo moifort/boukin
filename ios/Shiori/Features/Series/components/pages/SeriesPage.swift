@@ -277,6 +277,8 @@ struct SeriesPage: View {
         .accessibilityIdentifier(isFollowed ? "series-unfollow" : "series-follow")
         // It says the saga is followed: not over one set aside.
         .discoveryTipTarget(isFollowed ? [.series] : [])
+        // The bell already stopped the alerts of one.
+        .discoveryTipUsed(.series, when: isSetAside)
     }
 
     // MARK: - Blocks

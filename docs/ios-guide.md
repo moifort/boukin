@@ -735,10 +735,13 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   `toolbarBackground` by hand. On an iPad's whole screen the tabs float over the page on their own
   glass, and no page draws a ground behind them, in light or in dark. Sheets, forms, settings and imports keep the system's bar.
 - **A feature nobody would find gets a first-time bubble** (`DiscoveryTip`): a flat blur without a
-  rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ». Shown to everybody at each opening of the
-  page, the reader who uses the feature already included, until « Compris » is pressed; one an
-  opening, one on the screen. Where the button opens a page of its own (the home's figures), using
-  it is worth « Compris ». The button says it is there with `.discoveryTipTarget([.tip])`,
+  rim or a shadow, never glass, an arrow on the very button that does it, one line, « Compris ».
+  `DiscoveryTips` spaces them out, or none is read: none on the first day, then one a day in the
+  whole app. Left without its « Compris », one lets the others pass and comes back a week later,
+  three times in all. Only the lock of an import does not wait its turn (`waitsItsTurn`): it is of
+  no use later. Never for a feature the reader uses: the page says so with
+  `.discoveryTipUsed(.tip, when:)` (an author followed, an edition awaited), and using it is worth
+  « Compris ». The button says it is there with `.discoveryTipTarget([.tip])`,
   empty when what the bubble says would not be true of it; the Screen shows it with
   `.discoveryTips([.tip])`, outside its `.toolbar`. A plain button of the bar is found by its
   titles (`barButton:`), never by its accessibility identifier, which exists only while
