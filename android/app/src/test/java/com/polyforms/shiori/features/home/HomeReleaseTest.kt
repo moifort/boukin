@@ -60,7 +60,28 @@ class HomeReleaseTest {
     }
 
     @Test
-    fun `a hearted narrator's recording out lately leads, and one to come or long out stays away`() {
+    fun `the releases read as one line of days, the ones out oldest first`() {
+        assertEquals(
+            listOf("announced-nov-20", "announced-dec-03", "announced-dec-10", "announced-jan-02", "announced-jan-07"),
+            lined(
+                work("dec-10", "2026-12-10"),
+                work("nov-20", "2026-11-20"),
+                work("jan-07", "2099-01-07"),
+                work("dec-03", "2026-12-03"),
+                work("jan-02", "2099-01-02"),
+            ),
+        )
+    }
+
+    /** The releases come in newest first, and are lined up by day even with no news to slot in. */
+    @Test
+    fun `the releases line up by day without any news`() {
+        val releases = listOf(work("dec-10", "2026-12-10"), work("dec-03", "2026-12-03")).map { HomeRelease.Announced(it) }
+        assertEquals(listOf("announced-dec-03", "announced-dec-10"), lined(releases = releases))
+    }
+
+    @Test
+    fun `a hearted narrator's recording out lately joins the ones out, and one to come or long out stays away`() {
         assertEquals(
             listOf("announced-narrator~kneip~out", "announced-soon"),
             lined(work("soon", "2099-01-01"), recording("out", "2026-12-10"), recording("old", "2026-10-01"), recording("later", "2099-01-01")),

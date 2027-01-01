@@ -225,10 +225,11 @@ private val com.polyforms.shiori.features.discover.ReleaseFormat.bookFormatOfRel
 /**
  * The favourite authors' news the rows and the editions awaited leave out — a work their own watch
  * found, an edition awaited still undated — slotted among the dated by their day, the undated after
- * everything, however many: what Actualités' "Auteurs préférés" holds is on the home too. A work out
- * since `since` joins the ones out, newest first: the morning alert told it, and its tap opens the
- * home. So does a hearted narrator's recording out since `since`. Their followed sagas' volumes and
- * the dated editions are already there.
+ * everything, however many: what Actualités' "Auteurs préférés" holds is on the home too. The whole
+ * reads as one line of days: the ones out, oldest first, then what is to come, soonest first. A work
+ * out since `since` joins the ones out: the morning alert told it, and its tap opens the home. So
+ * does a hearted narrator's recording out since `since`. Their followed sagas' volumes and the dated
+ * editions are already there.
  */
 fun withFavouriteAuthorsNews(
     releases: List<HomeRelease>,
@@ -262,13 +263,11 @@ fun withFavouriteAuthorsNews(
     }
     val dated = news.filter { it.date != null }.map { HomeRelease.Announced(it) }
     val undated = news.filter { it.date == null }.map { HomeRelease.Announced(it) }
-    if (dated.isEmpty()) return releases + undated
-    // The ones out lead, newest first; what is to come follows, soonest first: an announcement
-    // takes its place among the latter.
+    // One line of days: the ones out, oldest first, then what is to come, soonest first.
     val collator = Collator.getInstance()
     val (out, ahead) = (releases + dated).partition { release -> release.date?.let { !isComing(it) } ?: false }
     val lately = out.sortedWith { left, right ->
-        val byDate = (right.date ?: "").compareTo(left.date ?: "")
+        val byDate = (left.date ?: "").compareTo(right.date ?: "")
         if (byDate != 0) byDate else collator.compare(left.name, right.name)
     }
     val coming = ahead.sortedWith { left, right ->
