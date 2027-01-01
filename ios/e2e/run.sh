@@ -28,7 +28,7 @@ SECRETS_ENV=${SHIORI_E2E_ENV:-$HOME/Code/.shiori-e2e.env}
 DD=$REPO/build/dd
 DEVICE_HUB=/Applications/Xcode.app/Contents/Applications/DeviceHub.app
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
-export JAVA_HOME=${JAVA_HOME:-$(/opt/homebrew/bin/brew --prefix openjdk@21 2>/dev/null)/libexec/openjdk.jdk/Contents/Home}
+export JAVA_HOME=${JAVA_HOME:-$(/opt/homebrew/bin/brew --prefix openjdk@25 2>/dev/null)/libexec/openjdk.jdk/Contents/Home}
 export PATH=/opt/homebrew/bin:$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 
@@ -73,7 +73,7 @@ launchctl print "gui/$(id -u)" >/dev/null 2>&1 || abort "no GUI launchd domain f
 # Awake for the run, whatever the energy settings say; the assertion dies with this script.
 caffeinate -dimsu -w $$ &
 for tool in maestro xcodebuild java; do
-  command -v $tool >/dev/null || abort "$tool not found (brew install mobile-dev-inc/tap/maestro openjdk@21)"
+  command -v $tool >/dev/null || abort "$tool not found (brew install mobile-dev-inc/tap/maestro openjdk@25)"
 done
 
 # The iOS run has its own throwaway reader and never touches Android's A: on 2026-12-02 the two

@@ -4,7 +4,7 @@ After=network-online.target
 
 [Service]
 WorkingDirectory=%h/.local/share/boukin-local
-Environment=PATH=/srv/appdata/t3/outils/bun/bin:/srv/appdata/t3/outils/jre21/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=/srv/appdata/t3/outils/bun/bin:/srv/appdata/t3/outils/jre25/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/.local/share/boukin-local/scripts/local/site.sh
 Restart=always
 RestartSec=30

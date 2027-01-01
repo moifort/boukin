@@ -24,7 +24,7 @@ SERIAL=${ANDROID_SERIAL:-48191FDJH0013W}
 GH_REPO=moifort/shiori
 TOOLS=/opt/outils
 
-export JAVA_HOME=${JAVA_HOME:-$TOOLS/jre21}
+export JAVA_HOME=${JAVA_HOME:-$TOOLS/jre25}
 export PATH=$TOOLS/bun/bin:$TOOLS/android/bin:$TOOLS/maestro/bin:$JAVA_HOME/bin:$PATH
 # Maestro compares screenshots through Java AWT (waitForAnimationToEnd). Inherited from the
 # container, DISPLAY=:99 points AWT at an Xvfb that may not be running, and the first comparison

@@ -114,7 +114,7 @@ Routine: `e2e-nightly` of the stack lib; task
 
 ## Running
 
-On pi6, in the native tools environment (`bun`, `adb`, Java 21 and Maestro in `/opt/outils`):
+On pi6, in the native tools environment (`bun`, `adb`, Java 25 and Maestro in `/opt/outils`):
 
 ```sh
 android/e2e/run.sh                          # the whole night: install, journeys, monkey, deletion
@@ -261,8 +261,8 @@ android/e2e/remote-adb.sh down                     # give it back
 - **Never** `adb kill-server` during a borrow: it stops the container's server. Never open or
   uninstall the owner's `com.polyforms.shiori.app` on that phone, and leave it as it was
   (airplane mode off, animations on).
-- Maestro on the Mac: `brew install mobile-dev-inc/tap/maestro`, with a Java 21
-  (`JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home`).
+- Maestro on the Mac: `brew install mobile-dev-inc/tap/maestro`, with a Java 25
+  (`JAVA_HOME=$(brew --prefix openjdk@25)/libexec/openjdk.jdk/Contents/Home`).
 
 ## Writing a flow
 
