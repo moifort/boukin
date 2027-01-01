@@ -37,22 +37,25 @@ name: Liste d'envies, ajout et retrait
 - assertVisible: "Germinal, .*"
 - takeScreenshot: screens/liste-envies-livres
 - tapOn: "A Court of Thorns and Roses, .*"
+# The wish is taken back from the capsule that says it, which asks first; the page then closes.
 - extendedWaitUntil:
     visible:
-      id: "unowned-menu"
+      id: "add-taken"
+      text: "Dans vos envies"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn:
-    id: "unowned-menu"
-- tapOn: "Retirer de la liste"
+    id: "add-taken"
 - extendedWaitUntil:
     visible: "Retirer de la liste d'envies ?"
     timeout: 10000
-- tapOn: "Retirer"
+- tapOn:
+    text: "Retirer"
+    below: "Retirer de la liste d'envies ?"
 - extendedWaitUntil:
     notVisible:
-      id: "unowned-menu"
+      id: "add-taken"
     timeout: 20000
 # What the server kept, from a new launch.
 - runFlow: common/open-wishes.yaml
