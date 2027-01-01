@@ -66,8 +66,38 @@ name: Série parcourue, notée, plus suivie
       id: "series-follow"
     timeout: 15000
 - takeScreenshot: screens/serie-plus-suivie
-# What the server kept, from a new launch.
-- runFlow: common/open-acotar-series.yaml
+# What the server kept, from a new launch: a series no longer followed is under the last filter
+# alone, off the screen's edge.
+- runFlow: common/library.yaml
+- tapOn:
+    id: "library-series"
+- extendedWaitUntil:
+    visible:
+      id: "series-card"
+    timeout: 20000
+- assertNotVisible:
+    id: "series-card"
+    text: "A Court of Thorns and Roses.*"
+- swipe:
+    from:
+      text: "À compléter"
+    direction: LEFT
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Non suivies"
+- extendedWaitUntil:
+    visible:
+      id: "series-card"
+      text: "A Court of Thorns and Roses.*"
+    timeout: 20000
+- takeScreenshot: screens/series-non-suivies
+- tapOn:
+    id: "series-card"
+    text: "A Court of Thorns and Roses.*"
+- extendedWaitUntil:
+    visible:
+      id: "series-follow"
+    timeout: 30000
 - assertVisible:
     id: "series-rating"
 - assertVisible: "Retirer des favoris"
