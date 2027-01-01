@@ -190,6 +190,7 @@ if [ $phone = 1 ]; then
   xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || abort "simulator $udid never finished booting"
   log "simulator $udid ready"
   xcrun simctl install "$udid" "$APP" || abort "install failed"
+  "$REPO/ios/e2e/own-app.sh" "$udid" "$APP_ID" "$APP" "$RUN" --note
   # The release-alert permission dialog would cover the first screen.
   xcrun simctl privacy "$udid" grant notifications "$APP_ID" 2>/dev/null || true
   # The scan flow picks the newest photo: the same Bel-Ami cover as Android's, added again every
@@ -249,7 +250,7 @@ else
     if [ "$explicit_flows" = 0 ]; then
       # The deletion is a second Maestro session. The app the first one left running is ended here:
       # XCTest can miss the exit of an app it did not launch, wait 60 s and stop its own driver.
-      local_cmd+="; rc=\$?; xcrun simctl terminate $(printf '%q' "$udid") $APP_ID >/dev/null 2>&1 || true; maestro --device $(printf '%q' "$udid") test $(printf '%q' "$REPO/ios/e2e/flows/end") -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit-end.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1; end=\$?; echo \"A deleted: exit \$end\" >>$(printf '%q' "$RUN/run.log"); [ \$end -eq 0 ] || rc=1; exit \$rc"
+      local_cmd+="; rc=\$?; xcrun simctl terminate $(printf '%q' "$udid") $APP_ID >/dev/null 2>&1 || true; $(printf '%q' "$REPO/ios/e2e/own-app.sh") $(printf '%q' "$udid") $APP_ID $(printf '%q' "$APP") $(printf '%q' "$RUN") >/dev/null; maestro --device $(printf '%q' "$udid") test $(printf '%q' "$REPO/ios/e2e/flows/end") -e APP_ID=$APP_ID -e RESET=0 --format junit --output $(printf '%q' "$RUN/junit-end.xml") --test-output-dir $(printf '%q' "$RUN/artifacts") >>$(printf '%q' "$RUN/maestro.log") 2>&1; end=\$?; echo \"A deleted: exit \$end\" >>$(printf '%q' "$RUN/run.log"); [ \$end -eq 0 ] || rc=1; exit \$rc"
     fi
     E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
       "$REPO/scripts/e2e.sh" >"$RUN/stack.log" 2>&1
@@ -263,6 +264,7 @@ else
   # Phase B: short production smoke test (< 3 min, no friend request, creation -> deletion).
   if [ "$run_prod_smoke" = 1 ]; then
     clear_local_defaults
+    "$REPO/ios/e2e/own-app.sh" "$udid" "$APP_ID" "$APP" "$RUN" >/dev/null
     log "prod smoke (iOS): creation -> deletion of E2E-iOS against production (budget < 180 s)"
     smoke_started=$(date +%s)
     maestro --device "$udid" test "$REPO/ios/e2e/flows/smoke-prod/01-prod-smoke.yaml" \

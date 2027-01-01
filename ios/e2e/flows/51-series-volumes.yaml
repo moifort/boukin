@@ -98,12 +98,17 @@ name: Série parcourue, notée, plus suivie
     visible:
       id: "series-follow"
     timeout: 30000
-- assertVisible:
-    id: "series-rating"
 - assertVisible: "Retirer des favoris"
+# Its stars are not shown while it is set aside: followed again, they are back.
+- assertNotVisible:
+    id: "series-rating"
 - tapOn:
     id: "series-follow"
 - extendedWaitUntil:
     visible:
       id: "series-unfollow"
     timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "series-rating"
+    timeout: 10000
