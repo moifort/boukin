@@ -5,6 +5,7 @@ import { fakeDb, type FakeFirestore, resetFakeFirestore } from '~/test/fake-fire
 
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 mock.module('~/system/identity', () => ({ deleteAuthUser: async () => undefined }))
+const { ReleaseQuery } = await import('~/domain/release/query')
 const { schema } = await import('~/domain/shared/graphql/schema')
 
 const reader = 'reader' as UserId
@@ -52,5 +53,41 @@ describe('the public rating of a book', () => {
 
     expect(errors).toBeUndefined()
     expect(data?.publicRating).toEqual({ stars: 4.5, count: 1_200_000, source: null })
+  })
+
+  test('writes the rating found onto the release record and summary index when releaseKey is given', async () => {
+    const rating = { stars: 4.5, count: 1_200_000, source: 'goodreads' as const }
+    keep(rating)
+    const releaseKey = 'project-hail-mary--andy-weir--book--en'
+
+    const { data, errors } = await ask(`{
+      publicRating(
+        title: "Project Hail Mary"
+        author: "Andy Weir"
+        language: EN
+        format: BOOK
+        releaseKey: "${releaseKey}"
+      ) { stars count source }
+    }`)
+
+    expect(errors).toBeUndefined()
+    expect(data?.publicRating).toEqual({ stars: 4.5, count: 1_200_000, source: 'GOODREADS' })
+    expect(fake.data('releases', releaseKey)?.publicRating).toEqual(rating)
+
+    const overlays = await ReleaseQuery.viewOverlays([releaseKey])
+    expect(overlays.get(releaseKey)?.publicRating).toEqual(rating)
+
+    // A second lookup for the same release writes nothing more.
+    const writesBefore = fake.docWrites
+    await ask(`{
+      publicRating(
+        title: "Project Hail Mary"
+        author: "Andy Weir"
+        language: EN
+        format: BOOK
+        releaseKey: "${releaseKey}"
+      ) { stars count source }
+    }`)
+    expect(fake.docWrites).toBe(writesBefore)
   })
 })

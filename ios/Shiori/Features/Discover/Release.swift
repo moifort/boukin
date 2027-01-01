@@ -60,6 +60,9 @@ struct Release: Hashable, Codable, Sendable {
     /// the server did not say, as in a snapshot kept before it did.
     var narratorKeys: [String]? = nil
     var durationMinutes: Int?
+    /// What readers make of the book, carried directly on the release once
+    /// looked up so lists and pages draw it without asking `PublicRating` again.
+    var communityRating: CommunityRating? = nil
     /// Whether its page's description is kept and fresh. False, opening its
     /// page asks the server to describe it.
     var described = false
@@ -90,6 +93,8 @@ struct Release: Hashable, Codable, Sendable {
         book.authorKeys = authorKeys
         book.narratorKeys = narratorKeys
         book.durationMinutes = durationMinutes
+        book.communityRating = communityRating
+        book.releaseKey = key
         return book
     }
 }
@@ -173,6 +178,9 @@ extension Release {
             narrators: fields.narrators,
             narratorKeys: fields.narratorKeys,
             durationMinutes: fields.durationMinutes,
+            communityRating: fields.publicRating.map {
+                CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain)
+            },
             described: fields.described
         )
     }

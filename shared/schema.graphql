@@ -6125,7 +6125,7 @@ type Query {
   """
   What readers make of a book, for the line under its author on its page. Named by title, first author and language rather than by a record, so a book the reader does not hold — a wish, a suggestion, a scan being checked — is rated as well as one of theirs. Give the original title and language when the page knows them: a translation then shows what the book's own readers think.
   
-  Looked up once for every reader and kept for good; the first reader to open a book waits for Goodreads' search, under a second, and for Amazon's when it rates no such book. Null when neither does, or none could be asked: the page then draws no line.
+  Looked up once for every reader and kept for good; the first reader to open a book waits for Goodreads' search, under a second, and for Amazon's when it rates no such book. When `releaseKey` is given, the rating found is also written onto that shared release so every list and page receives it directly without asking again. Null when neither store rates it, or none could be asked: the page then draws no line.
   """
   publicRating(
     author: AuthorName
@@ -6135,6 +6135,11 @@ type Query {
     """
     format: BookFormat
     language: BookLanguage!
+
+    """
+    Key of the shared release shown (`Release.key`): when given and a rating is found, writes the rating onto that release so future reads receive it directly.
+    """
+    releaseKey: String
     title: BookTitle!
   ): PublicRating
 
@@ -6551,6 +6556,11 @@ type Release {
 
   """Null for a recording."""
   pageCount: PageCount
+
+  """
+  What readers make of the book, once looked up and kept on the release: Goodreads’ or Amazon’s rating for a book, Audible’s for a recording. Null until looked up (ask `publicRating` with `releaseKey` once drawn) or when no store rates it.
+  """
+  publicRating: PublicRating
   publisher: Publisher
   releaseFormat: ReleaseFormat!
 

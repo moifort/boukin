@@ -9,6 +9,7 @@ import {
 } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
+import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
 import { releaseAnnouncerOf, releaseSellerOf, releaseViewOf } from '~/domain/release/business-rules'
 import { ReleaseQuery } from '~/domain/release/query'
 import type { ReleaseShown, ReleaseView } from '~/domain/release/types'
@@ -198,6 +199,15 @@ export const ReleaseType = builder.objectRef<ReleaseView>('Release').implement({
       nullable: true,
       description: 'The recording’s running time, as Audible gives it.',
       resolve: (view) => view.durationMinutes ?? null,
+    }),
+    publicRating: t.field({
+      type: PublicRatingType,
+      nullable: true,
+      description:
+        'What readers make of the book, once looked up and kept on the release: Goodreads’ ' +
+        'or Amazon’s rating for a book, Audible’s for a recording. Null until looked up ' +
+        '(ask `publicRating` with `releaseKey` once drawn) or when no store rates it.',
+      resolve: (view) => view.publicRating ?? null,
     }),
     described: t.boolean({
       description:

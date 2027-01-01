@@ -301,4 +301,20 @@ struct HomeHeroItemTests {
         #expect(recovered == rating)
         #expect(await retryCounter.count == 2)
     }
+
+    @Test func releaseCarriesCommunityRatingAndReleaseKeyOntoBook() {
+        let rating = CommunityRating(stars: 4.7, count: 12_340, source: .goodreads)
+        var release = Release(
+            key: "dune--frank-herbert--book--fr",
+            title: "Dune",
+            authors: ["Frank Herbert"],
+            releaseFormat: .book,
+            state: .available
+        )
+        release.communityRating = rating
+
+        let book = release.book(id: "suggestion-dune")
+        #expect(book.communityRating == rating)
+        #expect(book.releaseKey == "dune--frank-herbert--book--fr")
+    }
 }

@@ -24,6 +24,7 @@ import { DiscoveryUseCase } from '~/domain/discovery/use-case'
 import { NarratorCommand } from '~/domain/narrator/command'
 import { NarratorQuery } from '~/domain/narrator/query'
 import type { Narrator, NarratorKey, NarratorRecording } from '~/domain/narrator/types'
+import { PublicRatingQuery } from '~/domain/public-rating/query'
 import {
   authorWorkReleaseOf,
   coverIsbnOf,
@@ -88,7 +89,7 @@ export namespace ReleaseUseCase {
     if (release && kept && isDescriptionFresh(kept, now, seed.releasedOn)) return { release }
     // An edition once found names no language of its own: the one it was sought in.
     const edition = seed.language ?? identity.language
-    const [described, heard, coverServed] = await Promise.all([
+    const [described, heard, coverServed, keptRating] = await Promise.all([
       describe(userId, releaseEditionOf(seed), appLanguage, {
         watchedIsbn13: seed.isbn13,
         releasedOn: seed.releasedOn,
@@ -100,6 +101,14 @@ export namespace ReleaseUseCase {
       // `describeRelease` takes the cover as its caller sends it, and what is
       // kept here is drawn for every reader: only an image is.
       seed.coverUrl ? isImageAt(seed.coverUrl) : false,
+      release?.publicRating
+        ? undefined
+        : PublicRatingQuery.kept({
+            title: seed.title,
+            author: seed.authors[0],
+            language: edition ?? identity.language,
+            audio: seed.format === 'audiobook',
+          }),
     ])
     if (typeof described === 'string' || 'failed' in described) return described
     const description = releaseDescriptionOf(
@@ -109,11 +118,16 @@ export namespace ReleaseUseCase {
       kept?.description.book,
     )
     return {
-      release: await ReleaseCommand.keepDescription(identity, appLanguage, {
-        description,
-        describedAt: now,
-        describedFrom: describedFromOf(seed),
-      }),
+      release: await ReleaseCommand.keepDescription(
+        identity,
+        appLanguage,
+        {
+          description,
+          describedAt: now,
+          describedFrom: describedFromOf(seed),
+        },
+        keptRating,
+      ),
     }
   }
 

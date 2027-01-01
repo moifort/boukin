@@ -2,6 +2,7 @@ import { BookFormatEnum, BookLanguageEnum } from '~/domain/book/infrastructure/g
 import { BookUseCase } from '~/domain/book/use-case'
 import { PublicRatingType } from '~/domain/public-rating/infrastructure/graphql/types'
 import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
+import { ReleaseCommand } from '~/domain/release/command'
 import { builder } from '~/domain/shared/graphql/builder'
 
 builder.queryFields((t) => ({
@@ -29,7 +30,9 @@ builder.queryFields((t) => ({
       "translation then shows what the book's own readers think.\n\n" +
       'Looked up once for every reader and kept for good; the first reader to open a book ' +
       "waits for Goodreads' search, under a second, and for Amazon's when it rates no such " +
-      'book. Null when neither does, or none could be asked: the page then draws no line.',
+      'book. When `releaseKey` is given, the rating found is also written onto that shared ' +
+      'release so every list and page receives it directly without asking again. Null when ' +
+      'neither store rates it, or none could be asked: the page then draws no line.',
     args: {
       title: t.arg({ type: 'BookTitle', required: true }),
       author: t.arg({ type: 'AuthorName' }),
@@ -40,13 +43,34 @@ builder.queryFields((t) => ({
           'AUDIOBOOK asks Audible’s listeners, the book’s readers standing in when Audible ' +
           'sells no such recording. Any other, or none, asks Goodreads, then Amazon.',
       }),
+      releaseKey: t.arg.string({
+        description:
+          'Key of the shared release shown (`Release.key`): when given and a rating is found, ' +
+          'writes the rating onto that release so future reads receive it directly.',
+      }),
     },
-    resolve: async (_root, args) =>
-      (await PublicRatingUseCase.ratingOf({
+    resolve: async (_root, args) => {
+      const rating = await PublicRatingUseCase.ratingOf({
         title: args.title,
         author: args.author ?? undefined,
         language: args.language,
         audio: args.format === 'audiobook',
-      })) ?? null,
+      })
+      const releaseKey = args.releaseKey?.trim()
+      if (rating && releaseKey) {
+        await ReleaseCommand.notePublicRating(
+          {
+            key: releaseKey,
+            title: args.title,
+            ...(args.author ? { author: args.author } : {}),
+            originalLanguage: args.language,
+            format: args.format === 'audiobook' ? 'audiobook' : 'book',
+            language: args.language,
+          },
+          rating,
+        )
+      }
+      return rating ?? null
+    },
   }),
 }))

@@ -14,6 +14,7 @@ import type {
   Synopsis,
 } from '~/domain/book/types'
 import type { ReleaseDescription, ReleaseFormat, ReleaseSeed } from '~/domain/discovery/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type { ReleaseDate, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, Year } from '~/domain/shared/types'
@@ -68,6 +69,9 @@ export type Release = {
    *  so a book awaited or suggested in French reads as its French title and
    *  cover rather than the original's. */
   translation?: TranslationLookup
+  /** What readers make of the book, written on the release once looked up so
+   *  every list and page draws it directly without asking `publicRating` again. */
+  publicRating?: PublicRating
 }
 
 /** The watch fields an awaited-edition list needs to build its views, stored
@@ -85,7 +89,7 @@ export type WatchSummary = {
  *  read one compact document instead of dozens to hundreds of `releases`. */
 export type ReleaseOverlay = Pick<
   Release,
-  'descriptions' | 'chosenCover' | 'translation' | 'series'
+  'descriptions' | 'chosenCover' | 'translation' | 'series' | 'publicRating'
 >
 
 /** The book as a catalogue lists it in a reader's language: the title its
@@ -159,6 +163,8 @@ export type ReleaseView = {
   pageCount?: PageCount
   narrators: NarratorName[]
   durationMinutes?: ListeningMinutes
+  /** What readers make of the book, once kept on the release. */
+  publicRating?: PublicRating
   /** Whether a description that serves as it is was kept: when false, opening
    *  its page describes it. */
   described: boolean
@@ -194,5 +200,5 @@ export type ReleaseShown = {
  *  held nothing yet. */
 export type ReleaseIdentity = Omit<
   Release,
-  'descriptions' | 'checkedAt' | 'found' | 'chosenCover' | 'translation'
+  'descriptions' | 'checkedAt' | 'found' | 'chosenCover' | 'translation' | 'publicRating'
 >
