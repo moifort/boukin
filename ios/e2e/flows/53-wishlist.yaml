@@ -51,7 +51,8 @@ name: Liste d'envies, ajout et retrait
     visible: "Retirer de la liste d'envies ?"
     timeout: 10000
 - tapOn:
-    id: "add-taken-confirm"
+    text: "Retirer"
+    below: "Retirer de la liste d'envies ?"
 - extendedWaitUntil:
     notVisible:
       id: "add-taken"
