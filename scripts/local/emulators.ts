@@ -20,7 +20,7 @@ const [project, port] = process.argv.slice(2)
 createApp(project, 0).then((app) => app.listen(Number(port), '0.0.0.0'))
 `
 
-const OLDEST_JAVA = 21
+const OLDEST_JAVA = 25
 
 /** The version `java -version` says, `21.0.13` or the `1.8.0` of before. */
 export const javaVersionIn = (said: string): number =>
@@ -34,8 +34,8 @@ export const javaFolder = (): string => {
     ...(process.env.JAVA_HOME ? [join(process.env.JAVA_HOME, 'bin')] : []),
     ...(inPath ? [dirname(inPath)] : []),
     // Where the home server keeps its own, as its containers and as itself.
-    '/opt/outils/jre21/bin',
-    '/srv/appdata/t3/outils/jre21/bin',
+    '/opt/outils/jre25/bin',
+    '/srv/appdata/t3/outils/jre25/bin',
     ...['/opt/homebrew/opt', '/usr/local/opt'].flatMap((brew) =>
       [`openjdk@${OLDEST_JAVA}`, 'openjdk'].map((name) => join(brew, name, 'bin')),
     ),
@@ -48,7 +48,7 @@ export const javaFolder = (): string => {
   })
   if (!found)
     throw new Error(
-      `the Firestore emulator needs Java ${OLDEST_JAVA} or later: brew install openjdk`,
+      `the Firestore emulator needs Java ${OLDEST_JAVA} or later: brew install openjdk@${OLDEST_JAVA}`,
     )
   return found
 }

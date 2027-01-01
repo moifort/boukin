@@ -33,7 +33,7 @@ port_taken() {
 
 # Find a real JDK (macOS ships a /usr/bin/java stub that prints an error).
 if ! java -version >/dev/null 2>&1; then
-  for candidate in /opt/outils/jre21/bin /srv/appdata/t3/outils/jre21/bin /opt/homebrew/opt/openjdk@21/bin /opt/homebrew/opt/openjdk/bin /usr/local/opt/openjdk/bin; do
+  for candidate in /opt/outils/jre25/bin /srv/appdata/t3/outils/jre25/bin /opt/homebrew/opt/openjdk@25/bin /opt/homebrew/opt/openjdk/bin /usr/local/opt/openjdk/bin; do
     if [ -x "$candidate/java" ]; then
       export PATH="$candidate:$PATH"
       break
@@ -152,7 +152,7 @@ export NITRO_PUBLIC_BASE_URL="http://127.0.0.1:$NITRO_PORT"
 export NITRO_TEST_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com"
 export NITRO_PREMIUM_USER_EMAILS="shiori.e2e.a@gmail.com,shiori.e2e.a+ios@gmail.com,shiori.e2e.b@gmail.com,shiori.e2e.c@gmail.com"
 
-# Pinned to the version verified on pi6 (Node/Java 21) and macOS; --ignore-scripts skips
+# Pinned to the version verified on pi6 (Node/Java 25) and macOS; --ignore-scripts skips
 # building the optional native `re2` dependency.
 FIREBASE_TOOLS=firebase-tools@15.40.0
 exec bunx --ignore-scripts "$FIREBASE_TOOLS" emulators:exec \
