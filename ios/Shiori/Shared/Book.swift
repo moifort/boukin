@@ -391,6 +391,10 @@ struct Book: Identifiable, Hashable, Codable, Sendable {
     /// language rates its most rated printing: the same on its recording and
     /// on every translation. Nil while unknown, and on a book not out.
     var communityRating: CommunityRating?
+    /// Key of the shared release this book was built from, if any: sent with
+    /// `PublicRating` so the server writes the rating found back onto the
+    /// release for every list and page.
+    var releaseKey: String? = nil
     /// Where the book is bought on amazon.fr, carrying Shiori's Associates
     /// tag: the Kindle title, the edition its ISBN names, or a search. Only
     /// the book's own screen and a friend's carry it.

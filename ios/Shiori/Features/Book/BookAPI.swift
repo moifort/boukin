@@ -47,7 +47,8 @@ enum BookAPI {
                 title: book.title,
                 author: GraphQLHelpers.graphQLNullable(book.authors.first),
                 language: LibraryAPI.graphQLLanguage(book.language ?? .fr),
-                format: .some(LibraryAPI.graphQLFormat(book.format))
+                format: .some(LibraryAPI.graphQLFormat(book.format)),
+                releaseKey: GraphQLHelpers.graphQLNullable(book.releaseKey)
             )
         )
         return data.publicRating.map { CommunityRating(stars: $0.stars, count: $0.count, source: $0.source?.asDomain) }

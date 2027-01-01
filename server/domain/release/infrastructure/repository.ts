@@ -1,6 +1,7 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Transaction } from 'firebase-admin/firestore'
 import type { BookLanguage, CoverUrl } from '~/domain/book/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type {
   KeptDescription,
   Release,
@@ -143,6 +144,7 @@ const overlayOf = (release: Partial<Release> | undefined): ReleaseOverlay | unde
     ...(release.chosenCover ? { chosenCover: release.chosenCover } : {}),
     ...(release.translation ? { translation: release.translation } : {}),
     ...(release.series ? { series: release.series } : {}),
+    ...(release.publicRating ? { publicRating: release.publicRating } : {}),
   }
   return Object.keys(overlay).length > 0 ? overlay : undefined
 }
@@ -194,6 +196,7 @@ const findAllReleaseSummaries = (): Promise<ReadonlyMap<string, ReleaseSummary> 
           'chosenCover',
           'translation',
           'series',
+          'publicRating',
         )
         .get()
       const backfilled = new Map<string, ReleaseSummary>()
@@ -676,15 +679,16 @@ export const findOutBetween = async (since: string, until: string): Promise<Rele
  *  look said and beside its descriptions and the cover picked for it, which
  *  stay: one transaction, so nothing kept meanwhile is lost. */
 export const saveWatch = async (
-  watch: Omit<Release, 'descriptions' | 'chosenCover' | 'translation'>,
+  watch: Omit<Release, 'descriptions' | 'chosenCover' | 'translation' | 'publicRating'>,
 ): Promise<void> => {
   await saveRelease(watch.key, (existing) => {
-    const { descriptions, chosenCover, translation } = existing ?? {}
+    const { descriptions, chosenCover, translation, publicRating } = existing ?? {}
     return {
       ...watch,
       ...(descriptions ? { descriptions } : {}),
       ...(chosenCover ? { chosenCover } : {}),
       ...(translation ? { translation } : {}),
+      ...(publicRating ? { publicRating } : {}),
     }
   })
   if (watch.checkedAt || watch.series) {
@@ -720,18 +724,43 @@ export const saveDescription = async (
   identity: ReleaseIdentity,
   language: Language,
   kept: KeptDescription,
+  publicRating?: PublicRating,
 ): Promise<Release> => {
   const saved = await saveRelease(identity.key, (existing) => ({
     ...identity,
     ...existing,
+    ...(publicRating && !existing?.publicRating ? { publicRating } : {}),
     descriptions: { ...existing?.descriptions, [language]: kept },
   }))
   await registerReleaseSummary(identity.key, {
     descriptions: { [language]: kept },
+    ...(saved.publicRating ? { publicRating: saved.publicRating } : {}),
     ...(saved.series ? { series: saved.series } : {}),
   })
   evictFromRequestCache(RELEASE_SUMMARIES_CACHE_KEY)
   return saved
+}
+
+const samePublicRating = (a: PublicRating | undefined, b: PublicRating): boolean =>
+  a !== undefined && a.stars === b.stars && a.count === b.count && a.source === b.source
+
+/** Write what readers make of a release onto its shared document and summary
+ *  index, creating a bare release when nobody kept it yet. No-op when the
+ *  release already holds the same rating. */
+export const savePublicRating = async (
+  identity: ReleaseIdentity,
+  publicRating: PublicRating,
+): Promise<void> => {
+  const saved = await saveRelease(identity.key, (existing) => {
+    if (samePublicRating(existing?.publicRating, publicRating)) return undefined
+    return { ...identity, ...existing, publicRating }
+  })
+  if (!saved) return
+  await registerReleaseSummary(identity.key, {
+    publicRating,
+    ...(saved.series ? { series: saved.series } : {}),
+  })
+  evictFromRequestCache(RELEASE_SUMMARIES_CACHE_KEY)
 }
 
 /** A release kept under its identity, created with the book it is of when

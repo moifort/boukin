@@ -36,6 +36,11 @@ fragment ReleaseFields on Release {
   narrators
   narratorKeys
   durationMinutes
+  publicRating {
+    stars
+    count
+    source
+  }
   described
 }
 

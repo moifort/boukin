@@ -139,7 +139,9 @@ export const isDescriptionFresh = (
  *  the ISBN of the print is not its own. */
 export const releaseViewOf = (
   shown: ReleaseShown,
-  release: Pick<Release, 'descriptions' | 'chosenCover' | 'translation' | 'series'> | undefined,
+  release:
+    | Pick<Release, 'descriptions' | 'chosenCover' | 'translation' | 'series' | 'publicRating'>
+    | undefined,
   appLanguage: Language,
   now: Date,
 ): ReleaseView => {
@@ -199,6 +201,7 @@ export const releaseViewOf = (
     subgenres: book?.subgenres ?? [],
     ...(!heard && book?.pageCount ? { pageCount: book.pageCount } : {}),
     ...readingOf(found?.narrators, described),
+    ...(release?.publicRating ? { publicRating: release.publicRating } : {}),
     described: kept !== undefined && isDescriptionFresh(kept, now, date),
     ...(found ? { found } : {}),
   }

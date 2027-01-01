@@ -45,8 +45,11 @@ export namespace AwaitedEditionCommand {
 
   /** What the web says of an edition, beside the descriptions its release
    *  keeps. */
-  export const saveWatch = ({ descriptions: _, ...watch }: EditionWatch): Promise<void> =>
-    ReleaseCommand.saveWatch(watch)
+  export const saveWatch = ({
+    descriptions: _,
+    publicRating: _rating,
+    ...watch
+  }: EditionWatch): Promise<void> => ReleaseCommand.saveWatch(watch)
 
   export const deleteAllForUser = (userId: UserId): Promise<void> =>
     repository.removeAllByUser(userId)

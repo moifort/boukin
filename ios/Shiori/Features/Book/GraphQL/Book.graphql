@@ -247,14 +247,22 @@ query BookPublicRating($id: BookId!) {
 }
 
 # What readers make of any book, named rather than owned: a wish, a
-# suggestion, a friend's book. A recording asks Audible's listeners.
+# suggestion, a friend's book. A recording asks Audible's listeners. When
+# `releaseKey` is passed, the rating found is also written onto that release.
 query PublicRating(
   $title: BookTitle!
   $author: AuthorName
   $language: BookLanguage!
   $format: BookFormat
+  $releaseKey: String
 ) {
-  publicRating(title: $title, author: $author, language: $language, format: $format) {
+  publicRating(
+    title: $title
+    author: $author
+    language: $language
+    format: $format
+    releaseKey: $releaseKey
+  ) {
     stars
     count
     source
