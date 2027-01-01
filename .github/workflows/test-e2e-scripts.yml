@@ -42,5 +42,8 @@ jobs:
             console.log(`${files.length} iOS flows parse`)'
       - name: The phone gets its settings back
         run: bash android/e2e/phone-guard.test.sh
+      # The Goodreads export of the iOS flows is read with the server's own rules.
+      - run: bun install --frozen-lockfile
+      - run: bunx nitro prepare
       - name: Runner and flows
         run: bun test --isolate android/e2e scripts/e2e-seed.unit.test.ts
