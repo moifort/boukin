@@ -50,8 +50,18 @@ struct ActionToggle: View {
         /// Whether what it belongs to is on screen: the fill only moves
         /// under the reader's eyes, and starts over when they come back.
         var isShown = true
+        /// The reader's next action, or the next card, settles the choice, and
+        /// what it belongs to leaves at once. False on a book's own page:
+        /// settled the same, it stays open under what the reader does on it.
+        var leavesOnNextAction = true
         /// The time is up and the choice stands: what it belongs to leaves.
         let onHidden: () -> Void
+
+        /// "+ Ajouter" gone, the button stands further left than the eye
+        /// pressed: a second tap on the same spot still takes it back.
+        fileprivate func trailingRoom(isOn: Bool, size: CGFloat) -> CGFloat {
+            isOn && showsWord ? size * 1.2 : 0
+        }
     }
 
     private var isShownOn: Bool { isOn }
@@ -100,10 +110,9 @@ struct ActionToggle: View {
         guard let hiding else {
             return ActionButtonStyle(fill: isShownOn ? .white : .glass, shape: .circle, height: size)
         }
-        // "+ Ajouter" gone, the button stands further left than the eye
-        // pressed: a second tap on the same spot still takes it back.
-        let room = isShownOn && hiding.showsWord ? size * 1.2 : 0
-        return ActionButtonStyle(fill: .own, height: size, isBare: true, trailingRoom: room)
+        return ActionButtonStyle(
+            fill: .own, height: size, isBare: true, trailingRoom: hiding.trailingRoom(isOn: isShownOn, size: size)
+        )
     }
 
     private func turnOver() {
@@ -134,7 +143,12 @@ private struct HidingLabel<Icon: View>: View {
     var body: some View {
         label
             .background { Color.clear.glassEffect(.regular, in: .capsule) }
-            .overlay { LeavingFill(isOn: isOn, standsWhole: true, hiding: hiding) { label } }
+            .overlay {
+                LeavingFill(
+                    isOn: isOn, standsWhole: true, trailingRoom: hiding.trailingRoom(isOn: isOn, size: size),
+                    hiding: hiding
+                ) { label }
+            }
     }
 
     /// On a card, beside its small "+ Ajouter": the same type and margins.

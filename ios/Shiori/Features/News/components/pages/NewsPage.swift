@@ -351,6 +351,7 @@ struct NewsPrizesSlider: View {
             }
             .contentMargins(.horizontal, 20, for: .scrollContent)
             .scrollTargetBehavior(.viewAligned)
+            .keepsCardShown(of: cards.map(\.id))
             .scrollIndicators(.hidden)
             // Dark in both schemes: a card drawn over its cover.
             .environment(\.colorScheme, .dark)

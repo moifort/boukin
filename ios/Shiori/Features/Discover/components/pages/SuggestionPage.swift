@@ -114,7 +114,7 @@ struct SuggestionPage: View {
                 DiscoveryButtons(
                     item: suggestion, choices: choices, onChoice: onChoice, look: .full,
                     // Not taken back in time: the page closes on its own.
-                    hiding: .init(isShown: !isCovered && !isReporting) { act(.close) }
+                    hiding: .init(isShown: !isCovered && !isReporting, leavesOnNextAction: false) { act(.close) }
                 )
             }
             .controlSize(.large)

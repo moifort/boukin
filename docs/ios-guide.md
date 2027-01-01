@@ -762,8 +762,13 @@ Previews check how a view looks; unit tests check what the app decides. They do 
   Every eye takes away what it belongs to, so "+ Ajouter" leaves and it widens into « Masqué »
   (`ActionToggle.Hiding`): the white fills it from the leading edge in 5 s, a second tap takes it
   back, and then the hero's page or the large card leaves its line, a book's own page closes. It
-  fills only while in sight, no sheet over it, never under VoiceOver or Switch Control; leaving
-  the tab drops the book at once. Refused by the server, even after it left, the book comes back. A new eye passes `hiding`.
+  fills only while in sight, no sheet over it, never under VoiceOver or Switch Control.
+  **Going on to something else settles the choice at once**, without waiting for the white: a tap
+  anywhere but on the button (`TouchesElsewhere`, which hears the whole window), the next card
+  swiped to, another tab, the app left. What leaves waits for the swipe to come to rest, and the
+  card swiped to stays put (`keepsCardShown(of:)` on a row of cards). The page scrolled up or down settles nothing: the card would close up
+  over what is being read. A book's own page is settled the same but stays open
+  (`Hiding.leavesOnNextAction`). Refused by the server, even after it left, the book comes back. A new eye passes `hiding`.
   A choice made of "+ Ajouter" does the same on the hero and on a large card: the eye leaves, the
   capsule says the choice in words and the white fills it from the leading edge
   (`AddMenuButton(leaving:)`, `LeavingFill`), then the page or the card goes. A second tap undoes

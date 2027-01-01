@@ -109,7 +109,7 @@ struct AwardWinnerPage: View {
                     DiscoveryButtons(
                     item: winner, choices: choices, onChoice: onChoice, look: .full,
                     // Not taken back in time: the page closes on its own.
-                    hiding: .init(isShown: !isCovered && !isReporting) { act(.close) }
+                    hiding: .init(isShown: !isCovered && !isReporting, leavesOnNextAction: false) { act(.close) }
                 )
                 }
             }

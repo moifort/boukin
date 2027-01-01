@@ -294,6 +294,9 @@ struct HomeHeroCarousel: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var current: HomeHeroItem.ID?
+    /// Bumped as a page already swiped past leaves the line: the pager stays
+    /// on the page shown.
+    @State private var pagesPassed = 0
     /// The alert already turned to: the task below runs again each time the
     /// home comes back on screen, and the page the reader left stays.
     @State private var turnedTo: HeroFocus?
@@ -383,7 +386,7 @@ struct HomeHeroCarousel: View {
         .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
         .scrollPosition(id: $current)
-        .modifier(PageHeldWhenResized(shown: current))
+        .modifier(PageHeld(shown: current, pagesPassed: pagesPassed))
         // The page shown left from elsewhere — its book turned down on its
         // own page, a reload: the one standing in its place is shown.
         .onChange(of: items.map(\.id)) { old, new in
@@ -476,12 +479,22 @@ struct HomeHeroCarousel: View {
         .init(showsWord: showsWord, isShown: item.id == (current ?? items.first?.id)) { hide(item) }
     }
 
-    /// The page shown leaves the line and the next one slides into its place.
+    /// The page shown leaves the line and the next one slides into its place;
+    /// one the reader has swiped past goes unseen.
     /// The last one is first left for the one before: taken out from under
     /// the reader, the pager would stand past its end.
     private func hide(_ item: HomeHeroItem) {
         guard let index = items.firstIndex(where: { $0.id == item.id }), items.count > 1 else {
             return withAnimation(.smooth) { onHidden(item) }
+        }
+        // Swiped past: it goes from beside the page shown, which stays put.
+        guard item.id == shownID else {
+            var still = Transaction()
+            still.disablesAnimations = true
+            return withTransaction(still) {
+                onHidden(item)
+                pagesPassed += 1
+            }
         }
         let slide: Animation? = reduceMotion ? nil : .smooth(duration: 0.55)
         guard index + 1 < items.count else {
@@ -1311,12 +1324,16 @@ private struct PullGrowth: ViewModifier {
 /// rotation, the sidebar, a window resized. A tab coming back after a rotation
 /// goes through two widths in one pass, and the pager settles on the first
 /// alone: it would stand between two pages.
-private struct PageHeldWhenResized: ViewModifier {
+private struct PageHeld: ViewModifier {
     let shown: HomeHeroItem.ID?
+    let pagesPassed: Int
 
     func body(content: Content) -> some View {
         ScrollViewReader { pages in
             content.onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+                if let shown { pages.scrollTo(shown, anchor: .leading) }
+            }
+            .onChange(of: pagesPassed) {
                 if let shown { pages.scrollTo(shown, anchor: .leading) }
             }
         }

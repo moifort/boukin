@@ -138,6 +138,9 @@ struct AddMenuButton<MenuItems: View>: View {
     @State private var capsuleShown = 0
     /// The capsule was tapped: its dialog asks before undoing.
     @State private var confirmsUndo = false
+    /// What last left with a choice. Taken back, the white fades out in place
+    /// rather than being torn off, and hears at once that nothing counts.
+    @State private var lastLeaving: ActionToggle.Hiding?
 
     /// One button throughout, whatever it says: the menu's own, its label
     /// morphing in place — the "+" turns into the chosen entry's icon, the
@@ -158,8 +161,8 @@ struct AddMenuButton<MenuItems: View>: View {
             .overlay {
                 // Over the button rather than in it: white held inside a glass
                 // comes out grey.
-                if done != nil, let leaving {
-                    LeavingFill(isOn: true, hiding: leaving) { label }
+                if let leaving = leaving ?? lastLeaving {
+                    LeavingFill(isOn: isLeaving, hiding: leaving) { label }
                 }
             }
             .overlay { tapOverlay }
@@ -171,6 +174,9 @@ struct AddMenuButton<MenuItems: View>: View {
             }
             .onChange(of: done) { _, done in
                 if done != nil { capsuleShown += 1 }
+            }
+            .onChange(of: isLeaving, initial: true) { _, isLeaving in
+                if isLeaving { lastLeaving = leaving }
             }
     }
 

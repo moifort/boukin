@@ -19,7 +19,7 @@ struct NewsScreen: View {
     @Environment(BookPageDesk.self) private var pages: BookPageDesk?
 
     var body: some View {
-        DetailSplit(item: $detail) {
+        DetailSplit(item: $detail, onClose: leaveRecording) {
             NewsPage(
                 agenda: viewModel.agenda(),
                 wished: viewModel.wished,
@@ -45,6 +45,14 @@ struct NewsScreen: View {
     private func isRecordingOpen(_ key: String) -> Bool {
         if case let .recording(card, _) = detail, card.key == key { return true }
         return pages?.holds("page-recording-\(key)") == true
+    }
+
+    /// Back from a recording's page: the choice made of it stands, and its
+    /// card goes — unless the page was only put away.
+    private func leaveRecording(_ closed: NewsDetail) {
+        guard case let .recording(card, _) = closed, viewModel.wished.isTakenHere(card),
+              !isRecordingOpen(card.key) else { return }
+        viewModel.setHidden(true, card)
     }
 
     @ViewBuilder
@@ -90,7 +98,9 @@ struct NewsScreen: View {
         case let .unwish(card): await viewModel.unwish(card)
         case let .dismiss(card): await viewModel.dismiss(card)
         case let .reconsider(card): await viewModel.reconsider(card)
-        case let .hide(card): viewModel.setHidden(true, card)
+        // The one whose own page opened from it still says and undoes the
+        // choice: it goes on the way back (`leaveRecording`).
+        case let .hide(card): if !isRecordingOpen(card.key) { viewModel.setHidden(true, card) }
         case let .undo(card, isWished): await viewModel.undo(card, isWished: isWished)
         case let .add(card, status, format, hidden): await viewModel.add(card, status, as: format, hidden: hidden)
         case let .awaitEdition(card, format): await viewModel.awaitEdition(card, format)

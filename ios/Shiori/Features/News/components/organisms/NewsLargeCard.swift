@@ -52,6 +52,7 @@ struct NewsCardRow: View {
         }
         .contentMargins(.horizontal, 20, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
+        .keepsCardShown(of: items.map(\.id))
         .scrollIndicators(.hidden)
         // Dark in both schemes: over a cover.
         .environment(\.colorScheme, .dark)
