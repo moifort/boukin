@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Subgenre } from '~/domain/book/primitives'
 import {
+  awaitsAnswer,
   friendPicksOf,
   friendSagaStateOf,
   inReadingOrder,
@@ -12,8 +13,10 @@ import {
   railByTurns,
   railDates,
   recentHeartsOf,
+  sendingOf,
   subgenreOf,
 } from '~/domain/friendship/business-rules'
+import type { InvitationCode, SentInvitation } from '~/domain/friendship/types'
 import { SagaKey, seriesIdOf, SeriesName, VolumeNumber } from '~/domain/series/primitives'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
 import type { UserId } from '~/domain/shared/types'
@@ -641,5 +644,77 @@ describe('railDates.reading', () => {
       'Started recently',
       'Started long ago, read today',
     ])
+  })
+})
+
+describe('sending an invitation to one person', () => {
+  const now = day(20)
+  const DAY_MS = 86_400_000
+  const before = (ms: number) => new Date(now.getTime() - ms)
+  const invitation = (over: Partial<SentInvitation> = {}): SentInvitation => ({
+    code: 'STANDING' as InvitationCode,
+    userId: 'alix' as UserId,
+    to: 'camille' as UserId,
+    sharedFriendId: 'paul' as UserId,
+    createdAt: before(2 * DAY_MS),
+    expiresAt: new Date(now.getTime() + 5 * DAY_MS),
+    pushedAt: before(2 * DAY_MS),
+    ...over,
+  })
+  const fresh = invitation({
+    code: 'FRESH' as InvitationCode,
+    sharedFriendId: 'lea' as UserId,
+    createdAt: now,
+    pushedAt: undefined,
+  })
+
+  test('sends a first one', () => {
+    expect(sendingOf(undefined, false, fresh, now)).toEqual({
+      outcome: 'sent',
+      invitation: { ...fresh, pushedAt: now },
+    })
+  })
+
+  test('sends the standing one again a day later, through the friend named this time', () => {
+    const standing = invitation({ pushedAt: before(DAY_MS) })
+    expect(sendingOf(standing, false, fresh, now)).toEqual({
+      outcome: 'sent',
+      invitation: { ...standing, sharedFriendId: fresh.sharedFriendId, pushedAt: now },
+    })
+  })
+
+  test('stays quiet before the day has passed', () => {
+    const standing = invitation({ pushedAt: before(DAY_MS - 1) })
+    expect(sendingOf(standing, false, fresh, now)).toEqual({
+      outcome: 'quiet',
+      invitation: standing,
+    })
+  })
+
+  test('sends a fresh one the moment the former lapses', () => {
+    const lapsed = invitation({ expiresAt: now })
+    expect(sendingOf(lapsed, false, fresh, now).invitation.code).toBe(fresh.code)
+  })
+
+  test('stays quiet for thirty days after a refusal, then sends a fresh one', () => {
+    const refused = (ms: number) => invitation({ expiresAt: day(1), refusedAt: before(ms) })
+    const quiet = sendingOf(refused(30 * DAY_MS - 1), false, fresh, now)
+    expect(quiet.outcome).toBe('quiet')
+    expect(quiet.invitation.refusedAt).toEqual(before(30 * DAY_MS - 1))
+    const sent = sendingOf(refused(30 * DAY_MS), false, fresh, now)
+    expect(sent).toEqual({ outcome: 'sent', invitation: { ...fresh, pushedAt: now } })
+  })
+
+  test('stores one already refused for a blocked sender', () => {
+    expect(sendingOf(undefined, true, fresh, now)).toEqual({
+      outcome: 'quiet',
+      invitation: { ...fresh, refusedAt: now },
+    })
+  })
+
+  test('waits for an answer until it lapses or is refused', () => {
+    expect(awaitsAnswer(invitation(), now)).toBe(true)
+    expect(awaitsAnswer(invitation({ expiresAt: now }), now)).toBe(false)
+    expect(awaitsAnswer(invitation({ refusedAt: now }), now)).toBe(false)
   })
 })

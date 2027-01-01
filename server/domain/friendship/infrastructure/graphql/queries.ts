@@ -7,6 +7,7 @@ import {
 } from '~/domain/book/infrastructure/graphql/enums'
 import { AudioAvailabilityEnum } from '~/domain/friendship/infrastructure/graphql/enums'
 import {
+  BlockedReaderType,
   FriendBookOpinionsType,
   FriendBookType,
   FriendFavoriteType,
@@ -20,6 +21,7 @@ import {
   FriendsShelfType,
   FriendStatisticsType,
   FriendType,
+  ReceivedFriendInvitationType,
 } from '~/domain/friendship/infrastructure/graphql/types'
 import { FriendshipUseCase } from '~/domain/friendship/use-case'
 import { SeriesStateEnum } from '~/domain/series/infrastructure/graphql/enums'
@@ -69,6 +71,21 @@ builder.queryFields((t) => ({
       'the same terms. Their books are a separate read — a list of six friends ' +
       'must not fetch six libraries.',
     resolve: (_root, _args, context) => FriendshipUseCase.friends(context.userId),
+  }),
+
+  receivedFriendInvitations: t.field({
+    type: [ReceivedFriendInvitationType],
+    description:
+      'The invitations waiting for the reader’s answer, the latest first.\n\n' +
+      'One leaves the list once taken up, refused or a week old. An invitation passed on ' +
+      'as a link names nobody, and is never here.',
+    resolve: (_root, _args, context) => FriendshipUseCase.receivedInvitations(context.userId),
+  }),
+
+  blockedReaders: t.field({
+    type: [BlockedReaderType],
+    description: 'Whom the reader blocked, the latest first.',
+    resolve: (_root, _args, context) => FriendshipUseCase.blockedReaders(context.userId),
   }),
 
   friendFavorites: t.field({

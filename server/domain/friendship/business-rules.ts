@@ -10,6 +10,7 @@ import {
   storiesKeptBy,
 } from '~/domain/book/business-rules'
 import type { Book, Genre, TaggedSubgenre } from '~/domain/book/types'
+import type { SentInvitation } from '~/domain/friendship/types'
 import type { StandIn } from '~/domain/known-story/business-rules'
 import { sagaKeyFor } from '~/domain/series/primitives'
 import type { SagaKey, SeriesState } from '~/domain/series/types'
@@ -437,3 +438,46 @@ export const invitationAlertOf = (
       : 'Let’s share our libraries.',
   }
 }
+
+/** How long before the same person can be pushed the invitation again: enough
+ *  for a missed notification to be sent anew, never enough to pester. */
+const RESEND_AFTER_MS = 86_400_000
+
+/** How long somebody refused is not heard again by the same person. */
+const REFUSAL_MS = 30 * 86_400_000
+
+/** What sending an invitation to one person leaves stored, and whether a push
+ *  leaves with it.
+ *
+ *  A refusal of less than a month, or a block, keeps the sending quiet: the
+ *  invitation is stored already refused, so the sender sees it sent and the
+ *  recipient sees nothing. Otherwise one still standing is pushed again once a
+ *  day has passed, under the same code, and a lapsed or long refused one gives
+ *  way to the fresh one. */
+export const sendingOf = (
+  previous: SentInvitation | undefined,
+  isBlocked: boolean,
+  fresh: SentInvitation,
+  now: Date,
+): { outcome: 'sent' | 'quiet'; invitation: SentInvitation } => {
+  const standing = previous && previous.expiresAt > now ? previous : undefined
+  const refusedAt = previous?.refusedAt
+  const isRefused = refusedAt !== undefined && now.getTime() - refusedAt.getTime() < REFUSAL_MS
+  if (isBlocked || isRefused)
+    return {
+      outcome: 'quiet',
+      invitation: { ...(standing ?? fresh), refusedAt: refusedAt ?? now },
+    }
+  if (!standing || refusedAt) return { outcome: 'sent', invitation: { ...fresh, pushedAt: now } }
+  if (standing.pushedAt && now.getTime() - standing.pushedAt.getTime() < RESEND_AFTER_MS)
+    return { outcome: 'quiet', invitation: standing }
+  // The push names the friend it goes through this time: so must the card.
+  return {
+    outcome: 'sent',
+    invitation: { ...standing, sharedFriendId: fresh.sharedFriendId, pushedAt: now },
+  }
+}
+
+/** Whether an invitation still waits for its recipient's answer. */
+export const awaitsAnswer = (invitation: SentInvitation, now: Date): boolean =>
+  invitation.expiresAt > now && invitation.refusedAt === undefined

@@ -49,6 +49,87 @@ const befriend = async () => {
   return code
 }
 
+describe('an invitation received', () => {
+  const RECEIVED = `{ receivedFriendInvitations {
+    code userId firstName avatarHero avatarColor sharedFriendName
+  } }`
+
+  /** Alice and Carol are both Bob's friends; Alice invites Carol through him. */
+  const inviteCarol = async () => {
+    await befriend()
+    fake.seed('friendships', 'bob--carol', {
+      id: 'bob--carol',
+      userIds: [bob, carol],
+      since: new Date(),
+    })
+    fake.seed('users', alice, {
+      userId: alice,
+      firstName: 'Alice',
+      avatar: { kind: 'hero', hero: 'merlin' },
+    })
+    fake.seed('users', bob, { userId: bob, firstName: 'Bob' })
+    startFakeRequest()
+    const sent = await as(alice)(
+      'mutation { inviteFriendOfFriend(friendId: "bob", userId: "carol") }',
+    )
+    expect(sent.errors).toBeUndefined()
+    startFakeRequest()
+  }
+  const received = async () => {
+    const answer = await as(carol)(RECEIVED)
+    expect(answer.errors).toBeUndefined()
+    return (answer.data as { receivedFriendInvitations: { code: string; userId: string }[] })
+      .receivedFriendInvitations
+  }
+
+  test('says who sent it and the friend they share, and is taken up by its code', async () => {
+    await inviteCarol()
+
+    const [invitation] = await received()
+    expect(invitation).toMatchObject({
+      code: expect.any(String),
+      userId: 'alice',
+      firstName: 'Alice',
+      avatarHero: 'MERLIN',
+      avatarColor: null,
+      sharedFriendName: 'Bob',
+    })
+    const accepted = await as(carol)(
+      'mutation Accept($code: String!) { acceptFriendInvitation(code: $code) { userId } }',
+      { code: invitation.code },
+    )
+    expect(accepted.data?.acceptFriendInvitation).toEqual({ userId: 'alice' })
+    expect(await received()).toEqual([])
+  })
+
+  test('refused, leaves the list; refused again by somebody never invited, answers false', async () => {
+    await inviteCarol()
+
+    const refused = await as(carol)('mutation { refuseFriendInvitation(userId: "alice") }')
+    const nothing = await as(alice)('mutation { refuseFriendInvitation(userId: "carol") }')
+
+    expect(refused.data?.refuseFriendInvitation).toBe(true)
+    expect(nothing.data?.refuseFriendInvitation).toBe(false)
+    expect(await received()).toEqual([])
+  })
+
+  test('its sender blocked, is listed in the settings until unblocked', async () => {
+    await inviteCarol()
+    const BLOCKED = '{ blockedReaders { userId firstName avatarHero avatarColor } }'
+
+    const blocked = await as(carol)('mutation { blockReader(userId: "alice") }')
+    expect(blocked.data?.blockReader).toBe(true)
+    expect(await received()).toEqual([])
+    expect((await as(carol)(BLOCKED)).data?.blockedReaders).toEqual([
+      { userId: 'alice', firstName: 'Alice', avatarHero: 'MERLIN', avatarColor: null },
+    ])
+
+    const unblocked = await as(carol)('mutation { unblockReader(userId: "alice") }')
+    expect(unblocked.data?.unblockReader).toBe(true)
+    expect((await as(carol)(BLOCKED)).data?.blockedReaders).toEqual([])
+  })
+})
+
 describe('inviting somebody to share libraries', () => {
   // Every extra code is another key to the reader's library outstanding.
   test('answers the invitation already standing rather than making another', async () => {

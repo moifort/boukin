@@ -38,7 +38,8 @@ builder.mutationFields((t) => ({
       'link that reached more people than intended opens nothing twice.\n\n' +
       'Accepting an invitation already taken up answers the friendship that ' +
       'exists rather than failing. Fails with `NOT_FOUND` for a code that names ' +
-      'nothing, `INVITATION_EXPIRED` past its week, and `BAD_USER_INPUT` for ' +
+      'nothing, was sent to somebody else or stands between readers one of whom ' +
+      'blocked the other, `INVITATION_EXPIRED` past its week, and `BAD_USER_INPUT` for ' +
       "the reader's own invitation.",
     args: {
       code: t.arg.string({
@@ -65,9 +66,10 @@ builder.mutationFields((t) => ({
     description:
       'Send the reader’s invitation to somebody a friend shares with, by a push that ' +
       'opens it, in their language.\n\n' +
-      'It is the invitation `inviteFriend` answers, standing a week. Asking again for ' +
-      'the same person pushes it again once a day at most; sooner, nothing more leaves ' +
-      'and it answers true. ' +
+      'The invitation is theirs alone and stands a week. Asking again for the same person ' +
+      'pushes it again once a day at most; sooner, or when they refused it within the ' +
+      'month or blocked the reader, nothing leaves and it answers true: neither is told. ' +
+      'Inviting somebody the reader had blocked lifts the block. ' +
       'Fails with `NOT_FOUND` when the friend is not the reader’s or the person not the ' +
       'friend’s, and `BAD_USER_INPUT` for the reader’s own friend or the reader.',
     args: {
@@ -87,6 +89,35 @@ builder.mutationFields((t) => ({
         .with('not-found', () => notFound('Not a friend of that friend'))
         .with('already-friends', () => badUserInput('Already your friend'))
         .exhaustive()
+    },
+  }),
+
+  refuseFriendInvitation: t.boolean({
+    description:
+      'Turn down an invitation received.\n\n' +
+      'It leaves the list, and the same person cannot send another for thirty days. They ' +
+      'are not told. Answers false when that person had sent none.',
+    args: { userId: t.arg({ type: 'UserId', required: true, description: 'Who sent it' }) },
+    resolve: async (_root, args, context) =>
+      (await FriendshipCommand.refuse(context.userId, args.userId)) === 'refused',
+  }),
+
+  blockReader: t.boolean({
+    description:
+      'Stop receiving invitations from somebody who sent one.\n\n' +
+      'What they sent is refused with it, and no link opens a library between the two. They ' +
+      'are not told. Answers false for somebody who never invited the reader.',
+    args: { userId: t.arg({ type: 'UserId', required: true, description: 'Who sent it' }) },
+    resolve: async (_root, args, context) =>
+      (await FriendshipCommand.block(context.userId, args.userId)) === 'blocked',
+  }),
+
+  unblockReader: t.boolean({
+    description: 'Let somebody blocked invite the reader again. Answers true, blocked or not.',
+    args: { userId: t.arg({ type: 'UserId', required: true }) },
+    resolve: async (_root, args, context) => {
+      await FriendshipCommand.unblock(context.userId, args.userId)
+      return true
     },
   }),
 

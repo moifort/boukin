@@ -58,10 +58,12 @@ import {
 import { FriendshipCommand } from '~/domain/friendship/command'
 import { FriendshipQuery } from '~/domain/friendship/query'
 import type {
+  BlockedReader,
   Friend,
   FriendBookOpinions,
   FriendOfFriend,
   FriendOpinion,
+  ReceivedInvitation,
 } from '~/domain/friendship/types'
 import { KnownStoryQuery } from '~/domain/known-story/query'
 import { NotificationUseCase } from '~/domain/notification/use-case'
@@ -76,6 +78,7 @@ import { Count, PersonName } from '~/domain/shared/primitives'
 import { lovedFirst, lovedRankOf } from '~/domain/shared/rating'
 import type { AuthorName, Count as CountValue, UserId } from '~/domain/shared/types'
 import { UserQuery } from '~/domain/user/query'
+import type { Avatar } from '~/domain/user/types'
 import { newestFirst, sharedWishOf } from '~/domain/wish/business-rules'
 import { WishQuery } from '~/domain/wish/query'
 import type { Wish, WishId } from '~/domain/wish/types'
@@ -83,6 +86,14 @@ import { WishUseCase } from '~/domain/wish/use-case'
 import { createLogger } from '~/system/logger'
 
 const logger = createLogger('friendship')
+
+/** Who somebody is to another reader: a first name, and the hero or colour they
+ *  wear. A photo is never carried: it is theirs. */
+const faceOf = (userId: UserId, profile?: { firstName: string; avatar?: Avatar }) => ({
+  userId,
+  firstName: profile?.firstName,
+  ...(profile?.avatar && profile.avatar.kind !== 'photo' ? { avatar: profile.avatar } : {}),
+})
 
 /** How many of a shelf a profile shows. A friend's profile is a glance at what
  *  they are reading, not a second library to browse: a pile of four hundred
@@ -269,31 +280,28 @@ export namespace FriendshipUseCase {
 
   /** The people a friend shares with, the reader aside: the reader's own
    *  friends among them first, then the others, each group by first name, the
-   *  others marked when the reader's standing invitation went to them.
+   *  others marked when an invitation of the reader's to them still stands.
    *  Answers `'not-friends'` for anybody the reader is not friends with. */
   export const friendsOfFriend = async (
     userId: UserId,
     friendId: UserId,
     now = new Date(),
   ): Promise<FriendOfFriend[] | 'not-friends'> => {
-    const [mine, theirs, invitation] = await Promise.all([
+    const [mine, theirs, invited] = await Promise.all([
       FriendshipQuery.friendsOf(userId),
       FriendshipQuery.friendsOf(friendId),
-      FriendshipQuery.standingInvitationOf(userId, now),
+      FriendshipQuery.invitedBy(userId, now),
     ])
     if (!mine.includes(friendId)) return 'not-friends'
     const others = theirs.filter((id) => id !== userId)
     const profiles = await UserQuery.profilesOf(others)
     return others
       .map((id) => {
-        const profile = profiles.get(id)
         const mutual = mine.includes(id)
         return {
-          userId: id,
-          firstName: profile?.firstName,
-          ...(profile?.avatar?.kind === 'photo' ? {} : { avatar: profile?.avatar }),
+          ...faceOf(id, profiles.get(id)),
           mutual,
-          invited: !mutual && (invitation?.sentTo ?? []).includes(id),
+          invited: !mutual && invited.includes(id),
         }
       })
       .sort(
@@ -303,14 +311,14 @@ export namespace FriendshipUseCase {
       )
   }
 
-  /** Send the reader's invitation to somebody a friend shares with, by a push
-   *  that opens it, in the recipient's language.
+  /** Invite somebody a friend shares with, by a push in their language.
    *
-   *  The invitation is the reader's standing one, the same the link carries.
-   *  Asking again for the same person sends it again, once a day at most;
-   *  sooner, nothing more leaves and the answer is still `'sent'`. Answers `'not-friends'` when the friend is not the reader's,
-   *  `'not-found'` when the person is not the friend's, and `'already-friends'`
-   *  for the reader's own friend or the reader. */
+   *  The invitation is theirs alone. Asking again for the same person sends it
+   *  again, once a day at most; sooner, or when they refused it lately or
+   *  blocked the reader, nothing leaves and the answer is still `'sent'`.
+   *  Answers `'not-friends'` when the friend is not the reader's, `'not-found'`
+   *  when the person is not the friend's, and `'already-friends'` for the
+   *  reader's own friend or the reader. */
   export const inviteFriendOfFriend = async (
     userId: UserId,
     friendId: UserId,
@@ -325,11 +333,10 @@ export namespace FriendshipUseCase {
     if (!mine.includes(friendId)) return 'not-friends'
     if (personId === userId || mine.includes(personId)) return 'already-friends'
     if (!theirs.includes(personId)) return 'not-found'
-    const invitation = await FriendshipCommand.invite(userId, now)
-    const recorded = await FriendshipCommand.recordSent(invitation.code, personId, now)
-    if (recorded === 'too-soon') return 'sent'
-    // Taken up by somebody since it was read: a fresh one is made and sent.
-    if (recorded === 'gone') return inviteFriendOfFriend(userId, friendId, personId, language, now)
+    const sending = await FriendshipCommand.sendTo(userId, personId, friendId, now)
+    if (sending === 'already-friends') return 'already-friends'
+    if (sending.outcome === 'quiet') return 'sent'
+    const { invitation } = sending
     const [names, languages] = await Promise.all([
       UserQuery.namesOf([userId, friendId]),
       UserQuery.languagesOf([personId]),
@@ -350,6 +357,44 @@ export namespace FriendshipUseCase {
       logger.warn('invitation push failed', { error, to: personId })
     }
     return 'sent'
+  }
+
+  /** The invitations waiting for the reader's answer, the latest first, each
+   *  with who sent it and the friend they share while that friend is still the
+   *  reader's. */
+  export const receivedInvitations = async (
+    userId: UserId,
+    now = new Date(),
+  ): Promise<ReceivedInvitation[]> => {
+    const waiting = await FriendshipQuery.awaitingAnswerOf(userId, now)
+    if (waiting.length === 0) return []
+    const mine = await FriendshipQuery.friendsOf(userId)
+    const shared = waiting
+      .map((invitation) => invitation.sharedFriendId)
+      .filter((id) => mine.includes(id))
+    const profiles = await UserQuery.profilesOf([
+      ...new Set([...waiting.map((invitation) => invitation.userId), ...shared]),
+    ])
+    return waiting.map((invitation) => ({
+      code: invitation.code,
+      ...faceOf(invitation.userId, profiles.get(invitation.userId)),
+      sharedFriendName: shared.includes(invitation.sharedFriendId)
+        ? profiles.get(invitation.sharedFriendId)?.firstName
+        : undefined,
+      sentAt: invitation.createdAt,
+      expiresAt: invitation.expiresAt,
+    }))
+  }
+
+  /** Whom the reader blocked, the latest first. */
+  export const blockedReaders = async (userId: UserId): Promise<BlockedReader[]> => {
+    const blocked = await FriendshipQuery.blocksOf(userId)
+    if (blocked.length === 0) return []
+    const profiles = await UserQuery.profilesOf(blocked.map((block) => block.blockedId))
+    return blocked.map(({ blockedId, since }) => ({
+      ...faceOf(blockedId, profiles.get(blockedId)),
+      since,
+    }))
   }
 
   /** One friend's statistics page, worked out from the books they share only.

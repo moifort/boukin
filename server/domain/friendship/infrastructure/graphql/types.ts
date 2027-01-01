@@ -18,10 +18,12 @@ import {
 import { SeriesMembershipType } from '~/domain/book/infrastructure/graphql/types'
 import { FriendActivityKindEnum } from '~/domain/friendship/infrastructure/graphql/enums'
 import type {
+  BlockedReader,
   Friend,
   FriendBookOpinions,
   FriendOfFriend,
   FriendOpinion,
+  ReceivedInvitation,
 } from '~/domain/friendship/types'
 import type {
   FriendBook,
@@ -357,8 +359,8 @@ export const FriendOfFriendType = builder.objectRef<FriendOfFriend>('FriendOfFri
     }),
     invited: t.boolean({
       description:
-        'The reader’s standing invitation was sent to them already. Always false for a ' +
-        'friend of the reader.',
+        'An invitation of the reader’s to them still stands, refused or not: a refusal is ' +
+        'never told. Always false for a friend of the reader.',
       resolve: (person) => person.invited,
     }),
     firstName: t.string({
@@ -588,6 +590,76 @@ export const FriendInvitationType = builder
       expiresAt: t.field({ type: 'DateTime', resolve: (invitation) => invitation.expiresAt }),
     }),
   })
+
+const FACE_HERO = 'The hero they wear as an avatar. Null with a colour, a photo or no avatar.'
+const FACE_COLOR = 'The colour their initials are drawn on. Null with a hero, a photo or no avatar.'
+
+export const ReceivedFriendInvitationType = builder
+  .objectRef<ReceivedInvitation>('ReceivedFriendInvitation')
+  .implement({
+    description:
+      'An invitation to share libraries, sent to the reader by a friend of a friend and ' +
+      'waiting for their answer.',
+    fields: (t) => ({
+      code: t.exposeString('code', { description: 'What `acceptFriendInvitation` takes.' }),
+      userId: t.field({
+        type: 'UserId',
+        description: 'Who sent it: whom to refuse or to block.',
+        resolve: (invitation) => invitation.userId,
+      }),
+      firstName: t.string({
+        nullable: true,
+        description: 'Null for an account that never finished its onboarding.',
+        resolve: (invitation) => invitation.firstName ?? null,
+      }),
+      avatarHero: t.field({
+        type: AvatarHeroEnum,
+        nullable: true,
+        description: FACE_HERO,
+        resolve: ({ avatar }) => (avatar?.kind === 'hero' ? avatar.hero : null),
+      }),
+      avatarColor: t.field({
+        type: AvatarColorEnum,
+        nullable: true,
+        description: FACE_COLOR,
+        resolve: ({ avatar }) => (avatar?.kind === 'initials' ? avatar.color : null),
+      }),
+      sharedFriendName: t.string({
+        nullable: true,
+        description:
+          'The first name of the friend they share. Null once that friend is no longer the ' +
+          'reader’s.',
+        resolve: (invitation) => invitation.sharedFriendName ?? null,
+      }),
+      sentAt: t.field({ type: 'DateTime', resolve: (invitation) => invitation.sentAt }),
+      expiresAt: t.field({ type: 'DateTime', resolve: (invitation) => invitation.expiresAt }),
+    }),
+  })
+
+export const BlockedReaderType = builder.objectRef<BlockedReader>('BlockedReader').implement({
+  description: 'Somebody the reader no longer receives invitations from.',
+  fields: (t) => ({
+    userId: t.field({ type: 'UserId', resolve: (blocked) => blocked.userId }),
+    firstName: t.string({
+      nullable: true,
+      description: 'Null for an account that never finished its onboarding.',
+      resolve: (blocked) => blocked.firstName ?? null,
+    }),
+    avatarHero: t.field({
+      type: AvatarHeroEnum,
+      nullable: true,
+      description: FACE_HERO,
+      resolve: ({ avatar }) => (avatar?.kind === 'hero' ? avatar.hero : null),
+    }),
+    avatarColor: t.field({
+      type: AvatarColorEnum,
+      nullable: true,
+      description: FACE_COLOR,
+      resolve: ({ avatar }) => (avatar?.kind === 'initials' ? avatar.color : null),
+    }),
+    since: t.field({ type: 'DateTime', resolve: (blocked) => blocked.since }),
+  }),
+})
 
 export const FriendLoverType = builder.objectRef<FriendLover>('FriendLover').implement({
   description: 'A friend who loves something Découvrir suggests.',

@@ -5,6 +5,7 @@ import { fakeDb, resetFakeFirestore } from '~/test/fake-firestore'
 mock.module('~/system/firebase', () => ({ db: fakeDb }))
 
 const { FriendshipCommand } = await import('~/domain/friendship/command')
+const { FriendshipQuery } = await import('~/domain/friendship/query')
 
 const reader = 'reader-1' as UserId
 const DAY_MS = 86_400_000
@@ -95,15 +96,17 @@ describe('taking an invitation up', () => {
     expect(friendshipsOf(reader)).toHaveLength(1)
   })
 
-  test('reads two documents and runs no query', async () => {
+  test('reads four documents and runs one query', async () => {
     const { code } = await FriendshipCommand.invite(reader, NOW)
     const docReads = fake.docReads
     const queryReads = fake.queryReads
 
     await FriendshipCommand.accept(friend, code, NOW)
 
-    expect(fake.docReads - docReads).toBe(2)
-    expect(fake.queryReads - queryReads).toBe(0)
+    // The link, the friendship and a block on either side; and whether the code
+    // was sent to one person.
+    expect(fake.docReads - docReads).toBe(4)
+    expect(fake.queryReads - queryReads).toBe(1)
   })
 
   test('removes an expired invitation and says so', async () => {
@@ -124,5 +127,46 @@ describe('taking an invitation up', () => {
 
   test('answers not-found for an unknown code', async () => {
     expect(await FriendshipCommand.accept(friend, 'ZZZZZZZZ', NOW)).toBe('not-found')
+  })
+})
+
+describe('blocking a sender', () => {
+  const sender = 'reader-2' as UserId
+  const shared = 'reader-3' as UserId
+
+  // No code opens anything between the two any more: left waiting, the card
+  // could not be accepted, and would tell the sender they are blocked.
+  test('takes back the invitation the reader had sent them', async () => {
+    await FriendshipCommand.sendTo(reader, sender, shared, NOW)
+    await FriendshipCommand.sendTo(sender, reader, shared, NOW)
+
+    expect(await FriendshipCommand.block(reader, sender, NOW)).toBe('blocked')
+
+    expect(await FriendshipQuery.awaitingAnswerOf(sender, NOW)).toEqual([])
+    expect(await FriendshipQuery.awaitingAnswerOf(reader, NOW)).toEqual([])
+  })
+
+  test('remembers that the sender had refused the reader', async () => {
+    await FriendshipCommand.sendTo(reader, sender, shared, NOW)
+    await FriendshipCommand.refuse(sender, reader, NOW)
+    await FriendshipCommand.sendTo(sender, reader, shared, NOW)
+    await FriendshipCommand.block(reader, sender, NOW)
+
+    const later = new Date(NOW.getTime() + 2 * DAY_MS)
+    expect(await FriendshipCommand.sendTo(reader, sender, shared, later)).toMatchObject({
+      outcome: 'quiet',
+    })
+  })
+
+  // « expired » would say that the code named something all along.
+  test('answers not-found for a link of the reader’s, lapsed or not, and leaves it', async () => {
+    const { code } = await FriendshipCommand.invite(reader, NOW)
+    await FriendshipCommand.sendTo(sender, reader, shared, NOW)
+    await FriendshipCommand.block(reader, sender, NOW)
+
+    const later = new Date(NOW.getTime() + 8 * DAY_MS)
+    expect(await FriendshipCommand.accept(sender, code, NOW)).toBe('not-found')
+    expect(await FriendshipCommand.accept(sender, code, later)).toBe('not-found')
+    expect(fake.data('friend-invitations', code)).not.toBeNull()
   })
 })

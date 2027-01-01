@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
-import type { Invitation } from '~/domain/friendship/types'
+import type { ReaderBlock, SentInvitation } from '~/domain/friendship/types'
 import type { UserId } from '~/domain/shared/types'
 import type { WishId } from '~/domain/wish/types'
 import {
@@ -31,6 +31,7 @@ mock.module('~/system/apns', () => ({
 }))
 
 const { FriendshipCommand } = await import('~/domain/friendship/command')
+const { FriendshipQuery } = await import('~/domain/friendship/query')
 const { FriendshipUseCase } = await import('~/domain/friendship/use-case')
 const { KnownStoryCommand } = await import('~/domain/known-story/command')
 const { NotificationCommand } = await import('~/domain/notification/command')
@@ -350,6 +351,12 @@ describe('a friend’s friends', () => {
 describe('inviting a friend’s friend', () => {
   const margaux = 'margaux' as UserId
   const stranger = 'stranger' as UserId
+  const inDays = (days: number) => new Date(now.getTime() + days * 86_400_000)
+  const invite = (person: UserId, at = now) =>
+    FriendshipUseCase.inviteFriendOfFriend(reader, friend, person, 'fr', at)
+  const sentTo = (person: UserId) =>
+    fake.snapshot('sent-invitations').get(`reader~${person}`) as SentInvitation | undefined
+  const invitedBy = (userId: UserId, at: Date) => FriendshipQuery.invitedBy(userId, at)
 
   beforeEach(async () => {
     pushed.length = 0
@@ -382,33 +389,15 @@ describe('inviting a friend’s friend', () => {
   test('pushes it again to the same person once a day has passed, never sooner', async () => {
     const later = new Date(now.getTime() + 23 * 3_600_000)
     const nextDay = new Date(now.getTime() + 24 * 3_600_000)
-    const invite = (at: Date) =>
-      FriendshipUseCase.inviteFriendOfFriend(reader, friend, margaux, 'fr', at)
 
-    expect(await invite(now)).toBe('sent')
-    expect(await invite(later)).toBe('sent')
+    expect(await invite(margaux, now)).toBe('sent')
+    expect(await invite(margaux, later)).toBe('sent')
     expect(pushed).toHaveLength(1)
-    expect(await invite(nextDay)).toBe('sent')
+    expect(await invite(margaux, nextDay)).toBe('sent')
 
     expect(pushed).toHaveLength(2)
     expect(pushed[1].link).toBe(pushed[0].link)
-    const [invitation] = [...fake.snapshot('friend-invitations').values()]
-    expect(invitation?.sentTo).toEqual([margaux])
-    expect((invitation as Invitation | undefined)?.pushedAt?.[margaux]).toEqual(nextDay)
-  })
-
-  test('pushes again at once to somebody invited before resending existed', async () => {
-    const { code } = await FriendshipCommand.invite(reader, now)
-    fake.seed('friend-invitations', code, {
-      ...fake.data('friend-invitations', code),
-      sentTo: [margaux],
-    })
-
-    expect(await FriendshipUseCase.inviteFriendOfFriend(reader, friend, margaux, 'fr', now)).toBe(
-      'sent',
-    )
-
-    expect(pushed).toHaveLength(1)
+    expect(sentTo(margaux)?.pushedAt).toEqual(nextDay)
   })
 
   test('keeps both people invited at once, and pushes one asked twice at once only once', async () => {
@@ -417,23 +406,178 @@ describe('inviting a friend’s friend', () => {
       userIds: [friend, stranger],
       since: yesterday,
     })
-    const invite = (person: UserId) =>
-      FriendshipUseCase.inviteFriendOfFriend(reader, friend, person, 'fr', now)
-    await FriendshipCommand.invite(reader, now)
 
     await Promise.all([invite(margaux), invite(margaux), invite(stranger)])
 
     expect(pushed).toHaveLength(1)
-    const [invitation] = [...fake.snapshot('friend-invitations').values()]
-    expect(invitation?.sentTo).toEqual([margaux, stranger])
+    expect(sentTo(margaux)?.code).not.toBe(sentTo(stranger)?.code)
   })
 
-  test('never brings back an invitation taken up before the send was recorded', async () => {
-    const { code } = await FriendshipCommand.invite(reader, now)
-    await FriendshipCommand.accept(stranger, code, now)
+  test('one person taking theirs up leaves the others’ waiting, and the link whole', async () => {
+    fake.seed('friendships', 'friend--stranger', {
+      id: 'friend--stranger',
+      userIds: [friend, stranger],
+      since: yesterday,
+    })
+    const link = await FriendshipCommand.invite(reader, now)
+    await invite(margaux)
+    await invite(stranger)
 
-    expect(await FriendshipCommand.recordSent(code, margaux)).toBe('gone')
-    expect(fake.data('friend-invitations', code)).toBeNull()
+    await FriendshipCommand.accept(margaux, sentTo(margaux)?.code ?? '', now)
+
+    expect(await FriendshipUseCase.receivedInvitations(margaux, now)).toEqual([])
+    expect(await FriendshipUseCase.receivedInvitations(stranger, now)).toHaveLength(1)
+    expect((await FriendshipCommand.invite(reader, now)).code).toBe(link.code)
+  })
+
+  test('opens for the person it was sent to alone', async () => {
+    await invite(margaux)
+
+    expect(await FriendshipCommand.accept(stranger, sentTo(margaux)?.code ?? '', now)).toBe(
+      'not-found',
+    )
+    expect(await FriendshipUseCase.receivedInvitations(margaux, now)).toHaveLength(1)
+  })
+
+  test('waits for an answer, naming who sent it and the friend they share, for a week', async () => {
+    await invite(margaux)
+
+    const waiting = await FriendshipUseCase.receivedInvitations(margaux, now)
+    expect(waiting).toMatchObject([
+      { userId: reader, firstName: 'Alix', sharedFriendName: 'Camille' },
+    ])
+    expect(waiting[0].expiresAt).toEqual(inDays(7))
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(7))).toEqual([])
+    expect(await FriendshipCommand.accept(margaux, waiting[0].code, inDays(7))).toBe('expired')
+  })
+
+  test('no longer names a shared friend who is not the recipient’s any more', async () => {
+    await invite(margaux)
+    await FriendshipCommand.remove(margaux, friend)
+
+    const [waiting] = await FriendshipUseCase.receivedInvitations(margaux, now)
+    expect(waiting.userId).toBe(reader)
+    expect(waiting.sharedFriendName).toBeUndefined()
+  })
+
+  test('refused, it is gone and the sender quiet for thirty days, without being told', async () => {
+    await invite(margaux)
+    expect(await FriendshipCommand.refuse(margaux, reader, now)).toBe('refused')
+
+    expect(await FriendshipUseCase.receivedInvitations(margaux, now)).toEqual([])
+    expect(await invitedBy(reader, now)).toEqual([margaux])
+    // Lapsed for the sender, who sends another: it says sent, nothing arrives.
+    expect(await invitedBy(reader, inDays(8))).toEqual([])
+    expect(await invite(margaux, inDays(29))).toBe('sent')
+    expect(pushed).toHaveLength(1)
+    expect(await invitedBy(reader, inDays(29))).toEqual([margaux])
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(29))).toEqual([])
+    // The quiet one does not appear by itself once the month is over.
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(31))).toEqual([])
+
+    expect(await invite(margaux, inDays(31))).toBe('sent')
+    expect(pushed).toHaveLength(2)
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(31))).toHaveLength(1)
+  })
+
+  test('a blocked sender is never heard again, nor told', async () => {
+    await invite(margaux)
+    expect(await FriendshipCommand.block(margaux, reader, now)).toBe('blocked')
+
+    expect(await FriendshipUseCase.receivedInvitations(margaux, now)).toEqual([])
+    expect(await invite(margaux, inDays(60))).toBe('sent')
+    expect(pushed).toHaveLength(1)
+    expect(await invitedBy(reader, inDays(60))).toEqual([margaux])
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(60))).toEqual([])
+    expect(await FriendshipUseCase.blockedReaders(margaux)).toEqual([
+      { userId: reader, firstName: 'Alix', since: now },
+    ])
+  })
+
+  test('no link opens a library between a reader and the one they blocked', async () => {
+    await invite(margaux)
+    await FriendshipCommand.block(margaux, reader, now)
+    const theirs = await FriendshipCommand.invite(reader, now)
+    const mine = await FriendshipCommand.invite(margaux, now)
+
+    expect(await FriendshipCommand.accept(margaux, theirs.code, now)).toBe('not-found')
+    expect(await FriendshipCommand.accept(reader, mine.code, now)).toBe('not-found')
+    expect(await FriendshipQuery.areFriends(reader, margaux)).toBe(false)
+  })
+
+  test('unblocked, they can invite again at once, what they sent meanwhile forgotten', async () => {
+    await invite(margaux)
+    await FriendshipCommand.block(margaux, reader, now)
+    await invite(margaux, inDays(2))
+    await FriendshipCommand.unblock(margaux, reader)
+
+    expect(await FriendshipUseCase.blockedReaders(margaux)).toEqual([])
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(2))).toEqual([])
+    expect(await invite(margaux, inDays(2))).toBe('sent')
+    expect(pushed).toHaveLength(2)
+    expect(await FriendshipUseCase.receivedInvitations(margaux, inDays(2))).toHaveLength(1)
+  })
+
+  test('inviting somebody blocked lifts the block, so they can take it up', async () => {
+    await invite(margaux)
+    await FriendshipCommand.block(margaux, reader, now)
+
+    await FriendshipUseCase.inviteFriendOfFriend(margaux, friend, reader, 'fr', now)
+
+    const [waiting] = await FriendshipUseCase.receivedInvitations(reader, now)
+    expect(await FriendshipCommand.accept(reader, waiting.code, now)).toMatchObject({
+      userIds: [margaux, reader],
+    })
+  })
+
+  test('two invitations that cross end together with the first taken up', async () => {
+    await invite(margaux)
+    await FriendshipUseCase.inviteFriendOfFriend(margaux, friend, reader, 'fr', now)
+
+    await FriendshipCommand.accept(margaux, sentTo(margaux)?.code ?? '', now)
+
+    expect(fake.snapshot('sent-invitations').size).toBe(0)
+  })
+
+  test('a friendship made meanwhile is seen where the invitation is stored', async () => {
+    fake.seed('friendships', 'margaux--reader', {
+      id: 'margaux--reader',
+      userIds: [margaux, reader],
+      since: now,
+    })
+    expect(await FriendshipCommand.sendTo(reader, margaux, friend, now)).toBe('already-friends')
+    expect(sentTo(margaux)).toBeUndefined()
+  })
+
+  test('refuses and blocks nobody who never invited the reader', async () => {
+    expect(await FriendshipCommand.refuse(margaux, reader, now)).toBe('not-found')
+    expect(await FriendshipCommand.block(margaux, reader, now)).toBe('not-found')
+    expect(fake.snapshot('reader-blocks').size).toBe(0)
+  })
+
+  test('an account deleted takes what it sent, received, blocked, and was blocked by', async () => {
+    const block = (userId: UserId, blockedId: UserId): ReaderBlock => ({
+      userId,
+      blockedId,
+      since: now,
+    })
+    await invite(margaux)
+    await FriendshipUseCase.inviteFriendOfFriend(margaux, friend, reader, 'fr', now)
+    fake.seed('reader-blocks', 'reader~stranger', block(reader, stranger))
+    fake.seed('reader-blocks', 'stranger~reader', block(stranger, reader))
+    fake.seed('reader-blocks', 'stranger~margaux', block(stranger, margaux))
+
+    await FriendshipCommand.deleteAllForUser(reader)
+
+    expect(fake.snapshot('sent-invitations').size).toBe(0)
+    expect([...fake.snapshot('reader-blocks').keys()]).toEqual(['stranger~margaux'])
+  })
+
+  test('costs one query when nothing waits, the cost of every opening of the app', async () => {
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    await FriendshipUseCase.receivedInvitations(margaux, now)
+    expect(fake.docReads - before.docs).toBe(0)
+    expect(fake.queryReads - before.queries).toBe(1)
   })
 
   test('refuses a stranger’s friends, a stranger, and the reader’s own friend', async () => {

@@ -1,10 +1,11 @@
+import { sendingOf } from '~/domain/friendship/business-rules'
 import * as repository from '~/domain/friendship/infrastructure/repository'
 import {
   freshInvitationCode,
   friendshipIdOf,
   invitationCodeIn,
 } from '~/domain/friendship/primitives'
-import type { Friendship, Invitation, InvitationCode } from '~/domain/friendship/types'
+import type { Friendship, Invitation, SentInvitation } from '~/domain/friendship/types'
 import type { UserId } from '~/domain/shared/types'
 
 /** How long an invitation stands. Long enough to be sent and picked up a few
@@ -13,10 +14,6 @@ import type { UserId } from '~/domain/shared/types'
 const INVITATION_DAYS = 7
 
 const DAY_MS = 86_400_000
-
-/** How long before the same person can be pushed the invitation again: enough
- *  for a missed notification to be sent anew, never enough to pester. */
-const RESEND_AFTER_MS = DAY_MS
 
 export namespace FriendshipCommand {
   /** The reader's invitation: the one still standing, or a fresh one.
@@ -40,23 +37,62 @@ export namespace FriendshipCommand {
     })
   }
 
-  /** Remember that the invitation goes to a friend of a friend, or goes again.
-   *  `too-soon` when it was pushed to them less than a day ago, so a reader
-   *  tapping « Renvoyer » over and over sends one notification a day at most.
-   *  `gone` when somebody took it up in between, which must not bring back a
-   *  code already spent. */
-  export const recordSent = (
-    code: InvitationCode,
+  /** Send one person an invitation of their own, or send it again.
+   *
+   *  `sent` when a push is to leave, `quiet` when none is: pushed less than a
+   *  day ago, refused lately, or the sender is blocked. The sender is answered
+   *  the same either way. Inviting somebody the reader had blocked lifts the
+   *  block: they could not take the invitation up otherwise. */
+  export const sendTo = (
+    userId: UserId,
     to: UserId,
+    sharedFriendId: UserId,
     now = new Date(),
-  ): Promise<'recorded' | 'resent' | 'too-soon' | 'gone'> =>
-    repository.recordInvitationSent(code, to, now, RESEND_AFTER_MS)
+  ): Promise<{ outcome: 'sent' | 'quiet'; invitation: SentInvitation } | 'already-friends'> => {
+    const fresh: SentInvitation = {
+      code: freshInvitationCode(),
+      userId,
+      to,
+      sharedFriendId,
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + INVITATION_DAYS * DAY_MS),
+    }
+    return repository.sendInvitation(fresh, friendshipIdOf(userId, to), (standing, isBlocked) =>
+      sendingOf(standing, isBlocked, fresh, now),
+    )
+  }
+
+  /** Turn an invitation down: it stops waiting, and the same person is not
+   *  heard again for a month. They are not told. */
+  export const refuse = (
+    userId: UserId,
+    senderId: UserId,
+    now = new Date(),
+  ): Promise<'refused' | 'not-found'> => repository.refuseInvitation(userId, senderId, now)
+
+  /** Never hear again from somebody who sent an invitation. They are not told,
+   *  and neither can take up a link of the other's. `not-found` for somebody
+   *  who never invited the reader. */
+  export const block = (
+    userId: UserId,
+    senderId: UserId,
+    now = new Date(),
+  ): Promise<'blocked' | 'not-found'> => repository.blockSender(userId, senderId, now)
+
+  /** Let somebody invite the reader again, from now on: what they sent while
+   *  blocked is forgotten, so it neither appears nor holds the next one back. */
+  export const unblock = (userId: UserId, blockedId: UserId): Promise<void> =>
+    repository.unblock(userId, blockedId)
 
   /** Take an invitation up.
    *
    *  The code is spent on success: it opened the library it was meant to open,
    *  and leaving it live would let whoever else the link reached in too. An
    *  expired one is cleaned up on the way past rather than left to rot.
+   *
+   *  An invitation sent to one person opens for them alone, even refused
+   *  before. Between two readers one of whom blocked the other, no code opens
+   *  anything: it answers not-found, as if it named nothing.
    *
    *  Read, checked, written and spent in one transaction: two readers tapping
    *  the same forwarded link at once get one friendship between them, the
@@ -78,9 +114,9 @@ export namespace FriendshipCommand {
     return repository.takeUpInvitation(
       parsed,
       userId,
-      (invitation) => ({
-        id: friendshipIdOf(invitation.userId, userId),
-        userIds: [invitation.userId, userId].sort() as UserId[],
+      (senderId) => ({
+        id: friendshipIdOf(senderId, userId),
+        userIds: [senderId, userId].sort() as UserId[],
         since: now,
       }),
       now,
@@ -101,8 +137,8 @@ export namespace FriendshipCommand {
     return 'removed'
   }
 
-  /** An account deletion takes its friendships with it, and the invitation it
-   *  may have left open. */
+  /** An account deletion takes its friendships with it, the invitations it sent
+   *  or received, and the blocks on either side. */
   export const deleteAllForUser = (userId: UserId): Promise<void> =>
     repository.removeAllByUser(userId)
 }

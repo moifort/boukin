@@ -43,6 +43,8 @@ const perReader: Record<string, (userId: UserId) => string> = {
   'catalogue-corrections': (userId) => `${userId}~saga`,
   'data-reports': (userId) => `${userId}-report`,
   'friend-invitations': (userId) => `${userId}-code`,
+  'sent-invitations': (userId) => `${userId}~reader-9`,
+  'reader-blocks': (userId) => `${userId}~reader-9`,
   'notification-settings': (userId) => userId,
   'discovery-readers': (userId) => userId,
   'discovery-projections': (userId) => `${userId}~book`,

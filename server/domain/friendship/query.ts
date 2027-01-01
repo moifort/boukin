@@ -1,5 +1,6 @@
+import { awaitsAnswer } from '~/domain/friendship/business-rules'
 import * as repository from '~/domain/friendship/infrastructure/repository'
-import type { Friendship, Invitation } from '~/domain/friendship/types'
+import type { Friendship, ReaderBlock, SentInvitation } from '~/domain/friendship/types'
 import type { UserId } from '~/domain/shared/types'
 
 export namespace FriendshipQuery {
@@ -16,10 +17,25 @@ export namespace FriendshipQuery {
   export const areFriends = async (userId: UserId, otherId: UserId): Promise<boolean> =>
     (await friendsOf(userId)).includes(otherId)
 
-  /** The reader's invitation still standing, if they have one. */
-  export const standingInvitationOf = async (
+  /** The people the reader invited whose invitation still stands, one they
+   *  refused included: the reader is never told. */
+  export const invitedBy = async (userId: UserId, now = new Date()): Promise<UserId[]> =>
+    (await repository.findSentBy(userId)).flatMap((invitation) =>
+      invitation.expiresAt > now ? [invitation.to] : [],
+    )
+
+  /** The invitations waiting for the reader's answer, the latest first. */
+  export const awaitingAnswerOf = async (
     userId: UserId,
     now = new Date(),
-  ): Promise<Invitation | undefined> =>
-    (await repository.findInvitationsBy(userId)).find((invitation) => invitation.expiresAt > now)
+  ): Promise<SentInvitation[]> =>
+    (await repository.findReceivedBy(userId))
+      .filter((invitation) => awaitsAnswer(invitation, now))
+      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+
+  /** Whom the reader blocked, the latest first. */
+  export const blocksOf = async (userId: UserId): Promise<ReaderBlock[]> =>
+    (await repository.findBlocksBy(userId)).sort(
+      (left, right) => right.since.getTime() - left.since.getTime(),
+    )
 }

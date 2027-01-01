@@ -9,7 +9,8 @@ import type { Avatar } from '~/domain/user/types'
  *  somebody's library. */
 export type InvitationCode = Brand<string, 'InvitationCode'>
 
-/** An invitation one reader made, waiting for another to take it.
+/** The invitation a reader passes on themself, as a link: whoever holds it can
+ *  take it up, once.
  *
  *  One live invitation per reader, reused until it expires: a reader who taps
  *  "invite" three times has shared one link three times, not left three keys to
@@ -19,12 +20,57 @@ export type Invitation = {
   userId: UserId
   createdAt: Date
   expiresAt: Date
-  /** The friends of friends it was sent to by a push. */
-  sentTo?: UserId[]
-  /** When the push last went to each of them: asking again for the same
-   *  person sends it again only once a day has passed. Absent on invitations
-   *  sent before resending existed, which a resend may then reach at once. */
-  pushedAt?: Partial<Record<UserId, Date>>
+}
+
+/** An invitation sent to one person, a friend of a friend, who alone can take
+ *  it up.
+ *
+ *  One document per sender and recipient, whatever became of it: it waits for
+ *  an answer while it stands and nobody refused it. It outlives a refusal, to
+ *  remember that the same sender is not to be heard again for a while. */
+export type SentInvitation = {
+  /** What the push carries, for the builds that take it up by its link. */
+  code: InvitationCode
+  userId: UserId
+  to: UserId
+  /** The friend they share, whom the sender found them through. */
+  sharedFriendId: UserId
+  createdAt: Date
+  expiresAt: Date
+  /** When the push last left. Absent when none ever did: the recipient
+   *  refused or blocked the sender, who is never told. */
+  pushedAt?: Date
+  /** When the recipient refused it, or blocked its sender. */
+  refusedAt?: Date
+}
+
+/** An invitation waiting for the reader's answer, as the Amis tab shows it. */
+export type ReceivedInvitation = {
+  code: InvitationCode
+  userId: UserId
+  firstName?: string
+  /** The hero or colour they wear. A photo is never carried: it is theirs. */
+  avatar?: Avatar
+  /** Absent once that friend is no longer the reader's. */
+  sharedFriendName?: string
+  sentAt: Date
+  expiresAt: Date
+}
+
+/** Somebody the reader no longer wants an invitation from. They are never
+ *  told. */
+export type ReaderBlock = {
+  userId: UserId
+  blockedId: UserId
+  since: Date
+}
+
+/** A blocked reader as the settings list them. */
+export type BlockedReader = {
+  userId: UserId
+  firstName?: string
+  avatar?: Avatar
+  since: Date
 }
 
 /** Two readers who share their libraries.
@@ -62,7 +108,7 @@ export type FriendOfFriend = {
   avatar?: Avatar
   /** Also the reader's friend. */
   mutual: boolean
-  /** Sent the reader's standing invitation already. */
+  /** Sent an invitation by the reader that still stands. */
   invited: boolean
 }
 

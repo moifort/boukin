@@ -1097,6 +1097,24 @@ input AwardWinnerReleaseInput {
   key: String!
 }
 
+"""Somebody the reader no longer receives invitations from."""
+type BlockedReader {
+  """
+  The colour their initials are drawn on. Null with a hero, a photo or no avatar.
+  """
+  avatarColor: AvatarColor
+
+  """
+  The hero they wear as an avatar. Null with a colour, a photo or no avatar.
+  """
+  avatarHero: AvatarHero
+
+  """Null for an account that never finished its onboarding."""
+  firstName: String
+  since: DateTime!
+  userId: UserId!
+}
+
 """
 A book as one reader holds it.
 
@@ -2850,7 +2868,7 @@ type FriendOfFriend {
   firstName: String
 
   """
-  The reader’s standing invitation was sent to them already. Always false for a friend of the reader.
+  An invitation of the reader’s to them still stands, refused or not: a refusal is never told. Always false for a friend of the reader.
   """
   invited: Boolean!
 
@@ -4103,7 +4121,7 @@ type Mutation {
   
   Both libraries open at once: friendship here is symmetric, and there is nothing further to accept on the other side. The code is spent, so a link that reached more people than intended opens nothing twice.
   
-  Accepting an invitation already taken up answers the friendship that exists rather than failing. Fails with `NOT_FOUND` for a code that names nothing, `INVITATION_EXPIRED` past its week, and `BAD_USER_INPUT` for the reader's own invitation.
+  Accepting an invitation already taken up answers the friendship that exists rather than failing. Fails with `NOT_FOUND` for a code that names nothing, was sent to somebody else or stands between readers one of whom blocked the other, `INVITATION_EXPIRED` past its week, and `BAD_USER_INPUT` for the reader's own invitation.
   """
   acceptFriendInvitation(
     """The code, or the invitation link that ends with it"""
@@ -4248,6 +4266,16 @@ type Mutation {
     """
     sharedOn: SocialPlatform
   ): AwaitedEdition!
+
+  """
+  Stop receiving invitations from somebody who sent one.
+  
+  What they sent is refused with it, and no link opens a library between the two. They are not told. Answers false for somebody who never invited the reader.
+  """
+  blockReader(
+    """Who sent it"""
+    userId: UserId!
+  ): Boolean!
 
   """
   Change the avatar: a hero, a photo of the reader, a colour for their initials, or none of them for their initials on slate.
@@ -4570,7 +4598,7 @@ type Mutation {
   """
   Send the reader’s invitation to somebody a friend shares with, by a push that opens it, in their language.
   
-  It is the invitation `inviteFriend` answers, standing a week. Asking again for the same person pushes it again once a day at most; sooner, nothing more leaves and it answers true. Fails with `NOT_FOUND` when the friend is not the reader’s or the person not the friend’s, and `BAD_USER_INPUT` for the reader’s own friend or the reader.
+  The invitation is theirs alone and stands a week. Asking again for the same person pushes it again once a day at most; sooner, or when they refused it within the month or blocked the reader, nothing leaves and it answers true: neither is told. Inviting somebody the reader had blocked lifts the block. Fails with `NOT_FOUND` when the friend is not the reader’s or the person not the friend’s, and `BAD_USER_INPUT` for the reader’s own friend or the reader.
   """
   inviteFriendOfFriend(
     """The friend they share"""
@@ -4691,6 +4719,16 @@ type Mutation {
   Built as `series` builds a first catalogue: from a volume the reader holds, listing the volumes out in its language, `language` naming that edition when the saga is held in more than one. Takes a few seconds. Null when the reader holds no volume of the saga, and when the model failed or found no volumes — the previous catalogue is then kept as it was.
   """
   refreshSeries(language: BookLanguage @deprecated(reason: "The series id names the edition. Read only beside a bare saga key, which builds older than the edition ids send."), seriesId: SeriesId!): Series @deprecated(reason: "The saga page no longer offers it: a catalogue is completed by the release watch.")
+
+  """
+  Turn down an invitation received.
+  
+  It leaves the list, and the same person cannot send another for thirty days. They are not told. Answers false when that person had sent none.
+  """
+  refuseFriendInvitation(
+    """Who sent it"""
+    userId: UserId!
+  ): Boolean!
 
   """
   Remember a device to push alerts to. The app calls it on every launch with notifications allowed, so a token APNs rotated is picked up; registering the same token again only refreshes it.
@@ -5039,6 +5077,11 @@ type Mutation {
     liked: Boolean
     story: KnownStoryInput!
   ): String!
+
+  """
+  Let somebody blocked invite the reader again. Answers true, blocked or not.
+  """
+  unblockReader(userId: UserId!): Boolean!
 
   """Forget a device, when the reader signs out of it."""
   unregisterDevice(token: DeviceToken!): NotificationSettings!
@@ -5514,6 +5557,9 @@ type Query {
     """One genre’s awards, for its page, rather than the reader’s own genres."""
     genre: Genre
   ): [AwardSection!]!
+
+  """Whom the reader blocked, the latest first."""
+  blockedReaders: [BlockedReader!]!
 
   """
   One book of the reader library. Null when they do not own it.
@@ -6215,6 +6261,13 @@ type Query {
   readingYears(timeZone: TimeZone!): [ReadingYear!]!
 
   """
+  The invitations waiting for the reader’s answer, the latest first.
+  
+  One leaves the list once taken up, refused or a week old. An invitation passed on as a link names nobody, and is never here.
+  """
+  receivedFriendInvitations: [ReceivedFriendInvitation!]!
+
+  """
   The books friends recommended to the reader that the home screen leads with, the latest first: sent within thirty days, neither added, wished for, awaited nor turned down. Every one, whatever became of it, is also in `newsFeed` as a `RECOMMENDED` event.
   """
   receivedRecommendations: [ReceivedRecommendation!]!
@@ -6407,6 +6460,37 @@ type ReadingYear {
   """Every book finished that year."""
   count: Int!
   year: Int!
+}
+
+"""
+An invitation to share libraries, sent to the reader by a friend of a friend and waiting for their answer.
+"""
+type ReceivedFriendInvitation {
+  """
+  The colour their initials are drawn on. Null with a hero, a photo or no avatar.
+  """
+  avatarColor: AvatarColor
+
+  """
+  The hero they wear as an avatar. Null with a colour, a photo or no avatar.
+  """
+  avatarHero: AvatarHero
+
+  """What `acceptFriendInvitation` takes."""
+  code: String!
+  expiresAt: DateTime!
+
+  """Null for an account that never finished its onboarding."""
+  firstName: String
+  sentAt: DateTime!
+
+  """
+  The first name of the friend they share. Null once that friend is no longer the reader’s.
+  """
+  sharedFriendName: String
+
+  """Who sent it: whom to refuse or to block."""
+  userId: UserId!
 }
 
 """

@@ -22,6 +22,7 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'acceptFriendInvitation',
   'audibleFairPlayKey',
   'audibleWidevineKey',
+  'blockReader',
   'changeAvatar',
   'completeAudibleLogin',
   'completeKindleLogin',
@@ -42,6 +43,7 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'lookUpDiscovery',
   'previewGoodreadsExport',
   'recommendBook',
+  'refuseFriendInvitation',
   'registerDevice',
   'releaseOfEdition',
   'removeFriend',
@@ -63,6 +65,7 @@ const LEAVE_DISCOVERY_ALONE = new Set([
   'startKindleLogin',
   'syncEntitlement',
   'syncPlayEntitlement',
+  'unblockReader',
   'unregisterDevice',
 ])
 
