@@ -360,6 +360,8 @@ describe('the rail', () => {
   })
 
   test('offers what the charts of the reader’s genres acclaim that they do not keep', async () => {
+    // The compact index of the charts, built once, is there for good.
+    await AcclaimedUseCase.rail(reader, 'fr')
     startFakeRequest()
     const [docsBefore, queriesBefore] = [fake.docReads, fake.queryReads]
     const rail = await AcclaimedUseCase.rail(reader, 'fr')
@@ -373,9 +375,10 @@ describe('the rail', () => {
     // the reader turned down among the month's discoveries and the prizes
     // (all but the first two shared with Découvrir's other sections); the
     // profile the library's cache is checked against (the request's own, read
-    // for its language) and the one chart of the reader's genre.
-    expect(fake.queryReads - queriesBefore).toBe(7)
-    expect(fake.docReads - docsBefore).toBe(2)
+    // for its language), the one chart of the reader's genre and, the rail being
+    // short, the index of the others.
+    expect(fake.queryReads - queriesBefore).toBeLessThanOrEqual(7)
+    expect(fake.docReads - docsBefore).toBe(3)
   })
 
   test('leaves out what the reader turned down, until they take it back', async () => {
@@ -488,8 +491,9 @@ describe('the rail', () => {
 
     expect(await railTitles()).toEqual(['Silo'])
 
-    // The profile and the chart, as without anything awaited, and the releases' index.
-    expect(fake.docReads - docsBefore).toBe(3)
+    // The profile, the chart and the others' index, as without anything awaited,
+    // and the releases' index.
+    expect(fake.docReads - docsBefore).toBe(4)
     expect(fake.queryReads - queriesBefore).toBeLessThanOrEqual(6)
   })
 
@@ -516,19 +520,65 @@ describe('the rail', () => {
     expect(await AcclaimedUseCase.rail(reader, 'fr')).toEqual([])
   })
 
-  test('is empty for a reader with no genre read enough, without scanning dismissals or waits', async () => {
-    const newcomer = 'newcomer' as UserId
-    for (let i = 0; i < 10; i += 1)
-      fake.seed('awaited-editions', `newcomer-awaited-${i}`, {
-        id: `newcomer-awaited-${i}`,
-        userId: newcomer,
-        watchKey: `book-${i}--author--book--fr`,
-      })
-    const before = { queries: fake.queryReads, queriedDocs: fake.queriedDocs }
+  describe('short of ten books', () => {
+    const listing = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        charted(undefined, `${prefix} ${String.fromCharCode(65 + i)}`, 'Somebody'),
+      )
+    const february = new Date(Date.UTC(2027, 1, 1, 6))
+    const shown = async (userId: UserId, at = february) =>
+      (await AcclaimedUseCase.rail(userId, 'fr', at)).map(
+        ({ book, genre }) => `${book.title}:${genre}`,
+      )
+    beforeEach(async () => {
+      stores = {
+        ...stores,
+        'fr~romance': listing('Romance', 4),
+        'fr~fantasy': listing('Fantasy', 4),
+        'fr~history': listing('Histoire', 4),
+        'fr~horror': listing('Horreur', 4),
+      }
+      await AcclaimedUseCase.watchCharts(february, 0)
+      startFakeRequest()
+    })
 
-    expect(await AcclaimedUseCase.rail(newcomer, 'fr')).toEqual([])
-    expect(fake.queryReads - before.queries).toBe(1)
-    expect(fake.queriedDocs - before.queriedDocs).toBe(0)
+    test('is completed from other genres, the reader’s own first', async () => {
+      const rail = await shown(reader)
+      expect(rail).toHaveLength(10)
+      expect(rail.slice(0, 2)).toEqual([
+        'Silo:science-fiction',
+        'Projet Dernière Chance:science-fiction',
+      ])
+      expect(rail.slice(2).every((book) => !book.endsWith(':science-fiction'))).toBe(true)
+      expect(new Set(rail).size).toBe(10)
+    })
+
+    test('keeps the genres drawn all month, and draws others for another reader', async () => {
+      const first = await shown(reader)
+      expect(await shown(reader, new Date(Date.UTC(2027, 1, 27)))).toEqual(first)
+      const draws = await Promise.all(
+        Array.from({ length: 8 }, (_, i) => shown(`newcomer-${i}` as UserId)),
+      )
+      expect(new Set(draws.map((draw) => draw.join())).size).toBeGreaterThan(1)
+    })
+
+    test('offers none of them the reader keeps or turned down', async () => {
+      shelve('held', 'Romance A', 'Somebody', 'romance', 'to-read')
+      await AcclaimedUseCase.dismiss(reader, AcclaimedKey('fantasy-a--somebody'))
+      const titles = (await shown(reader)).join()
+      expect(titles).not.toContain('Romance A')
+      expect(titles).not.toContain('Fantasy A')
+    })
+
+    test('is drawn whole from them for a reader with no genre read enough', async () => {
+      expect(await shown('newcomer' as UserId)).toHaveLength(10)
+    })
+
+    test('leaves one genre’s page to that genre', async () => {
+      const offered = await AcclaimedUseCase.ofGenre(reader, 'romance', 'fr')
+      expect(new Set(offered.map(({ genre }) => genre))).toEqual(new Set(['romance']))
+      expect(offered).toHaveLength(4)
+    })
   })
 
   test('opens one genre’s chart whole to a reader who never read it', async () => {

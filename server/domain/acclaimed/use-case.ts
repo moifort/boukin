@@ -3,6 +3,8 @@ import {
   BOOKS_PER_CHART,
   byAcclaim,
   chartsFor,
+  filledRail,
+  fillersFor,
   RAIL_SIZE,
   railOf,
   ratedByReaders,
@@ -83,11 +85,23 @@ const pause = (ms: number) =>
 export namespace AcclaimedUseCase {
   /** Découvrir's « Populaires »: what the store charts of the genres the reader
    *  reads most acclaim, in the app's language, that they neither keep nor
-   *  turned down — one genre after the other. Empty for a reader with no genre
-   *  read enough, on one read of the library. */
-  export const rail = async (userId: UserId, appLanguage: Language): Promise<AcclaimedView[]> => {
+   *  turned down — one genre after the other. Short of ten, or for a reader with
+   *  no genre read enough, other genres drawn for the month complete it. */
+  export const rail = async (
+    userId: UserId,
+    appLanguage: Language,
+    now = new Date(),
+  ): Promise<AcclaimedView[]> => {
     const books = await BookQuery.shelf(userId)
-    return offeredOf(userId, books, readGenresOf(books), appLanguage, RAIL_SIZE)
+    const own = chartsFor(readGenresOf(books), appLanguage)
+    return offeredOf(
+      userId,
+      books,
+      own,
+      appLanguage,
+      RAIL_SIZE,
+      fillersFor(userId, own, appLanguage, now),
+    )
   }
 
   /** What the store chart of one genre acclaims, whether or not the reader
@@ -97,10 +111,12 @@ export namespace AcclaimedUseCase {
     userId: UserId,
     genre: Genre,
     appLanguage: Language,
-  ): Promise<AcclaimedView[]> =>
-    chartsFor([genre], appLanguage).length === 0
+  ): Promise<AcclaimedView[]> => {
+    const own = chartsFor([genre], appLanguage)
+    return own.length === 0
       ? []
-      : offeredOf(userId, await BookQuery.shelf(userId), [genre], appLanguage, BOOKS_PER_CHART)
+      : offeredOf(userId, await BookQuery.shelf(userId), own, appLanguage, BOOKS_PER_CHART)
+  }
 
   /** Describe one acclaimed book for its page, as its release: `not-found`
    *  for a book no chart of the app's language acclaims now. */
@@ -173,22 +189,22 @@ export namespace AcclaimedUseCase {
   }
 }
 
-/** What the charts of these genres acclaim and the reader does not hold,
- *  `size` at most. Five queries of what they set aside, one read a chart, and
+/** What these charts acclaim and the reader does not hold, `size` at most, the
+ *  `fillers` read only when the picked ones leave room. Five queries of what
+ *  they set aside, one read a chart, one of the index the fillers come from, and
  *  one of the releases when they await another book of an author charted. */
 const offeredOf = async (
   userId: UserId,
   books: readonly Book[],
-  genres: readonly Genre[],
+  picked: readonly { chart: StoreChart; genre: Genre }[],
   appLanguage: Language,
   size: number,
+  fillers: readonly { chart: StoreChart; genre: Genre }[] = [],
 ): Promise<AcclaimedView[]> => {
-  const picked = chartsFor(genres, appLanguage)
-  if (picked.length === 0) return []
   // A book turned down anywhere in Découvrir is turned down here too: a
   // month's discovery by its title and author, a prize winner by its key,
   // which names the book as this rail's does.
-  const [dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed, known, keptCharts] =
+  const [dismissed, wishes, awaited, discoveriesDismissed, prizesDismissed, known] =
     await Promise.all([
       AcclaimedQuery.dismissedKeys(userId),
       WishQuery.byUser(userId),
@@ -196,23 +212,49 @@ const offeredOf = async (
       SuggestionQuery.dismissals(userId),
       AwardQuery.dismissedKeys(userId),
       KnownStoryQuery.standIns(userId),
-      AcclaimedQuery.chartsByIds(picked.map(({ chart }) => chart.id)),
     ])
-  const charts = new Map(keptCharts.map((chart) => [chart.id, chart]))
-  const shown = picked.flatMap(({ chart, genre }) => {
-    const kept = charts.get(chart.id)
-    return kept ? [{ chart: kept, genre }] : []
-  })
-  const awaitedByKey = await AwaitedEditionQuery.byWatchKey(
-    awaited,
-    shown.flatMap(({ chart }) => chart.books),
-  )
-  return railOf(
-    shown,
-    [...books, ...wishes, ...discoveriesDismissed, ...known],
-    new Set<string>([...dismissed, ...prizesDismissed]),
+  const shelf = [...books, ...wishes, ...discoveriesDismissed, ...known]
+  const turnedDown = [...dismissed, ...prizesDismissed]
+  const keptOf = async (asked: readonly { chart: StoreChart; genre: Genre }[]) => {
+    const kept = new Map(
+      (await AcclaimedQuery.chartsByIds(asked.map(({ chart }) => chart.id))).map((chart) => [
+        chart.id,
+        chart,
+      ]),
+    )
+    const shown = asked.flatMap(({ chart, genre }) => {
+      const found = kept.get(chart.id)
+      return found ? [{ chart: found, genre }] : []
+    })
+    const awaitedByKey = await AwaitedEditionQuery.byWatchKey(
+      awaited,
+      shown.flatMap(({ chart }) => chart.books),
+    )
+    return { shown, awaitedKeys: new Set(awaitedByKey.keys()) }
+  }
+  const own = await keptOf(picked)
+  const rail = railOf(
+    own.shown,
+    shelf,
+    new Set<string>(turnedDown),
     appLanguage,
-    new Set(awaitedByKey.keys()),
+    own.awaitedKeys,
+    size,
+  )
+  if (rail.length >= size || fillers.length === 0) return rail
+  const others = await keptOf(fillers)
+  return filledRail(
+    rail,
+    others.shown,
+    (charts, room, shown) =>
+      railOf(
+        charts,
+        shelf,
+        new Set<string>([...turnedDown, ...shown]),
+        appLanguage,
+        others.awaitedKeys,
+        room,
+      ),
     size,
   )
 }

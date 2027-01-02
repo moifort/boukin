@@ -117,6 +117,9 @@ const measure = async (
 
 beforeEach(async () => {
   fake = resetFakeFirestore()
+  // The monthly pass has written the index of the store charts, as in production:
+  // « Populaires » reads it once, to complete itself from other genres.
+  fake.seed('acclaimed-charts-index', 'fr', { updatedAt: new Date() })
   // Twelve sagas of five volumes, a third of them recordings, and forty
   // standalone novels: 100 books matching the production baseline.
   for (let saga = 0; saga < 12; saga++) {
@@ -158,17 +161,17 @@ describe('re-opening the most frequent screens', () => {
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
     // Includes the reader's hearted authors, once a request, for the releases'
-    // `favoriteAuthor`; skips the popular/dismissal/opinion scans when no chart
-    // or monthly queue applies, serves awaited editions from the warm cache,
-    // and reads the year's saga volumes off the Découvrir projections instead
+    // `favoriteAuthor`; serves the dismissals and the awaited editions from the
+    // warm cache, and reads the year's saga volumes off the Découvrir projections instead
     // of re-reading every catalogue and watch.
     // The opinions, hearted authors/narrators, award dismissals and received
     // recommendations now hit the cross-request user collection cache validated
     // via `users/{reader}` (only friendships remains).
     expect(again.queryReads).toBe(1)
     // One read of the compact `author-portraits/current` index replaces the
-    // twelve per-author portrait reads; one the index of releases known.
-    expect(again.docReads).toBe(8)
+    // twelve per-author portrait reads; one the index of releases known,
+    // one the index of the store charts.
+    expect(again.docReads).toBe(9)
   })
 
   test('LibraryShelves skips the library scan on a second request and answers identically', async () => {
@@ -258,12 +261,13 @@ describe('re-opening the most frequent screens', () => {
 
     expect(again.data).toEqual(first.data)
     expect(again.queriedDocs).toBe(0)
-    // With no qualifying genre chart and no monthly queue yet (and a rated book
-    // already on the shelf), the dismissal, wish, awaited and opinion scans are
-    // all skipped. The friendships and the count of accounts met remain, which
+    // With no monthly queue yet (and a rated book already on the shelf), the
+    // opinion scan is skipped, and the dismissals, wishes and awaited editions
+    // come from the warm cache. The friendships and the count of accounts met remain, which
     // the hero's prompts ask until they are turned down.
     expect(again.queryReads).toBe(2)
-    expect(again.docReads).toBe(5)
+    // One of them the index of the store charts.
+    expect(again.docReads).toBe(6)
   })
 
   test('the five target screens together stay well under half of the 608-read baseline', async () => {

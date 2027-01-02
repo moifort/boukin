@@ -118,6 +118,9 @@ const LIBRARY_SIZE = 100
 
 beforeEach(async () => {
   fake = resetFakeFirestore()
+  // The monthly pass has written the index of the store charts, as in production:
+  // « Populaires » reads it once, to complete itself from other genres.
+  fake.seed('acclaimed-charts-index', 'fr', { updatedAt: new Date() })
   // Twelve sagas of five volumes, a third of them recordings, and forty
   // standalone novels: a library the size the production average reads.
   for (let saga = 0; saga < 12; saga++) {
@@ -230,8 +233,8 @@ describe("the Actu tab's opening", () => {
     // author has a heart yet: the portraits of the twelve offered to heart come
     // from the single `author-portraits/current` index (down from 12 author
     // reads). The readers' vote adds two indexes, whatever its length: the
-    // releases known and the covers picked.
-    expect(byReference(opening)).toBe(10)
+    // releases known and the covers picked; the popular books, the charts' one.
+    expect(byReference(opening)).toBe(11)
     expect(byReference(releases)).toBe(5)
   })
 })

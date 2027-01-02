@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { AcclaimedKey } from '~/domain/acclaimed/primitives'
 import type {
   AcclaimedBook,
@@ -17,6 +18,7 @@ import type { PublicRating } from '~/domain/public-rating/types'
 import type { ReleaseShown } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
+import type { UserId } from '~/domain/shared/types'
 
 /** The charts the monthly pass reads: one Apple Books + Audible category pair
  *  per genre a reader may be shown, in each language of the app. A genre absent
@@ -422,6 +424,51 @@ export const chartsFor = (
       return { chart, genre }
     }),
   )
+}
+
+/** The charts that fill a rail the reader's own genres leave short, each under
+ *  its own genre: every other one of the language, in an order drawn for the
+ *  reader and the month, so the rail keeps its books from one opening to the
+ *  next and changes with the charts. */
+export const fillersFor = (
+  userId: UserId,
+  own: readonly { chart: Pick<StoreChart, 'id'> }[],
+  language: Language,
+  now: Date,
+): { chart: StoreChart; genre: Genre }[] => {
+  const taken = new Set(own.map(({ chart }) => chart.id))
+  const drawn = (chart: StoreChart) =>
+    createHash('sha1')
+      .update(`${userId}~${now.toISOString().slice(0, 7)}~${chart.id}`)
+      .digest('hex')
+  return STORE_CHARTS.filter((chart) => chart.language === language && !taken.has(chart.id))
+    .map((chart) => ({ chart, rank: drawn(chart) }))
+    .sort((a, b) => (a.rank < b.rank ? -1 : 1))
+    .flatMap(({ chart }) => (chart.genres[0] ? [{ chart, genre: chart.genres[0] }] : []))
+}
+
+/** The rail filled up to `size` from other genres, a few at a time
+ *  (`MAX_GENRES`): the next ones only when those had too little to offer. */
+export const filledRail = (
+  rail: readonly AcclaimedView[],
+  fillers: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
+  offer: (
+    charts: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
+    size: number,
+    shown: ReadonlySet<string>,
+  ) => AcclaimedView[],
+  size = RAIL_SIZE,
+): AcclaimedView[] => {
+  const filled = [...rail]
+  for (let from = 0; from < fillers.length && filled.length < size; from += MAX_GENRES)
+    filled.push(
+      ...offer(
+        fillers.slice(from, from + MAX_GENRES),
+        size - filled.length,
+        new Set(filled.map(({ book }) => book.key)),
+      ),
+    )
+  return filled
 }
 
 type ShelfBook = Pick<Book, 'title' | 'authors' | 'isbn13'> & InSeries
