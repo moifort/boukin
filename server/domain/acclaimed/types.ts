@@ -1,6 +1,7 @@
 import type { Brand } from 'ts-brand'
 import type { BookLanguage, Genre } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
+import type { RatingSource } from '~/domain/public-rating/types'
 import type { Language } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 
@@ -53,12 +54,22 @@ export type AcclaimedBook = {
   authors: AuthorName[]
   language: BookLanguage
   format: ReleaseFormat
-  /** The average out of five and how many rated it, as the chart lists it. */
+  /** The average out of five and how many rated it, by the readers of
+   *  `source`. */
   stars: number
   count: number
+  /** Whose readers rated it. Absent on a chart kept before it was recorded. */
+  source?: RatingSource
   /** The ISBN-13 of a printed edition, to tell it from the reader's copy. */
   isbn13?: string
   coverUrl?: string
+}
+
+/** A book the stores of a chart acclaim, before its readers' votes are asked:
+ *  `stars` and `count` are the store's own. */
+export type AcclaimedCandidate = Omit<AcclaimedBook, 'source'> & {
+  /** What Audible's listeners make of it, when its best-sellers list it. */
+  listeners?: { stars: number; count: number }
 }
 
 /** What the monthly pass kept of one chart. Shared by every reader, naming

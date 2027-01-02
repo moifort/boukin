@@ -55,6 +55,7 @@ beforeEach(() => {
         format: 'book',
         stars: 4.6,
         count: 2362,
+        source: 'goodreads',
         isbn13: '9782253183532',
         coverUrl: 'https://images-eu.ssl-images-amazon.com/images/I/silo.jpg',
       },
@@ -64,7 +65,7 @@ beforeEach(() => {
 
 const RAIL = `{
   acclaimedBooks {
-    id key format genre stars ratingsCount wishableFormats
+    id key format genre stars ratingsCount ratingSource wishableFormats
     release { title authors coverUrl }
   }
 }`
@@ -81,6 +82,7 @@ describe('« Populaires »', () => {
         genre: 'SCIENCE_FICTION',
         stars: 4.6,
         ratingsCount: 2362,
+        ratingSource: 'GOODREADS',
         wishableFormats: ['BOOK'],
         release: expect.objectContaining({ title: 'Silo', authors: ['Hugh Howey'] }),
       },
@@ -115,12 +117,13 @@ describe('« Populaires »', () => {
       ],
     })
     const result = await ask(`{
-      romance: acclaimedBooks(genre: ROMANCE) { key genre }
+      romance: acclaimedBooks(genre: ROMANCE) { key genre ratingSource }
       poetry: acclaimedBooks(genre: POETRY) { key genre }
     }`)
     expect(result.errors).toBeUndefined()
     expect(result.data as Record<string, unknown>).toEqual({
-      romance: [{ key: 'fourth-wing--rebecca-yarros', genre: 'ROMANCE' }],
+      // A chart kept before the source was recorded.
+      romance: [{ key: 'fourth-wing--rebecca-yarros', genre: 'ROMANCE', ratingSource: null }],
       poetry: [],
     })
   })

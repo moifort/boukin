@@ -1,6 +1,7 @@
 import { AcclaimedKey } from '~/domain/acclaimed/primitives'
 import type {
   AcclaimedBook,
+  AcclaimedCandidate,
   AcclaimedChart,
   AcclaimedView,
   ChartedBook,
@@ -12,6 +13,7 @@ import { CoverUrl } from '~/domain/book/primitives'
 import type { Book, BookLanguage, Genre } from '~/domain/book/types'
 import { RELEASE_FORMATS } from '~/domain/discovery/types'
 import { isNotTheBook } from '~/domain/public-rating/business-rules'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type { ReleaseShown } from '~/domain/release/types'
 import type { Language } from '~/domain/shared/language'
 import { AuthorName, BookTitle } from '~/domain/shared/primitives'
@@ -184,7 +186,12 @@ export const STORE_CHARTS: readonly StoreChart[] = [
   },
 ]
 
-/** Per-source acclaim floors: Apple Books quantizes averages to 0.5 stars and
+/** How many votes a popular book stands on: more than 500 readers of Goodreads
+ *  or Amazon, or else 100 of Audible's listeners, who are far fewer. */
+const READERS_ABOVE = 500
+const MIN_LISTENERS = 100
+
+/** Per-source acclaim floors, which choose the books whose votes are asked: Apple Books quantizes averages to 0.5 stars and
  *  carries ~10x fewer French ratings than US, while Audible reports 0.1-star
  *  precision with deep rating counts in both markets. */
 const ACCLAIM_FLOORS = {
@@ -193,8 +200,8 @@ const ACCLAIM_FLOORS = {
     en: { minStars: 4.5, minRatings: 200 },
   },
   audible: {
-    fr: { minStars: 4.6, minRatings: 100 },
-    en: { minStars: 4.6, minRatings: 500 },
+    fr: { minStars: 4.6, minRatings: MIN_LISTENERS },
+    en: { minStars: 4.6, minRatings: MIN_LISTENERS },
   },
 } as const
 
@@ -205,6 +212,10 @@ const PRIOR_WEIGHT: Record<Language, number> = { fr: 50, en: 300 }
 
 /** How many books a chart keeps, the best rated first. */
 export const BOOKS_PER_CHART = 20
+
+/** How many acclaimed books have their readers' votes asked: twice what a chart
+ *  keeps, for those too few readers voted for. */
+const CANDIDATES_PER_CHART = 40
 
 /** How much of a genre a reader must have read or be reading before it is
  *  taken for a taste: a single novel read by chance is not one. */
@@ -300,9 +311,9 @@ export const languageOfChartedBook = (
 export const acclaimedOf = (
   chart: StoreChart,
   charted: readonly ChartedBook[],
-): AcclaimedBook[] => {
+): AcclaimedCandidate[] => {
   const candidates = charted
-    .flatMap((book): AcclaimedBook[] => {
+    .flatMap((book): AcclaimedCandidate[] => {
       if (!isAcclaimed(book, chart.language) || !book.author) return []
       if (book.seriesSequence !== undefined && book.seriesSequence > 1) return []
       if (isNotTheBook(book.title) || isLaterVolume(book.title)) return []
@@ -322,6 +333,9 @@ export const acclaimedOf = (
           format: 'book',
           stars: book.stars,
           count: book.count,
+          ...(book.source === 'audible'
+            ? { listeners: { stars: book.stars, count: book.count } }
+            : {}),
           ...(book.isbn13 ? { isbn13: book.isbn13 } : {}),
           ...(coverUrl ? { coverUrl } : {}),
         },
@@ -329,7 +343,7 @@ export const acclaimedOf = (
     })
     .sort((a, b) => byAcclaim(a, b, chart.language))
 
-  const merged = new Map<string, AcclaimedBook>()
+  const merged = new Map<string, AcclaimedCandidate>()
   for (const book of candidates) {
     const kept = merged.get(book.key)
     if (!kept) {
@@ -337,12 +351,27 @@ export const acclaimedOf = (
     } else {
       merged.set(book.key, {
         ...kept,
+        ...(kept.listeners ? {} : book.listeners ? { listeners: book.listeners } : {}),
         ...(kept.isbn13 ? {} : book.isbn13 ? { isbn13: book.isbn13 } : {}),
         ...(kept.coverUrl ? {} : book.coverUrl ? { coverUrl: book.coverUrl } : {}),
       })
     }
   }
-  return [...merged.values()].slice(0, BOOKS_PER_CHART)
+  return [...merged.values()].slice(0, CANDIDATES_PER_CHART)
+}
+
+/** The book as its readers rate it, as its page does: by Goodreads' readers or
+ *  Amazon's customers when more than 500 voted, else by Audible's listeners from
+ *  100 on. Undefined when too few voted anywhere: it is not popular. */
+export const ratedByReaders = (
+  { listeners, ...book }: AcclaimedCandidate,
+  readers: PublicRating | undefined,
+): AcclaimedBook | undefined => {
+  if (readers?.source && readers.source !== 'audible' && readers.count > READERS_ABOVE)
+    return { ...book, stars: readers.stars, count: readers.count, source: readers.source }
+  if (listeners && listeners.count >= MIN_LISTENERS)
+    return { ...book, ...listeners, source: 'audible' }
+  return undefined
 }
 
 type ReadBook = Pick<Book, 'genre' | 'status' | 'rating' | 'finishedAt' | 'statusChangedAt'>

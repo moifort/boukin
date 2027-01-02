@@ -28,6 +28,7 @@ extension Showcase {
         ) -> AcclaimedBook {
             AcclaimedBook(
                 id: "\(slug)~book~fr", key: slug, format: .book, genre: genre, stars: stars, ratingsCount: count,
+                ratingSource: .goodreads,
                 release: Release(
                     key: "\(slug)~book~fr", title: title, authors: [author], releaseFormat: .book, language: .fr,
                     state: .available, watched: false, coverURL: cover(slug)

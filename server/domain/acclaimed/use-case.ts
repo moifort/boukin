@@ -1,9 +1,11 @@
 import {
   acclaimedOf,
   BOOKS_PER_CHART,
+  byAcclaim,
   chartsFor,
   RAIL_SIZE,
   railOf,
+  ratedByReaders,
   readGenresOf,
   releaseShownOf,
   STORE_CHARTS,
@@ -18,6 +20,7 @@ import {
 import { AcclaimedQuery } from '~/domain/acclaimed/query'
 import type {
   AcclaimedBook,
+  AcclaimedCandidate,
   AcclaimedKey,
   AcclaimedView,
   ChartedBook,
@@ -29,6 +32,7 @@ import { BookQuery } from '~/domain/book/query'
 import type { Book, Genre } from '~/domain/book/types'
 import type { ReleaseFormat } from '~/domain/discovery/types'
 import { KnownStoryQuery } from '~/domain/known-story/query'
+import { PublicRatingUseCase } from '~/domain/public-rating/use-case'
 import type { ReleaseIdentity, ReleaseView } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import type { Language } from '~/domain/shared/language'
@@ -43,7 +47,7 @@ const logger = createLogger('acclaimed')
 /** How a chart is read: raised whenever its source or parsing changes what it
  *  keeps, so a run forced the same month reads again the charts an older one
  *  kept. */
-const CHART_READING = 4
+const CHART_READING = 5
 
 const isSameMonth = (a: Date, b: Date) =>
   a.getUTCFullYear() === b.getUTCFullYear() && a.getUTCMonth() === b.getUTCMonth()
@@ -59,6 +63,10 @@ const LOOKUPS_IN_FLIGHT = 4
  *  answering: one alone leaves its book as the chart lists it, but a chart told
  *  no volume keeps every sequel, and waiting on each would outlast the pass. */
 const MAX_LOOKUPS_UNANSWERED = 3
+
+/** Votes asked side by side within one chart: Goodreads' search pages, so
+ *  `CHARTS_IN_FLIGHT` times as many at once. */
+const RATINGS_IN_FLIGHT = 3
 
 /** How many pages of Audible's best-sellers a chart short of a rail
  *  (`RAIL_SIZE`) is read down to: the French history one holds nearly none on
@@ -135,8 +143,9 @@ export namespace AcclaimedUseCase {
 
   /** The monthly pass, on the 1st: reads each store chart not yet read this
    *  month in parallel from Apple Books and Audible and keeps what it acclaims.
-   *  No model call, no HTML scraping: about 490 free requests in all, most of
-   *  them asking which volume of its series an Apple book is. A chart one of
+   *  No model call: about 490 free requests to the stores, most of
+   *  them asking which volume of its series an Apple book is, then the votes of
+   *  each book once for good, off the lookup its page reads. A chart one of
    *  its stores did not answer for is read again once before the pass ends,
    *  then keeps what it held, or takes what the other store lists when it held
    *  nothing; a pass forced again the same month asks only those. */
@@ -234,7 +243,7 @@ const readCharts = async (
       turnedAway.push(chart)
       return
     }
-    const told = await booksOf(chart, listed.books)
+    const told = await booksOf(chart, listed.books, now)
     const isWhole = listed.isWhole && told.isWhole
     if (!isWhole) turnedAway.push(chart)
     if (!isWhole && !isKeptInPart) return
@@ -258,10 +267,13 @@ const readCharts = async (
 
 /** What a chart acclaims of what its stores list: Apple's books told their
  *  volume first, then further down Audible's best-sellers while the chart is
- *  short. Not whole once Audible stops answering, which ends it there. */
+ *  short, each with its readers' votes, the best rated first. Not whole once
+ *  Audible or the sites that count the votes stop answering, which ends it
+ *  there. */
 const booksOf = async (
   chart: StoreChart,
   listed: readonly ChartedBook[],
+  now: Date,
 ): Promise<{ books: AcclaimedBook[]; isWhole: boolean }> => {
   const charted = [...listed]
   let unanswered = 0
@@ -272,13 +284,50 @@ const booksOf = async (
     if (seriesSequence === 'unreachable') unanswered += 1
     else if (seriesSequence !== undefined) charted[index] = { ...book, seriesSequence }
   })
-  let books = acclaimedOf(chart, charted)
-  if (unanswered >= MAX_LOOKUPS_UNANSWERED) return { books, isWhole: false }
-  for (let page = 1; page < AUDIBLE_PAGES && books.length < RAIL_SIZE; page += 1) {
+  let rated = await popularOf(acclaimedOf(chart, charted), chart.language, now)
+  if (unanswered >= MAX_LOOKUPS_UNANSWERED) return { ...rated, isWhole: false }
+  for (
+    let page = 1;
+    page < AUDIBLE_PAGES && rated.isWhole && rated.books.length < RAIL_SIZE;
+    page += 1
+  ) {
     const further = await readAudiblePage(chart, page)
-    if (further === 'unreachable') return { books, isWhole: false }
+    if (further === 'unreachable') return { ...rated, isWhole: false }
     charted.push(...further)
-    books = acclaimedOf(chart, charted)
+    rated = await popularOf(acclaimedOf(chart, charted), chart.language, now)
   }
-  return { books, isWhole: true }
+  return rated
+}
+
+/** The candidates enough readers voted for, under those readers' rating, the
+ *  best first. Not whole, and given up there, once over a third of the lookups
+ *  met no answer: a book or two no site could be asked about are left out, a
+ *  silent site would empty the chart. */
+const popularOf = async (
+  candidates: readonly AcclaimedCandidate[],
+  language: Language,
+  now: Date,
+): Promise<{ books: AcclaimedBook[]; isWhole: boolean }> => {
+  const books: AcclaimedBook[] = []
+  let unanswered = 0
+  const isSilent = () => unanswered * 3 > candidates.length
+  await eachWithAtMostInFlight(candidates, RATINGS_IN_FLIGHT, async (candidate) => {
+    if (isSilent()) return
+    const lookup = await PublicRatingUseCase.lookupOf(
+      {
+        title: candidate.title,
+        ...(candidate.authors[0] ? { author: candidate.authors[0] } : {}),
+        language: candidate.language,
+      },
+      now,
+      true,
+    )
+    const book = ratedByReaders(candidate, lookup.rating)
+    if (book) books.push(book)
+    else if (lookup.unreachable) unanswered += 1
+  })
+  return {
+    books: books.sort((a, b) => byAcclaim(a, b, language)).slice(0, BOOKS_PER_CHART),
+    isWhole: !isSilent(),
+  }
 }

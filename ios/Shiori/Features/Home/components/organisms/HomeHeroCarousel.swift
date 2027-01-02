@@ -918,7 +918,7 @@ struct HomeHeroCarousel: View {
             badge: String(localized: "Populaire · \(book.genre.shortLabel)"),
             title: book.title,
             reason: nil,
-            rating: CommunityRating(stars: book.stars, count: book.ratingsCount),
+            rating: book.communityRating,
             isTurnedDown: choices.isTurnedDown(book),
             onOpen: { onOpenPopular(book) }
         ) {

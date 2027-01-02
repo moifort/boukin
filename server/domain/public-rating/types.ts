@@ -32,7 +32,7 @@ export type RatingLookup = {
   lookedUpAt: Date
   /** Absent when no store rated a book of that title. */
   rating?: PublicRating
-  /** A source could not be asked and none of the others rated it: looked up
+  /** Goodreads could not be asked, or no source that could rated it: looked up
    *  again the next day rather than never. */
   unreachable?: true
 }

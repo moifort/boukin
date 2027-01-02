@@ -231,7 +231,7 @@ struct NewsAgendaLead: View {
                     .fixedSize(horizontal: false, vertical: true)
                 // A popular book's readers, as its page says them.
                 if case let .acclaimed(book) = card {
-                    CommunityRatingLine(rating: CommunityRating(stars: book.stars, count: book.ratingsCount))
+                    CommunityRatingLine(rating: book.communityRating)
                         .padding(.top, 4)
                 }
                 Spacer(minLength: 8)

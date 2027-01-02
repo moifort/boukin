@@ -153,10 +153,34 @@ describe('what readers make of a book', () => {
   // Every reader who opens the book reads the one lookup: the store is asked
   // once, ever.
   test('is looked up once, for every reader and for good', async () => {
-    const fetched = stores({ 'amazon.com': page('Project Hail Mary', '4.7', '290,159') })
+    const fetched = stores({
+      'goodreads.com': goodreads(),
+      'amazon.com': page('Project Hail Mary', '4.7', '290,159'),
+    })
     await PublicRatingUseCase.ratingOf(hailMary, day(1))
     await PublicRatingUseCase.ratingOf(hailMary, new Date(Date.UTC(2030, 0, 1)))
     expect(fetched).toHaveBeenCalledTimes(asked)
+  })
+
+  // Amazon's few votes must not hide Goodreads' many for good.
+  test('is Amazon’s for a day alone when Goodreads could not be asked', async () => {
+    stores({ 'amazon.com': page('Project Hail Mary', '4.1', '30') })
+    expect((await PublicRatingUseCase.ratingOf(hailMary, day(1)))?.source).toBe('amazon')
+
+    stores({ 'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]) })
+    expect((await PublicRatingUseCase.ratingOf(hailMary, day(1)))?.source).toBe('amazon')
+    expect((await PublicRatingUseCase.ratingOf(hailMary, day(2)))?.source).toBe('goodreads')
+  })
+
+  test('says when no store could be asked, and is asked again at once by a pass', async () => {
+    stores({})
+    expect((await PublicRatingUseCase.lookupOf(hailMary, day(1))).unreachable).toBe(true)
+    expect((await PublicRatingUseCase.lookupOf(hailMary, day(1))).unreachable).toBe(true)
+
+    stores({ 'goodreads.com': goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000]) })
+    const again = await PublicRatingUseCase.lookupOf(hailMary, day(1), true)
+    expect(again.rating?.count).toBe(1_200_000)
+    expect(again.unreachable).toBeUndefined()
   })
 
   test('falls back on amazon.com when the store of its language turns the search away', async () => {

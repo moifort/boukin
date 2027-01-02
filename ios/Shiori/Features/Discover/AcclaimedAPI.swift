@@ -11,9 +11,11 @@ struct AcclaimedBook: Identifiable, Hashable, Sendable, Codable {
     let format: ReleaseFormat
     /// The reader's genre whose chart lists it: what its cover's foot names.
     let genre: BookGenre
-    /// The store readers' average out of five, and how many rated it.
+    /// The readers' average out of five, how many rated it, and whose readers
+    /// they are: nil on a chart kept before it was recorded.
     let stars: Double
     let ratingsCount: Int
+    var ratingSource: CommunityRating.Source?
     /// Its edition as every list and its page draw it.
     var release: Release
     /// The formats it may be wished for in, as the server sent them.
@@ -22,6 +24,11 @@ struct AcclaimedBook: Identifiable, Hashable, Sendable, Codable {
     var title: String { release.title }
     var authors: [String] { release.authors }
     var coverURL: URL? { release.coverURL }
+
+    /// Its rating as every line draws it, the source's logo before the stars.
+    var communityRating: CommunityRating {
+        CommunityRating(stars: stars, count: ratingsCount, source: ratingSource)
+    }
 
     /// Drawn as the Books tab draws a book: on its card and on its page alike.
     var cover: Book { release.book(id: "acclaimed-\(id)") }
@@ -115,6 +122,7 @@ extension AcclaimedBook {
             genre: fields.genre.asDomain,
             stars: fields.stars,
             ratingsCount: fields.ratingsCount,
+            ratingSource: fields.ratingSource?.asDomain,
             release: Release(fields: fields.release.fragments.releaseFields),
             wishable: fields.wishableFormats.compactMap { format -> ReleaseFormat? in
                 switch format.value {

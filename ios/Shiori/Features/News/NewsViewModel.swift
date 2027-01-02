@@ -118,7 +118,7 @@ final class NewsViewModel {
     init(client: NewsClient, caching: Bool = true, leftStore: SeenReleases? = nil) {
         self.client = client
         defaults = caching ? .standard : nil
-        cache = caching ? SnapshotCache<Snapshot>("news", version: 9) : nil
+        cache = caching ? SnapshotCache<Snapshot>("news", version: 10) : nil
         self.leftStore = leftStore ?? (caching ? SeenReleases.takenCards : nil)
         dismissed = self.leftStore?.all ?? []
         friendsSeenAt = defaults?.object(forKey: Self.friendsSeenKey) as? Date

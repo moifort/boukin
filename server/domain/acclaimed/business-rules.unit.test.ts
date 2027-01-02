@@ -8,6 +8,7 @@ import {
   isLaterVolume,
   languageOfChartedBook,
   railOf,
+  ratedByReaders,
   readGenresOf,
   STORE_CHARTS,
 } from '~/domain/acclaimed/business-rules'
@@ -26,6 +27,49 @@ const charted = (over: Partial<ChartedBook>): ChartedBook => ({
   isbn13: '9782266320481',
   imageUrl: 'https://is1-ssl.mzstatic.com/image/9782266320481.jpg/600x600bb.jpg',
   ...over,
+})
+
+describe('the votes a popular book stands on', () => {
+  const [onApple] = acclaimedOf(frenchSf, [charted({})])
+  const [onAudible] = acclaimedOf(frenchSf, [
+    charted({ source: 'audible', stars: 4.8, count: 100 }),
+  ])
+  if (!onApple || !onAudible) throw new Error('both are acclaimed')
+  const readers = (count: number, source?: 'goodreads' | 'amazon' | 'audible') => ({
+    stars: 4.2,
+    count,
+    ...(source ? { source } : {}),
+  })
+
+  test('are more than 500 of Goodreads or Amazon', () => {
+    expect(ratedByReaders(onApple, readers(500, 'goodreads'))).toBeUndefined()
+    expect(ratedByReaders(onApple, readers(501, 'goodreads'))).toMatchObject({
+      stars: 4.2,
+      count: 501,
+      source: 'goodreads',
+    })
+    expect(ratedByReaders(onApple, readers(501, 'amazon'))?.source).toBe('amazon')
+    expect(ratedByReaders(onApple, readers(9000))).toBeUndefined()
+    expect(ratedByReaders(onApple, undefined)).toBeUndefined()
+  })
+
+  test('are else 100 of Audible’s listeners', () => {
+    expect(ratedByReaders(onAudible, readers(20, 'goodreads'))).toMatchObject({
+      stars: 4.8,
+      count: 100,
+      source: 'audible',
+    })
+    const fewer = { ...onAudible, listeners: { stars: 4.8, count: 99 } }
+    expect(ratedByReaders(fewer, undefined)).toBeUndefined()
+  })
+
+  test('keep the listeners of a book Apple Books rates higher', () => {
+    const [merged] = acclaimedOf(frenchSf, [
+      charted({ stars: 5, count: 5000 }),
+      charted({ source: 'audible', stars: 4.7, count: 150 }),
+    ])
+    expect(merged).toMatchObject({ count: 5000, listeners: { stars: 4.7, count: 150 } })
+  })
 })
 
 describe('a book a chart acclaims', () => {

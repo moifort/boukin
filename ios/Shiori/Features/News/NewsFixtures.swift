@@ -222,6 +222,7 @@ extension AcclaimedBook {
     ) -> AcclaimedBook {
         AcclaimedBook(
             id: "\(key)~book~fr", key: key, format: .book, genre: genre, stars: stars, ratingsCount: count,
+            ratingSource: .goodreads,
             release: Release(
                 key: "\(key)~book~fr", title: title, authors: [author], releaseFormat: .book, language: .fr,
                 state: .available, watched: false, isbn13: isbn13,

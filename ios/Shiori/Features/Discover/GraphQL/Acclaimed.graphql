@@ -13,6 +13,7 @@ fragment AcclaimedBookFields on AcclaimedBook {
   genre
   stars
   ratingsCount
+  ratingSource
   wishableFormats
   release {
     ...ReleaseFields

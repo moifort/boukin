@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { ChartedBook, StoreChart } from '~/domain/acclaimed/types'
+import type { PublicRating } from '~/domain/public-rating/types'
 import type { UserId } from '~/domain/shared/types'
 import {
   fakeDb,
@@ -38,6 +39,21 @@ mock.module('~/domain/acclaimed/infrastructure/store-chart', () => ({
   readVolume: async (_chart: StoreChart, book: ChartedBook) => {
     volumesAsked.push(book.title)
     return volumes[book.title]
+  },
+}))
+
+/** What the readers' sites count for a title, or `down` when none answers:
+ *  Goodreads' readers as many as the chart says, unless the test says else. */
+let votes: Record<string, PublicRating | 'nobody' | 'down'> = {}
+const votesAsked: string[] = []
+mock.module('~/domain/public-rating/use-case', () => ({
+  PublicRatingUseCase: {
+    lookupOf: async ({ title }: { title: string }) => {
+      votesAsked.push(title)
+      const found = votes[title] ?? { stars: 4.3, count: 12_000, source: 'goodreads' as const }
+      if (found === 'down') return { key: title, lookedUpAt: now, unreachable: true }
+      return { key: title, lookedUpAt: now, ...(found === 'nobody' ? {} : { rating: found }) }
+    },
   },
 }))
 
@@ -89,6 +105,8 @@ beforeEach(() => {
   stores = {}
   further = {}
   volumes = {}
+  votes = {}
+  votesAsked.length = 0
   halfAnswered = []
   volumesAsked.length = 0
   chartsAsked.length = 0
@@ -139,7 +157,7 @@ describe('the monthly chart pass', () => {
     await AcclaimedUseCase.watchCharts(now, 0)
 
     expect(chartsAsked).toContain('fr~fantasy')
-    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 4 })
+    expect(fake.data('acclaimed-charts', 'fr~fantasy')).toMatchObject({ reading: 5 })
   })
 
   const titlesOf = (chart: string) =>
@@ -163,6 +181,78 @@ describe('the monthly chart pass', () => {
     expect(titlesOf('fr~romance')).toEqual(['Fourth Wing', 'Déjà numéroté'])
     // Neither a book the chart leaves out anyway nor one Audible lists itself.
     expect(volumesAsked).toEqual(['Fourth Wing', 'Onyx Storm'])
+  })
+
+  test('keeps what more than 500 readers voted for, or 100 of Audible’s listeners', async () => {
+    const listened = (title: string, count: number): ChartedBook => ({
+      ...charted(undefined, title, 'Somebody', 4.8, count),
+      source: 'audible',
+    })
+    const readers = (source: 'goodreads' | 'amazon', count: number, stars = 4.2) => ({
+      stars,
+      count,
+      source,
+    })
+    stores = {
+      'fr~romance': [
+        charted(undefined, 'Tout juste', 'Somebody'),
+        charted(undefined, 'Un de plus', 'Somebody'),
+        charted(undefined, 'Chez Amazon', 'Somebody'),
+        charted(undefined, 'Sans note', 'Somebody'),
+        listened('Peu lu, écouté', 100),
+        listened('Lu et écouté', 400),
+      ],
+    }
+    votes = {
+      'Tout juste': readers('goodreads', 500),
+      'Un de plus': readers('goodreads', 501),
+      'Chez Amazon': readers('amazon', 6414, 4.6),
+      'Sans note': 'nobody',
+      'Peu lu, écouté': readers('goodreads', 30),
+      'Lu et écouté': readers('goodreads', 90_000, 4.4),
+    }
+    await AcclaimedUseCase.watchCharts(now, 0)
+
+    const { books } = fake.data('acclaimed-charts', 'fr~romance') as {
+      books: { title: string; stars: number; count: number; source: string }[]
+    }
+    expect(books.map((b) => [b.title, b.stars, b.count, b.source])).toEqual([
+      ['Peu lu, écouté', 4.8, 100, 'audible'],
+      ['Chez Amazon', 4.6, 6414, 'amazon'],
+      ['Lu et écouté', 4.4, 90_000, 'goodreads'],
+      ['Un de plus', 4.2, 501, 'goodreads'],
+    ])
+    expect(books.every((book) => !('listeners' in book))).toBe(true)
+  })
+
+  test('keeps what it held when the sites counting the votes are silent, not for one book', async () => {
+    held('fr~romance', 'Le mois dernier')
+    const titles = ['Romance A', 'Romance B', 'Romance C']
+    stores = { 'fr~romance': titles.map((title) => charted(undefined, title, 'Somebody')) }
+    votes = { 'Romance A': 'down', 'Romance B': 'down' }
+    expect(await AcclaimedUseCase.watchCharts(now, 0)).toEqual({ read: 17, failed: 1 })
+    expect(titlesOf('fr~romance')).toEqual(['Le mois dernier'])
+
+    startFakeRequest()
+    votes = { 'Romance A': 'down' }
+    expect(await AcclaimedUseCase.watchCharts(now, 0)).toEqual({ read: 1, failed: 0 })
+    expect(titlesOf('fr~romance')).toEqual(['Romance B', 'Romance C'])
+  })
+
+  test('reads past the books too few voted for, however many the chart lists', async () => {
+    const titled = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        charted(undefined, `${prefix} ${String.fromCharCode(65 + i)}`, 'Somebody', 4.8),
+      )
+    const ignored = titled('Peu lu', 22)
+    const read = titled('Très lu', 4).map((book) => ({ ...book, stars: 4.5 }))
+    stores = { 'fr~romance': [...ignored, ...read] }
+    further = { 'fr~romance#1': titled('Plus bas', 7) }
+    votes = Object.fromEntries(ignored.map(({ title }) => [title, 'nobody'] as const))
+    await AcclaimedUseCase.watchCharts(now, 0)
+
+    expect(titlesOf('fr~romance')).toHaveLength(11)
+    expect(pagesAsked).not.toContain('fr~romance#2')
   })
 
   const held = (id: string, title: string) =>

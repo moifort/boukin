@@ -31,9 +31,9 @@ import type {
 } from '~/domain/public-rating/types'
 import { db } from '~/system/firebase'
 
-const inFlightLookups = new WeakMap<Firestore, Map<string, Promise<PublicRating | undefined>>>()
+const inFlightLookups = new WeakMap<Firestore, Map<string, Promise<RatingLookup>>>()
 
-const inFlightOf = (): Map<string, Promise<PublicRating | undefined>> => {
+const inFlightOf = (): Map<string, Promise<RatingLookup>> => {
   const instance = db()
   let map = inFlightLookups.get(instance)
   if (!map) {
@@ -55,19 +55,32 @@ export namespace PublicRatingUseCase {
   export const ratingOf = async (
     book: RatedBook,
     now = new Date(),
-  ): Promise<PublicRating | undefined> => {
+  ): Promise<PublicRating | undefined> => (await lookupOf(book, now)).rating
+
+  /** The lookup `ratingOf` answers from, which also says whether the sources
+   *  could be asked: what tells a book nobody rated from one nobody could
+   *  look up. `retriesUnreachable` asks again at once a book the sources could
+   *  not be asked about, rather than the next day: for a pass that runs once a
+   *  month. */
+  export const lookupOf = async (
+    book: RatedBook,
+    now = new Date(),
+    retriesUnreachable = false,
+  ): Promise<RatingLookup> => {
     const key = ratingKeyOf(book)
     const inFlight = inFlightOf()
     const existing = inFlight.get(key)
     if (existing) return existing
     const promise = (async () => {
       const kept = await repository.findBy(key)
-      if (kept && isLookupFresh(kept, now)) return kept.rating
+      if (kept && isLookupFresh(kept, now) && !(retriesUnreachable && kept.unreachable)) return kept
       const lookup = await lookedUp(book, now)
       // A store that could not be asked keeps the rating known before, if any.
-      const saved: RatingLookup = lookup.unreachable ? { ...lookup, rating: kept?.rating } : lookup
+      const saved: RatingLookup = lookup.unreachable
+        ? { ...lookup, rating: lookup.rating ?? kept?.rating }
+        : lookup
       await repository.save(saved)
-      return saved.rating
+      return saved
     })().finally(() => {
       if (inFlight.get(key) === promise) inFlight.delete(key)
     })
@@ -113,6 +126,9 @@ export namespace PublicRatingUseCase {
     const goodreads = await firstRating('goodreads', [() => onGoodreads(book)])
     if (goodreads && isRatedByEnough(goodreads)) return { key, lookedUpAt: now, rating: goodreads }
 
+    // Amazon's few votes stand in for a day, not for good, when Goodreads was
+    // the one that could not be asked.
+    const isStandIn = missed
     const amazon = await firstRating(
       'amazon',
       [...new Set([storeOf(book.language), FALLBACK_STORE])].flatMap((store) =>
@@ -120,7 +136,8 @@ export namespace PublicRatingUseCase {
       ),
     )
     const rating = amazon ?? goodreads
-    if (rating) return { key, lookedUpAt: now, rating }
+    if (rating)
+      return { key, lookedUpAt: now, rating, ...(isStandIn ? { unreachable: true as const } : {}) }
     return { key, lookedUpAt: now, ...(missed ? { unreachable: true } : {}) }
   }
 

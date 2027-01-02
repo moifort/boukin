@@ -3,6 +3,7 @@ import type { AcclaimedView } from '~/domain/acclaimed/types'
 import { wishableFormatsOfBook } from '~/domain/awaited-edition/business-rules'
 import { GenreEnum } from '~/domain/book/infrastructure/graphql/enums'
 import { ReleaseFormatEnum } from '~/domain/discovery/infrastructure/graphql/types'
+import { RatingSourceEnum } from '~/domain/public-rating/infrastructure/graphql/types'
 import { ReleaseType, releaseViewFor } from '~/domain/release/infrastructure/graphql/types'
 import { builder } from '~/domain/shared/graphql/builder'
 
@@ -10,7 +11,7 @@ export const AcclaimedBookType = builder.objectRef<AcclaimedView>('AcclaimedBook
   description:
     'A book a store’s best-seller chart of one of the reader’s genres acclaims — rated highly ' +
     'by many of its readers — in the app’s language, that the reader does not keep. Read ' +
-    'monthly off Amazon’s charts, shared by every reader.',
+    'monthly off Apple Books’ and Audible’s charts, shared by every reader.',
   fields: (t) => ({
     id: t.string({
       description: 'The edition’s shared watch: stable for a book, format and language.',
@@ -27,12 +28,21 @@ export const AcclaimedBookType = builder.objectRef<AcclaimedView>('AcclaimedBook
       resolve: (view) => view.genre,
     }),
     stars: t.float({
-      description: 'The store readers’ average, out of five.',
+      description: 'The average of the readers of `ratingSource`, out of five.',
       resolve: (view) => view.book.stars,
     }),
     ratingsCount: t.int({
-      description: 'How many of the store’s readers rated it.',
+      description:
+        'How many of them rated it: more than 500, from 100 on when they are Audible’s listeners.',
       resolve: (view) => view.book.count,
+    }),
+    ratingSource: t.field({
+      type: RatingSourceEnum,
+      nullable: true,
+      description:
+        'Whose readers rated it. Null on a chart kept before it was recorded, until the next ' +
+        'monthly reading.',
+      resolve: (view) => view.book.source ?? null,
     }),
     release: t.field({
       type: ReleaseType,

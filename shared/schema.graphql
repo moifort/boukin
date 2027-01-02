@@ -1,5 +1,5 @@
 """
-A book a store’s best-seller chart of one of the reader’s genres acclaims — rated highly by many of its readers — in the app’s language, that the reader does not keep. Read monthly off Amazon’s charts, shared by every reader.
+A book a store’s best-seller chart of one of the reader’s genres acclaims — rated highly by many of its readers — in the app’s language, that the reader does not keep. Read monthly off Apple Books’ and Audible’s charts, shared by every reader.
 """
 type AcclaimedBook {
   format: ReleaseFormat!
@@ -13,7 +13,14 @@ type AcclaimedBook {
   """The book, whatever its format: what `dismissAcclaimedBook` turns down."""
   key: String!
 
-  """How many of the store’s readers rated it."""
+  """
+  Whose readers rated it. Null on a chart kept before it was recorded, until the next monthly reading.
+  """
+  ratingSource: RatingSource
+
+  """
+  How many of them rated it: more than 500, from 100 on when they are Audible’s listeners.
+  """
   ratingsCount: Int!
 
   """
@@ -21,7 +28,7 @@ type AcclaimedBook {
   """
   release: Release!
 
-  """The store readers’ average, out of five."""
+  """The average of the readers of `ratingSource`, out of five."""
   stars: Float!
 
   """
@@ -5551,7 +5558,7 @@ enum PushEnvironment {
 
 type Query {
   """
-  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — rated 4.5 stars or more by enough readers, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
+  Découvrir’s « Populaires »: the books the store charts of the genres the reader reads most acclaim — voted for by more than 500 readers of Goodreads or Amazon, or else 100 of Audible’s listeners, the book itself, no later volume — in the app’s language, that the reader neither keeps nor turned down, one genre after the other, ten at most. Empty when the reader reads no genre enough.
   
   With a genre: the books its own chart acclaims, twenty at most, whether or not the reader reads it. Empty for a genre no chart answers for.
   """
