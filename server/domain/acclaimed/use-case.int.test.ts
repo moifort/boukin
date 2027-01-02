@@ -59,6 +59,7 @@ mock.module('~/domain/public-rating/use-case', () => ({
 
 const { AcclaimedUseCase } = await import('~/domain/acclaimed/use-case')
 const { editionWatchKeyOf } = await import('~/domain/awaited-edition/business-rules')
+const { clearLibraryCache } = await import('~/domain/book/infrastructure/library-cache')
 const { AuthorName, BookTitle } = await import('~/domain/shared/primitives')
 const { AcclaimedKey } = await import('~/domain/acclaimed/primitives')
 
@@ -217,10 +218,11 @@ describe('the monthly chart pass', () => {
       books: { title: string; stars: number; count: number; source: string }[]
     }
     expect(books.map((b) => [b.title, b.stars, b.count, b.source])).toEqual([
-      ['Peu lu, écouté', 4.8, 100, 'audible'],
       ['Chez Amazon', 4.6, 6414, 'amazon'],
       ['Lu et écouté', 4.4, 90_000, 'goodreads'],
       ['Un de plus', 4.3, 501, 'goodreads'],
+      // Better rated, by listeners alone: after every book its readers rate.
+      ['Peu lu, écouté', 4.8, 100, 'audible'],
     ])
     expect(books.every((book) => !('listeners' in book))).toBe(true)
   })
@@ -563,11 +565,17 @@ describe('the rail', () => {
     })
 
     test('offers none of them the reader keeps or turned down', async () => {
-      shelve('held', 'Romance A', 'Somebody', 'romance', 'to-read')
-      await AcclaimedUseCase.dismiss(reader, AcclaimedKey('fantasy-a--somebody'))
-      const titles = (await shown(reader)).join()
-      expect(titles).not.toContain('Romance A')
-      expect(titles).not.toContain('Fantasy A')
+      const offered = (await AcclaimedUseCase.rail(reader, 'fr', february)).slice(2)
+      const [held, dismissed] = offered
+      if (!held || !dismissed) throw new Error('the rail is completed')
+      shelve('held', held.book.title, 'Somebody', held.genre, 'to-read')
+      await AcclaimedUseCase.dismiss(reader, dismissed.book.key)
+      startFakeRequest()
+      clearLibraryCache()
+      const titles = (await shown(reader)).map((book) => book.split(':')[0])
+      expect(titles).toHaveLength(10)
+      expect(titles).not.toContain(String(held.book.title))
+      expect(titles).not.toContain(String(dismissed.book.title))
     })
 
     test('is drawn whole from them for a reader with no genre read enough', async () => {

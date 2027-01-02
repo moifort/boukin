@@ -1,7 +1,7 @@
 import {
   acclaimedOf,
   BOOKS_PER_CHART,
-  byAcclaim,
+  byReadersThenAcclaim,
   chartsFor,
   filledRail,
   fillersFor,
@@ -212,6 +212,8 @@ const offeredOf = async (
       SuggestionQuery.dismissals(userId),
       AwardQuery.dismissedKeys(userId),
       KnownStoryQuery.standIns(userId),
+      // Kept for the request: `keptOf` finds them read.
+      AcclaimedQuery.chartsByIds(picked.map(({ chart }) => chart.id)),
     ])
   const shelf = [...books, ...wishes, ...discoveriesDismissed, ...known]
   const turnedDown = [...dismissed, ...prizesDismissed]
@@ -369,7 +371,7 @@ const popularOf = async (
     else if (lookup.unreachable) unanswered += 1
   })
   return {
-    books: books.sort((a, b) => byAcclaim(a, b, language)).slice(0, BOOKS_PER_CHART),
+    books: books.sort((a, b) => byReadersThenAcclaim(a, b, language)).slice(0, BOOKS_PER_CHART),
     isWhole: !isSilent(),
   }
 }

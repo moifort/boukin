@@ -256,6 +256,19 @@ export const byAcclaim = (
   b.stars - a.stars ||
   b.count - a.count
 
+/** Whether Audible's listeners alone rate it: far fewer than a book's readers,
+ *  so it comes after every book Goodreads or Amazon rates. */
+const isRatedByListeners = (book: Pick<AcclaimedBook, 'source'>) => book.source === 'audible'
+
+/** The order a chart keeps its books in: those their readers rate, then those
+ *  Audible's listeners do, the most acclaimed first in each. */
+export const byReadersThenAcclaim = (
+  a: Pick<AcclaimedBook, 'stars' | 'count' | 'source'>,
+  b: Pick<AcclaimedBook, 'stars' | 'count' | 'source'>,
+  language: Language = 'fr',
+): number =>
+  Number(isRatedByListeners(a)) - Number(isRatedByListeners(b)) || byAcclaim(a, b, language)
+
 /** Whether a chart's book is acclaimed on its source and market. */
 export const isAcclaimed = (
   book: Pick<ChartedBook, 'source' | 'stars' | 'count'>,
@@ -448,7 +461,9 @@ export const fillersFor = (
 }
 
 /** The rail filled up to `size` from other genres, a few at a time
- *  (`MAX_GENRES`): the next ones only when those had too little to offer. */
+ *  (`MAX_GENRES`): the next ones only when those had too little to offer. The
+ *  books Audible's listeners alone rate are taken last from them, and close the
+ *  rail whatever their genre. */
 export const filledRail = (
   rail: readonly AcclaimedView[],
   fillers: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
@@ -460,15 +475,24 @@ export const filledRail = (
   size = RAIL_SIZE,
 ): AcclaimedView[] => {
   const filled = [...rail]
-  for (let from = 0; from < fillers.length && filled.length < size; from += MAX_GENRES)
-    filled.push(
-      ...offer(
-        fillers.slice(from, from + MAX_GENRES),
-        size - filled.length,
-        new Set(filled.map(({ book }) => book.key)),
-      ),
-    )
-  return filled
+  for (const ofListeners of [false, true]) {
+    const charts = fillers.map(({ chart, genre }) => ({
+      chart: { books: chart.books.filter((book) => isRatedByListeners(book) === ofListeners) },
+      genre,
+    }))
+    for (let from = 0; from < charts.length && filled.length < size; from += MAX_GENRES)
+      filled.push(
+        ...offer(
+          charts.slice(from, from + MAX_GENRES),
+          size - filled.length,
+          new Set(filled.map(({ book }) => book.key)),
+        ),
+      )
+  }
+  return [
+    ...filled.filter(({ book }) => !isRatedByListeners(book)),
+    ...filled.filter(({ book }) => isRatedByListeners(book)),
+  ]
 }
 
 type ShelfBook = Pick<Book, 'title' | 'authors' | 'isbn13'> & InSeries
@@ -504,7 +528,8 @@ export const explorableChartsOf = (
 
 /** The rail: the charts' books the reader neither keeps, wishes for, awaits
  *  in any format nor turned down, one genre after the other — the most read
- *  first — so no genre fills it alone, `size` at most. `shelf` holds the
+ *  first — so no genre fills it alone, `size` at most. The books Audible's
+ *  listeners alone rate come once the others are shown. `shelf` holds the
  *  books and the wishes, `awaited` the watch keys of the editions awaited. */
 export const railOf = (
   charts: readonly { chart: Pick<AcclaimedChart, 'books'>; genre: Genre }[],
@@ -524,15 +549,21 @@ export const railOf = (
     ),
   }))
   const rail: AcclaimedView[] = []
-  for (let round = 0; rail.length < size; round += 1) {
-    const turn = queues.flatMap(({ genre, books }) =>
-      books[round] ? [{ genre, book: books[round] }] : [],
-    )
-    if (turn.length === 0) break
-    for (const { genre, book } of turn) {
-      if (rail.length >= size || seen.has(book.key)) continue
-      seen.add(book.key)
-      rail.push({ book, genre, language, watchKey: watchKeyOf(book, language) })
+  for (const ofListeners of [false, true]) {
+    const rated = queues.map(({ genre, books }) => ({
+      genre,
+      books: books.filter((book) => isRatedByListeners(book) === ofListeners),
+    }))
+    for (let round = 0; rail.length < size; round += 1) {
+      const turn = rated.flatMap(({ genre, books }) =>
+        books[round] ? [{ genre, book: books[round] }] : [],
+      )
+      if (turn.length === 0) break
+      for (const { genre, book } of turn) {
+        if (rail.length >= size || seen.has(book.key)) continue
+        seen.add(book.key)
+        rail.push({ book, genre, language, watchKey: watchKeyOf(book, language) })
+      }
     }
   }
   return rail

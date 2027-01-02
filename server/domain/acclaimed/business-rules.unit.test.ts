@@ -5,6 +5,8 @@ import {
   byAcclaim,
   chartsFor,
   explorableChartsOf,
+  filledRail,
+  fillersFor,
   isLaterVolume,
   languageOfChartedBook,
   railOf,
@@ -13,7 +15,7 @@ import {
   STORE_CHARTS,
 } from '~/domain/acclaimed/business-rules'
 import type { AcclaimedBook, ChartedBook, StoreChart } from '~/domain/acclaimed/types'
-import type { AuthorName, BookTitle } from '~/domain/shared/types'
+import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 
 const frenchSf = STORE_CHARTS.find((chart) => chart.id === 'fr~science-fiction') as StoreChart
 const englishSf = STORE_CHARTS.find((chart) => chart.id === 'en~science-fiction') as StoreChart
@@ -386,6 +388,91 @@ describe('the rail', () => {
       )
     expect(railKeeping(keeping('Fondation', 1))).toEqual([])
     expect(railKeeping(keeping('Seconde Fondation', 3))).toHaveLength(1)
+  })
+})
+
+describe('the books Audible’s listeners alone rate', () => {
+  const rated = (title: string, source: AcclaimedBook['source']): AcclaimedBook =>
+    ({
+      key: title,
+      title,
+      authors: ['Somebody'],
+      language: 'fr',
+      format: 'book',
+      stars: 4.6,
+      count: 600,
+      source,
+    }) as unknown as AcclaimedBook
+  const sf = {
+    chart: { books: [rated('Heard', 'audible'), rated('Read', 'goodreads')] },
+    genre: 'science-fiction' as const,
+  }
+  const crime = {
+    chart: { books: [rated('Heard too', 'audible'), rated('Bought', 'amazon')] },
+    genre: 'crime' as const,
+  }
+
+  test('close the rail, one genre after the other still', () => {
+    expect(railOf([sf, crime], [], new Set(), 'fr').map(({ book }) => String(book.key))).toEqual([
+      'Read',
+      'Bought',
+      'Heard',
+      'Heard too',
+    ])
+  })
+
+  test('give way when the rail is full', () => {
+    const rail = railOf([sf, crime], [], new Set(), 'fr', new Set(), 2)
+    expect(rail.map(({ book }) => String(book.key))).toEqual(['Read', 'Bought'])
+  })
+
+  test('are taken from another genre only once none is left its readers rate', () => {
+    const offer = (
+      charts: Parameters<typeof railOf>[0],
+      size: number,
+      shown: ReadonlySet<string>,
+    ) => railOf(charts, [], shown, 'fr', new Set(), size)
+    const heard = (id: string) => ({
+      chart: { books: [rated(`${id} 1`, 'audible'), rated(`${id} 2`, 'audible')] },
+      genre: 'crime' as const,
+    })
+    // The fourth genre is past the first draw of three.
+    const filled = filledRail([], [heard('A'), heard('B'), heard('C'), sf], offer, 3)
+    expect(filled.map(({ book }) => String(book.key))).toEqual(['Read', 'A 1', 'B 1'])
+  })
+
+  test('close it after the other genres’ books too', () => {
+    const offer = (
+      charts: Parameters<typeof railOf>[0],
+      size: number,
+      shown: ReadonlySet<string>,
+    ) => railOf(charts, [], shown, 'fr', new Set(), size)
+    const filled = filledRail(railOf([sf], [], new Set(), 'fr'), [crime], offer)
+    expect(filled.map(({ book }) => String(book.key))).toEqual([
+      'Read',
+      'Bought',
+      'Heard',
+      'Heard too',
+    ])
+  })
+})
+
+describe('the genres that complete a rail', () => {
+  const drawn = (userId: string, month: number, own = [{ chart: frenchSf }]) =>
+    fillersFor(userId as UserId, own, 'fr', new Date(Date.UTC(2027, month, 1))).map(
+      ({ chart }) => chart.id,
+    )
+
+  test('are every other chart of the language, each once', () => {
+    const ids = drawn('reader', 1)
+    const others = STORE_CHARTS.filter((c) => c.language === 'fr' && c.id !== frenchSf.id)
+    expect([...ids].sort()).toEqual(others.map(({ id }) => id).sort())
+  })
+
+  test('keep their order for a reader all month, and change with either', () => {
+    expect(drawn('reader', 1)).toEqual(drawn('reader', 1))
+    expect(drawn('reader', 1)).not.toEqual(drawn('reader', 2))
+    expect(drawn('reader', 1)).not.toEqual(drawn('other', 1))
   })
 })
 
