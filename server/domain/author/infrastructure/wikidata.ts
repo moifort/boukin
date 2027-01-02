@@ -69,7 +69,7 @@ type Entity = {
 }
 type Page = { thumbnail?: { source?: string } }
 
-/** Commons and the Wikipedias, asked under Shiori's name like Wikidata. */
+/** Commons and the Wikipedias, asked under Boukin's name like Wikidata. */
 const ask = <T>(url: string, signal: AbortSignal): Promise<T> => fetchJson<T>(url, { signal })
 
 const idsOf = (entity: Entity, property: string) =>

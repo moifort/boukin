@@ -1,5 +1,5 @@
 #!/bin/bash
-# The iOS end-to-end run of Shiori on the Mac's simulator:
+# The iOS end-to-end run of Boukin on the Mac's simulator:
 # - All Maestro journeys run locally against Firebase Auth + Firestore emulators and the Nitro
 #   dev server (scripts/e2e.sh). Zero production reads, zero AI calls.
 # - One short production smoke flow (< 3 min, no friend request) runs against production Cloud
@@ -17,14 +17,14 @@
 # screenshots) and $E2E_DATA/screens/, every screen the flows captured.
 set -uo pipefail
 
-REPO=${SHIORI_NIGHT_CHECKOUT:-$(cd "$(dirname "$0")/../.." && pwd)}
+REPO=${BOUKIN_NIGHT_CHECKOUT:-$(cd "$(dirname "$0")/../.." && pwd)}
 # Locks live in the main checkout, shared by every worktree; the night clone (ssh-entry.sh) names
 # the working checkout, so a run and the development sessions see the same locks. The absolute
 # path: git answers a bare ".git" in a plain clone, which a cd from elsewhere cannot follow.
-WORKING=${SHIORI_WORKING_CHECKOUT:-$(cd "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)}
+WORKING=${BOUKIN_WORKING_CHECKOUT:-$(cd "$(git -C "$REPO" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)}
 APP_ID=com.polyforms.shiori.app
 E2E_DATA=${E2E_DATA:-$HOME/.claude/taches-donnees/shiori-e2e-ios}
-SECRETS_ENV=${SHIORI_E2E_ENV:-$HOME/Code/.shiori-e2e.env}
+SECRETS_ENV=${BOUKIN_E2E_ENV:-$HOME/Code/.shiori-e2e.env}
 DD=$REPO/build/dd
 DEVICE_HUB=/Applications/Xcode.app/Contents/Applications/DeviceHub.app
 export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
@@ -131,8 +131,8 @@ E2E_PASSWORD_IOS='' E2E_PASSWORD_B=''
 cd "$REPO" || abort "cannot enter $REPO"
 # The packages of the working checkout's own DerivedData, never a stale one of another path.
 packages=''
-for dd in "$HOME"/Library/Developer/Xcode/DerivedData/Shiori-*; do
-  [ "$(plutil -extract WorkspacePath raw "$dd/info.plist" 2>/dev/null)" = "$WORKING/ios/Shiori.xcodeproj" ] \
+for dd in "$HOME"/Library/Developer/Xcode/DerivedData/Boukin-*; do
+  [ "$(plutil -extract WorkspacePath raw "$dd/info.plist" 2>/dev/null)" = "$WORKING/ios/Boukin.xcodeproj" ] \
     && [ -d "$dd/SourcePackages" ] && packages=$dd/SourcePackages
 done
 # shellcheck source=../../scripts/ios-lib.sh
@@ -142,7 +142,7 @@ if [ $build = 1 ]; then
   # A worktree takes the gitignored files from the main checkout first (the night clone has
   # them from ssh-entry.sh); the secrets are written after, so this run's passwords win.
   ios_copy_untracked
-  secrets=$REPO/ios/Shiori/Shared/E2ESecrets.swift
+  secrets=$REPO/ios/Boukin/Shared/E2ESecrets.swift
   [ -n "$E2E_PASSWORD_B" ] || log "warning: no E2E_PASSWORD_B in $SECRETS_ENV: the account flows will fail at sign-in"
   esc() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
   contents="#if E2E
@@ -159,8 +159,8 @@ enum E2ESecrets {
   if [ "$(cat "$secrets" 2>/dev/null)" != "$contents" ]; then
     (umask 077 && printf '%s\n' "$contents" >"$secrets")
   fi
-  [ -f "$REPO/ios/Shiori/GoogleService-Info.plist" ] || abort "ios/Shiori/GoogleService-Info.plist missing (copy it from the main checkout)"
-  [ -f "$REPO/ios/Shiori/Shared/Secrets.swift" ] || abort "ios/Shiori/Shared/Secrets.swift missing (copy it from the main checkout)"
+  [ -f "$REPO/ios/Boukin/GoogleService-Info.plist" ] || abort "ios/Boukin/GoogleService-Info.plist missing (copy it from the main checkout)"
+  [ -f "$REPO/ios/Boukin/Shared/Secrets.swift" ] || abort "ios/Boukin/Shared/Secrets.swift missing (copy it from the main checkout)"
   ios_generate_graphql >>"$RUN/build.log" 2>&1 || abort "Apollo code generation failed (see build.log)"
   log "building the e2e app (Debug + E2E)"
   build_start=$(date +%s)
@@ -172,7 +172,7 @@ enum E2ESecrets {
   [ $build_status -eq 0 ] || abort "build failed: $(grep -m3 'error:' "$RUN/build.log" | tr '\n' ' ')"
   log "built in $(($(date +%s) - build_start)) s (${IOS_SLOT_WAITED:-0} s of it waiting for the build slot)"
 fi
-APP=$DD/Build/Products/Debug-iphonesimulator/Shiori.app
+APP=$DD/Build/Products/Debug-iphonesimulator/Boukin.app
 [ -d "$APP" ] || abort "no e2e build at $APP (run without --no-build)"
 
 # Whether the iPhone is needed at all: not for the tablet's journey alone.

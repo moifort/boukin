@@ -17,23 +17,23 @@ output
 # iOS / Xcode
 .DS_Store
 *.xcworkspace
-!ios/Shiori.xcodeproj/project.xcworkspace/
-ios/Shiori.xcodeproj/project.xcworkspace/*
-!ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/
-ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/*
-!ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
-ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
-!ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+!ios/Boukin.xcodeproj/project.xcworkspace/
+ios/Boukin.xcodeproj/project.xcworkspace/*
+!ios/Boukin.xcodeproj/project.xcworkspace/xcshareddata/
+ios/Boukin.xcodeproj/project.xcworkspace/xcshareddata/*
+!ios/Boukin.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/
+ios/Boukin.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/*
+!ios/Boukin.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 xcuserdata/
 build/
 *.xcarchive
 *.ipa
 
 # iOS secrets (contains API tokens)
-ios/Shiori/Shared/Secrets.swift
+ios/Boukin/Shared/Secrets.swift
 # the iOS end-to-end test readers' passwords, written by ios/e2e/run.sh from ~/Code/.shiori-e2e.env
-ios/Shiori/Shared/E2ESecrets.swift
-ios/ShioriUITests/Support/TestSecrets.swift
+ios/Boukin/Shared/E2ESecrets.swift
+ios/BoukinUITests/Support/TestSecrets.swift
 
 doc/
 # Version the architecture guides; the App Store privacy policy (index.html)
@@ -48,15 +48,15 @@ ui-debug.log
 .emulators/
 
 # iOS Firebase + Apollo
-ios/Shiori/GoogleService-Info.plist
+ios/Boukin/GoogleService-Info.plist
 # Apollo code is regenerated per build EXCEPT the hand-edited custom scalar mappings
 # (Year=Int, StarRating=Int, …). Codegen never overwrites those files, so they must be
 # committed — otherwise CI's fresh checkout regenerates them as the default String and
 # the app fails to compile.
-ios/Shiori/Generated/GraphQL/*
-!ios/Shiori/Generated/GraphQL/Schema/
-ios/Shiori/Generated/GraphQL/Schema/*
-!ios/Shiori/Generated/GraphQL/Schema/CustomScalars/
+ios/Boukin/Generated/GraphQL/*
+!ios/Boukin/Generated/GraphQL/Schema/
+ios/Boukin/Generated/GraphQL/Schema/*
+!ios/Boukin/Generated/GraphQL/Schema/CustomScalars/
 ios/shared/
 
 # Note: shared/schema.graphql IS committed — it's the source of truth for

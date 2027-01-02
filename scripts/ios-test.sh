@@ -26,10 +26,10 @@ for argument in "$@"; do
     --device) where=device ;;
     --rerun) rerun=1 ;;
     -*) sed -n '2,13p' "$0" >&2; exit 2 ;;
-    *) only+=("-only-testing:ShioriTests/$argument") ;;
+    *) only+=("-only-testing:BoukinTests/$argument") ;;
   esac
 done
-[ ${#only[@]} -eq 0 ] && only=(-only-testing:ShioriTests)
+[ ${#only[@]} -eq 0 ] && only=(-only-testing:BoukinTests)
 
 device=""
 [ "$where" != sim ] && device=$(ios_device_udid)
@@ -44,7 +44,7 @@ if [ -n "$device" ]; then
   signing=(-allowProvisioningUpdates)
 else
   where=sim
-  simulator=$(ios_simulator_id) || { echo "error: no simulator named ${SHIORI_SIMULATOR:-iPhone 17}" >&2; exit 2; }
+  simulator=$(ios_simulator_id) || { echo "error: no simulator named ${BOUKIN_SIMULATOR:-iPhone 17}" >&2; exit 2; }
   build_destination="id=$simulator"
   run_destination="id=$simulator"
   signing=()

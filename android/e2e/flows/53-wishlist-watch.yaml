@@ -75,7 +75,7 @@ name: Liste d'envies, ajout et guet d'une traduction
     timeout: 20000
 - takeScreenshot: screens/liste-envies-remplie
 # « Partager » on the wish list: « Idées cadeaux », its message read first (c17a282f, ported by
-# d177a90a), then handed to Android's share sheet, which is not Shiori's and never captured.
+# d177a90a), then handed to Android's share sheet, which is not Boukin's and never captured.
 # Copying closes that one, back closes the message.
 - tapOn: "Partager"
 # The sheet's own button: drawn once the message is written.

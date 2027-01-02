@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
-/** Authenticated encryption for the few secrets Shiori has to keep on behalf of a
+/** Authenticated encryption for the few secrets Boukin has to keep on behalf of a
  *  reader rather than about them — today, the Amazon device credentials an Audible
  *  connection is made of.
  *

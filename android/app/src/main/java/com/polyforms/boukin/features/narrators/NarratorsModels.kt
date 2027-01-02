@@ -1,0 +1,66 @@
+@file:UseSerializers(InstantSerializer::class)
+
+package com.polyforms.boukin.features.narrators
+
+import com.polyforms.boukin.features.authors.PersonFacts
+import com.polyforms.boukin.features.authors.ShelvedPerson
+import com.polyforms.boukin.features.authors.personInitials
+import com.polyforms.boukin.features.series.cardCoverURL
+import com.polyforms.boukin.shared.Book
+import com.polyforms.boukin.shared.ReadingStatus
+import com.polyforms.boukin.shared.FollowedSeries
+import com.polyforms.boukin.shared.InstantSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import java.time.Instant
+
+@Serializable
+data class FollowedNarrator(
+    override val key: String,
+    override val name: String,
+    override val indexLetter: String,
+    override val portraitURL: String? = null,
+    val shelvedAt: Instant?,
+    override val books: List<Book>,
+    override val favorite: Boolean = false,
+    override val surname: String? = null,
+) : ShelvedPerson {
+    override val id: String get() = key
+    override val initials: String get() = personInitials(name)
+}
+
+@Serializable
+data class NarratorRow(val key: String, val name: String, val portraitURL: String? = null) {
+    val id: String get() = key
+    val initials: String get() = personInitials(name)
+}
+
+data class NarratorDestination(val key: String, val name: String)
+
+@Serializable
+data class NarratorPage(
+    val key: String,
+    val name: String,
+    val portraitURL: String?,
+    val favorite: Boolean,
+    val bookCount: Int,
+    val readCount: Int,
+    val seriesCount: Int,
+    val averageRating: Double?,
+    val sagas: List<FollowedSeries>,
+    val books: List<Book>,
+    val nationality: String? = null,
+    val birthYear: Int? = null,
+    val deathYear: Int? = null,
+    val biography: String? = null,
+    val isAwaitingCatalogue: Boolean = false,
+    /** What they recorded that the reader holds in no form: a saga by the first volume they read. Empty until the server asked. */
+    val recordingsNotHeld: List<com.polyforms.boukin.features.authors.AuthorWork> = emptyList(),
+) {
+    val initials: String get() = personInitials(name)
+    val facts: PersonFacts get() = PersonFacts(nationality, birthYear, deathYear, biography)
+
+    /** Whether the reader kept a book of theirs: the heart's bubble waits for one. */
+    val keepsABook: Boolean get() = (books + sagas.flatMap { it.volumes }).any { it.status != ReadingStatus.DROPPED }
+    val backdropURL: String? get() = (sagas.map { it.cardCoverURL } + books.map { it.coverURL }).firstOrNull { it != null } ?: portraitURL
+}

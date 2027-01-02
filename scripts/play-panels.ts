@@ -21,7 +21,7 @@ const LANGUAGES = { fr: 'fr-FR', en: 'en-US' } as const
 type Language = keyof typeof LANGUAGES
 
 const repoRoot = join(import.meta.dir, '..')
-const logos = join(repoRoot, 'ios/Shiori/Assets.xcassets')
+const logos = join(repoRoot, 'ios/Boukin/Assets.xcassets')
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 /** A region of the capture, lifted out and enlarged. */

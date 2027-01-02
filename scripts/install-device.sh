@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Build, install and launch Shiori on the physical iPhone "TiPhone junior".
+# Build, install and launch Boukin on the physical iPhone "TiPhone junior".
 # On-demand dev helper — not part of the CI or release flow.
 #
 # Usage: scripts/install-device.sh

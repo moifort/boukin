@@ -189,7 +189,7 @@ const SHELF: Record<AudibleGenre, Shelf> = {
  *
  *  Derived rather than typed out: the ids are eleven-digit numbers that mean
  *  nothing to read, one per shelf per marketplace, and the package already keeps
- *  them. A locale it learns next, Shiori gets for free.
+ *  them. A locale it learns next, Boukin gets for free.
  *
  *  Matching on the id and not on the name is the whole point. Audible's shelf
  *  names are translated per marketplace and reworded between seasons, so a table

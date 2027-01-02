@@ -117,7 +117,7 @@ export const isContributorCredit = (name: string): boolean => CREDIT.test(name)
  *
  *  A credit tagged with a role is dropped: the reader would otherwise find the
  *  translator, or the writer of an introduction, among the book's authors and
- *  as an author of their own beside the real one. Shiori has nowhere to record
+ *  as an author of their own beside the real one. Boukin has nowhere to record
  *  them. When every credit is tagged, the names are kept without their role
  *  instead: a book left with no author loses its line and its place in a saga,
  *  which is keyed on its first author. A name credited twice is kept once. */

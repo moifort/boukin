@@ -1,0 +1,248 @@
+package com.polyforms.boukin.features.home
+
+import com.apollographql.apollo.api.Optional
+import com.polyforms.boukin.features.discover.asPopular
+import com.polyforms.boukin.features.news.asNews
+import com.polyforms.boukin.features.wishlist.WishlistFixtures
+import com.polyforms.boukin.features.wishlist.asDomain
+import com.polyforms.boukin.graphql.ReadingYearsQuery
+import com.polyforms.boukin.features.discover.MonthlyDiscoveries
+import com.polyforms.boukin.features.discover.asDomain
+import com.polyforms.boukin.graphql.DashboardQuery
+import com.polyforms.boukin.graphql.DismissHomePromptMutation
+import com.polyforms.boukin.graphql.HomeOpeningQuery
+import com.polyforms.boukin.graphql.HomeReleasesQuery
+import com.polyforms.boukin.graphql.HomeWishesQuery
+import com.polyforms.boukin.graphql.fragment.DashboardFields
+import com.polyforms.boukin.graphql.fragment.MonthlyDiscoveriesFields
+import com.polyforms.boukin.graphql.type.DiscoveriesStatus
+import com.polyforms.boukin.graphql.type.HomePrompt as GHomePrompt
+import com.polyforms.boukin.graphql.GenreInsightsQuery
+import com.polyforms.boukin.graphql.fragment.DashboardBookCard
+import com.polyforms.boukin.graphql.fragment.TastePlace
+import com.polyforms.boukin.shared.Book
+import com.polyforms.boukin.shared.GraphQLClient
+import com.polyforms.boukin.shared.ReadingStatus
+import com.polyforms.boukin.shared.SeriesMembership
+import com.polyforms.boukin.shared.Showcase
+import com.polyforms.boukin.shared.asDomain
+import com.polyforms.boukin.shared.parseISO8601
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+object HomeApi {
+    suspend fun dashboard(): Dashboard {
+        if (Showcase.isOn) return com.polyforms.boukin.DebugFixtures.dashboard
+        return GraphQLClient.fetch(DashboardQuery(ZoneId.systemDefault().id)).dashboard.dashboardFields.asDashboard
+    }
+
+    /**
+     * The dashboard, the month's discoveries and the hero's prompts in one request: the server
+     * reads the library once for all of them.
+     */
+    suspend fun opening(): HomeOpening {
+        if (Showcase.isOn) return HomeOpening(com.polyforms.boukin.DebugFixtures.dashboard, com.polyforms.boukin.DebugFixtures.discoveries, HomeFixtures.prompts)
+        val data = GraphQLClient.fetch(HomeOpeningQuery(ZoneId.systemDefault().id))
+        return HomeOpening(
+            dashboard = data.dashboard.dashboardFields.asDashboard,
+            popular = data.acclaimedBooks.map { it.acclaimedBookFields.asPopular },
+            discoveries = data.monthlyDiscoveries.monthlyDiscoveriesFields.asDiscoveries,
+            // A prompt a newer server names and this build does not know is left out.
+            prompts = data.me.homePrompts.mapNotNull { prompt -> HomePrompt.entries.firstOrNull { it.name == prompt.rawValue } },
+        )
+    }
+
+    /** The wishlist's latest books, the rail under the pile: ten, as many as the pile shows. */
+    suspend fun latestWishes(): LatestWishes {
+        if (Showcase.isOn) return HomeFixtures.latestWishes
+        val latest = GraphQLClient.fetch(HomeWishesQuery(Optional.present(10))).latestWishes
+        return LatestWishes(latest.wishes.map { it.wishFields.asDomain }, latest.count)
+    }
+
+    /**
+     * What the home's releases are drawn from, in one request: Découvrir's rows and the editions
+     * awaited in both formats, and the recordings of the narrators the reader hearted.
+     */
+    suspend fun releaseSources(): HomeReleaseSources? {
+        if (Showcase.isOn) return null
+        val data = GraphQLClient.fetch(HomeReleasesQuery())
+        return HomeReleaseSources(
+            books = data.books.discoveryFields.asDomain,
+            audiobooks = data.audiobooks.discoveryFields.asDomain,
+            awaited = data.awaitedAudiobooks.map { it.awaitedEditionFields.asDomain } + data.awaitedBooks.map { it.awaitedEditionFields.asDomain },
+            narrated = data.narratorNews.map { it.narratorNewsFields.asNews },
+        )
+    }
+
+    /** A prompt turned down, or taken back: kept on the account, so it holds on every device. */
+    suspend fun dismiss(prompt: HomePrompt, dismissed: Boolean) {
+        val value = when (prompt) {
+            HomePrompt.AUDIBLE -> GHomePrompt.AUDIBLE
+            HomePrompt.KINDLE -> GHomePrompt.KINDLE
+            HomePrompt.FRIENDS -> GHomePrompt.FRIENDS
+        }
+        GraphQLClient.perform(DismissHomePromptMutation(value, dismissed), changesLibrary = false)
+    }
+
+    /** The years read, a cover per book: asked by the statistics page alone, counted in the device time zone as the dashboard is. */
+    suspend fun readingYears(): List<ReadingYear> {
+        if (Showcase.isOn) return HomeFixtures.readingYears
+        return GraphQLClient.fetch(ReadingYearsQuery(ZoneId.systemDefault().id)).readingYears.map { year ->
+            ReadingYear(
+                year = year.year,
+                count = year.count,
+                books = year.books.map { book -> book.dashboardBookCard.asBook(ReadingStatus.READ).copy(genre = book.genre?.asDomain, favorite = book.favorite == true) },
+            )
+        }
+    }
+
+    suspend fun genreInsights(): GenreInsights {
+        if (Showcase.isOn) return HomeFixtures.genreInsights
+        val i = GraphQLClient.fetch(GenreInsightsQuery()).genreInsights
+        return GenreInsights(
+            readCount = i.readCount,
+            shares = i.shares.map { GenreInsights.Share(it.genre.asDomain, it.count) },
+            formats = i.formats.map { GenreInsights.FormatShare(it.format.asDomain, it.count, it.topGenre?.asDomain) },
+            tastes = i.tasteMap.map { it.tastePlace.asTaste },
+            averageRating = i.averageRating,
+            gem = i.gem?.tastePlace?.asTaste,
+            longest = i.longest?.let { GenreInsights.LongestRecord(it.genre.asDomain, it.averagePages) },
+            fastest = i.fastest?.let { GenreInsights.FastestRecord(it.genre.asDomain, it.averageDays) },
+            mostDropped = i.mostDropped?.let { GenreInsights.DroppedRecord(it.genre.asDomain, it.droppedCount, it.startedCount) },
+            unexplored = i.unexplored.map { GenreInsights.Unexplored(it.genre.asDomain, it.pileCount) },
+        )
+    }
+}
+
+internal val DashboardFields.asDashboard: Dashboard
+    get() = Dashboard(
+        currentYear = currentYear,
+        booksPerYear = booksPerYear.map { Dashboard.YearCount(it.year, it.count) },
+        pagesPerMonth = pagesPerMonth.map { Dashboard.MonthPages(it.month, it.pages) },
+        hoursPerMonth = hoursPerMonth.map { Dashboard.MonthHours(it.month, it.hours) },
+        reading = reading.map { it.dashboardBookCard.asBook(ReadingStatus.READING) },
+        toRead = toRead.map { it.dashboardBookCard.asBook(ReadingStatus.TO_READ) },
+        lastFinished = lastFinished?.dashboardBookCard?.asBook(ReadingStatus.READ),
+        toReadCount = toReadCount,
+        readCount = readCount,
+        pagesRead = pagesRead,
+        hoursListened = hoursListened,
+        genres = genres.map { Dashboard.GenreSlice(it.genre?.asDomain, it.count) },
+        series = series.map {
+            Dashboard.SeriesProgress(
+                id = it.id,
+                name = it.name,
+                isAudio = it.audio,
+                language = it.language?.asDomain,
+                readCount = it.readCount,
+                totalCount = it.totalCount,
+                rating = it.rating?.let { r -> (r * 2).roundToInt() / 2.0 },
+                favorite = it.favorite,
+                coverURL = it.coverUrl,
+            )
+        },
+        favoriteCount = favoriteCount,
+        hasAudiobooks = hasAudiobooks,
+        hasPrintedBooks = hasPrintedBooks,
+        libraryIsEmpty = libraryIsEmpty,
+    )
+
+private val MonthlyDiscoveriesFields.asDiscoveries: MonthlyDiscoveries
+    get() = MonthlyDiscoveries(
+        month = month,
+        status = when (status) {
+            DiscoveriesStatus.READY -> MonthlyDiscoveries.Status.READY
+            DiscoveriesStatus.SEARCHING -> MonthlyDiscoveries.Status.SEARCHING
+            else -> MonthlyDiscoveries.Status.NONE
+        },
+        suggestions = suggestions.map { it.suggestionFields.asDomain },
+        needsRatings = needsRatings,
+        booksNeeded = booksNeeded,
+        booksRequired = booksRequired,
+    )
+
+private val TastePlace.asTaste: GenreInsights.Taste get() = GenreInsights.Taste(genre.asDomain, subgenre, readCount, averageRating)
+
+internal fun DashboardBookCard.asBook(status: ReadingStatus) = Book(
+    id = id,
+    title = title,
+    authors = authors,
+    authorKeys = authorKeys,
+    narrators = narrators,
+    narratorKeys = narratorKeys,
+    format = format.asDomain,
+    pageCount = pageCount,
+    currentPage = currentPage,
+    durationMinutes = durationMinutes,
+    listeningProgress = listeningProgress?.toInt(),
+    audibleAsin = audibleAsin,
+    series = series?.let { SeriesMembership(it.id, it.name, it.volume, it.kind.asDomain) },
+    coverURL = coverUrl,
+    status = status,
+    rating = rating,
+    addedAt = parseISO8601(addedAt),
+    startedAt = parseISO8601(startedAt),
+    finishedAt = parseISO8601(finishedAt),
+)
+
+/** The home's previews and the showcase. */
+object HomeFixtures {
+    val dashboard = Dashboard(
+        currentYear = 2026,
+        booksPerYear = listOf(Dashboard.YearCount(2026, 83)),
+        pagesPerMonth = listOf(320, 1712, 2032, 320, 1976, 1008, 1104, 2712, 3288, 1792).mapIndexed { i, p -> Dashboard.MonthPages(i + 1, p) },
+        hoursPerMonth = emptyList(),
+        reading = emptyList(),
+        lastFinished = null,
+        toReadCount = 18,
+        readCount = 83,
+        genres = emptyList(),
+        series = emptyList(),
+        favoriteCount = 15,
+        libraryIsEmpty = false,
+    )
+
+    val latestWishes: LatestWishes by lazy { LatestWishes(WishlistFixtures.wishes, WishlistFixtures.wishes.size) }
+
+    val prompts = listOf(HomePrompt.AUDIBLE, HomePrompt.KINDLE, HomePrompt.FRIENDS)
+
+    /** An Audible audiobook under way, as the player draws its button. */
+    val listenButton = com.polyforms.boukin.features.listening.ListeningButtonState.RESUME
+
+    /** A library with nothing on it yet: the empty hero and the sources to connect. */
+    val emptyDashboard = Dashboard(
+        currentYear = 2026,
+        booksPerYear = emptyList(),
+        pagesPerMonth = emptyList(),
+        hoursPerMonth = emptyList(),
+        reading = emptyList(),
+        lastFinished = null,
+        toReadCount = 0,
+        genres = emptyList(),
+        series = emptyList(),
+        libraryIsEmpty = true,
+    )
+
+    val genreInsights = GenreInsights(0, emptyList(), emptyList(), emptyList(), null, null, null, null, null, emptyList())
+
+    /** Four years read, a cover per book, then one more behind « Voir plus », for the previews and the showcase. */
+    val readingYears: List<ReadingYear> by lazy {
+        val shelf = com.polyforms.boukin.DebugFixtures.reading + com.polyforms.boukin.DebugFixtures.toRead
+        fun books(count: Int, year: Int) = (0 until count).map { index ->
+            // A heart, stars or nothing: the feet of a year enlarged.
+            shelf[index % shelf.size].copy(
+                id = "$year-$index",
+                status = ReadingStatus.READ,
+                favorite = index % 5 == 0,
+                rating = if (index % 4 == 3) null else index % 3 + 2.5,
+            )
+        }
+        listOf(2026 to 18, 2025 to 16, 2024 to 21, 2023 to 14, 2022 to 12).map { (year, count) -> ReadingYear(year, count, books(count, year)) }
+    }
+}
+
+/** "Il y a N jours", counted in calendar days. */
+fun java.time.Instant.daysAgo(now: java.time.Instant = java.time.Instant.now()): Int {
+    val zone = ZoneId.systemDefault()
+    return maxOf(0, java.time.temporal.ChronoUnit.DAYS.between(atZone(zone).toLocalDate(), now.atZone(zone).toLocalDate()).toInt())
+}

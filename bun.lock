@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "shiori",
+      "name": "boukin",
       "dependencies": {
         "@apollo/server": "6.0.1",
         "@apple/app-store-server-library": "4.0.0",

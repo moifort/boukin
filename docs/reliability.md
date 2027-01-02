@@ -91,4 +91,4 @@ while isSyncing(), clock.now < deadline, !Task.isCancelled {
 ```
 
 **The test**: cancel the task and count the looks. A few, not thousands
-(`ios/ShioriTests/Home/LibraryPreparationTests.swift`).
+(`ios/BoukinTests/Home/LibraryPreparationTests.swift`).

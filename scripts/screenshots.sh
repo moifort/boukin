@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Captures the App Store screens, from the showcase library the Debug build
-# carries (ios/Shiori/Shared/Showcase.swift). No server, no account: the app is
+# carries (ios/Boukin/Shared/Showcase.swift). No server, no account: the app is
 # launched with -showcase and every read answers from that library.
 #
 #   scripts/screenshots.sh        # into docs/screenshots/captures/fr/
@@ -17,7 +17,7 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 
 # The 6.9" iPhone the App Store asks for, 1320x2868: a capture is never rescaled.
 # A simulator of its own, so a run never photographs another session's state.
-DEVICE_NAME="Shiori Captures"
+DEVICE_NAME="Boukin Captures"
 DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
 BUNDLE_ID="com.polyforms.shiori.app"
 LANGUAGE="${1:-fr}"
@@ -74,13 +74,13 @@ mkdir -p "$DESTINATION_DIR"
 
 echo "==> Capturing in $LANGUAGE on $DEVICE_NAME ($udid)"
 # The test runner reads its own environment with the prefix taken off.
-TEST_RUNNER_SHIORI_CAPTURE_LANGUAGE="$LANGUAGE" xcodebuild test \
-  -project ios/Shiori.xcodeproj \
-  -scheme Shiori \
+TEST_RUNNER_BOUKIN_CAPTURE_LANGUAGE="$LANGUAGE" xcodebuild test \
+  -project ios/Boukin.xcodeproj \
+  -scheme Boukin \
   -configuration Debug \
   -destination "platform=iOS Simulator,id=$udid" \
   -derivedDataPath build/screenshots \
-  -only-testing:ShioriUITests/ScreenshotTest \
+  -only-testing:BoukinUITests/ScreenshotTest \
   SWIFT_ENABLE_EXPLICIT_MODULES=NO \
   | grep -E "error:|Test Case|\*\* TEST" || true
 

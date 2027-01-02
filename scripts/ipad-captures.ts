@@ -25,7 +25,7 @@ const APP_ID = 'com.polyforms.shiori.app'
 const DEVICE = 'iPad-Pro-13-inch'
 const DEVICE_HUB = '/Applications/Xcode.app/Contents/Applications/DeviceHub.app'
 const repoRoot = join(import.meta.dir, '..')
-const app = join(repoRoot, 'build/dd/Build/Products/Debug-iphonesimulator/Shiori.app')
+const app = join(repoRoot, 'build/dd/Build/Products/Debug-iphonesimulator/Boukin.app')
 
 const asked = process.argv.slice(2)
 const languages = (['fr', 'en'] as const).filter(

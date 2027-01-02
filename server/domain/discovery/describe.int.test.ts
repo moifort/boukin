@@ -250,7 +250,7 @@ describe('a saga’s volume announced', () => {
 
   test('is described from its saga’s catalogue when no watch announced it', async () => {
     // A scan's review offers the volumes the reader lacks from the catalogue: an
-    // older volume no watch announces is one of them (SHIORI-IOS-3).
+    // older volume no watch announces is one of them (BOUKIN-IOS-3).
     fake.seed('series', `${printed}~fr`, {
       id: `${printed}~fr`,
       saga: printed,

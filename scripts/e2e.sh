@@ -46,14 +46,14 @@ if ! java -version >/dev/null 2>&1; then
 fi
 
 # The emulators must run under the Firebase project the app sends as token audience:
-# - Android e2e in local mode uses `demo-shiori` (never a real project).
-# - iOS reads `PROJECT_ID` from `ios/Shiori/GoogleService-Info.plist` (or `E2E_PROJECT_ID`).
+# - Android e2e in local mode uses `demo-boukin` (never a real project).
+# - iOS reads `PROJECT_ID` from `ios/Boukin/GoogleService-Info.plist` (or `E2E_PROJECT_ID`).
 if [ -n "${E2E_PROJECT_ID:-}" ]; then
   PROJECT_ID="$E2E_PROJECT_ID"
-elif [ -f ios/Shiori/GoogleService-Info.plist ] && [ -x /usr/libexec/PlistBuddy ]; then
-  PROJECT_ID=$(/usr/libexec/PlistBuddy -c 'Print :PROJECT_ID' ios/Shiori/GoogleService-Info.plist)
+elif [ -f ios/Boukin/GoogleService-Info.plist ] && [ -x /usr/libexec/PlistBuddy ]; then
+  PROJECT_ID=$(/usr/libexec/PlistBuddy -c 'Print :PROJECT_ID' ios/Boukin/GoogleService-Info.plist)
 else
-  PROJECT_ID="demo-shiori"
+  PROJECT_ID="demo-boukin"
 fi
 
 # Second phase: runs inside `emulators:exec`, with both emulators up.
@@ -67,7 +67,7 @@ if [ "${1:-}" = "--inner" ]; then
     exit 1
   fi
 
-  SERVER_LOG="${E2E_SERVER_LOG:-$(mktemp "${TMPDIR:-/tmp}/shiori-e2e-server.XXXXXX")}"
+  SERVER_LOG="${E2E_SERVER_LOG:-$(mktemp "${TMPDIR:-/tmp}/boukin-e2e-server.XXXXXX")}"
   echo "==> Starting Nitro dev server on :$NITRO_PORT (project=$PROJECT_ID, log=$SERVER_LOG)"
   set -m
   NODE_OPTIONS="--require $PWD/scripts/e2e-keep-alive.cjs" PORT="$NITRO_PORT" \

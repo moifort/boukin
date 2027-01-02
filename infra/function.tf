@@ -1,7 +1,7 @@
 resource "google_service_account" "function" {
   project      = google_project.this.project_id
   account_id   = "shiori-runtime"
-  display_name = "Shiori runtime"
+  display_name = "Boukin runtime"
 }
 
 resource "google_project_iam_member" "function_firestore" {
@@ -195,7 +195,7 @@ resource "google_artifact_registry_repository" "functions" {
   location      = var.region
   repository_id = "gcf-artifacts"
   format        = "DOCKER"
-  description   = "Container images for the Shiori Cloud Run server."
+  description   = "Container images for the Boukin Cloud Run server."
 
   cleanup_policy_dry_run = false
 

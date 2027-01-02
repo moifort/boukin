@@ -1,0 +1,63 @@
+package com.polyforms.boukin
+
+import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.memory.MemoryCache
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.crossfade
+import com.google.firebase.FirebaseApp
+import com.polyforms.boukin.shared.Analytics
+import com.polyforms.boukin.shared.AppContext
+import com.polyforms.boukin.shared.ClientIdentity
+import com.polyforms.boukin.shared.DistributionChannel
+import com.polyforms.boukin.shared.Strings
+import io.sentry.android.core.SentryAndroid
+import okhttp3.OkHttpClient
+
+open class BoukinApplication : Application(), SingletonImageLoader.Factory {
+    override fun onCreate() {
+        super.onCreate()
+        AppContext.set(this)
+        // The launch curtain's covers, decoded while the rest starts, ready for its first frame.
+        com.polyforms.boukin.shared.shell.LaunchCovers.preload(this)
+        Strings.load(this)
+        FirebaseApp.initializeApp(this)?.let {
+            com.polyforms.boukin.features.home.WidgetPublisher.observeAccount(com.google.firebase.auth.FirebaseAuth.getInstance(it))
+        }
+        Analytics.start(this)
+        com.polyforms.boukin.shared.PushRegistrar.createChannel(this)
+        startSentry()
+    }
+
+    /**
+     * Only what Google Play installed reports, as iOS reports only what the App Store sold: debug,
+     * e2e and benchmark builds, and a release APK pushed by adb, stay out of the readers' project.
+     */
+    private fun startSentry() {
+        val installer = DistributionChannel.installerOf(this)
+        if (!DistributionChannel.reportsToSentry(BuildConfig.DEBUG, BuildConfig.SENTRY_DSN, installer)) return
+        SentryAndroid.init(this) { options ->
+            options.dsn = BuildConfig.SENTRY_DSN
+            options.tracesSampleRate = 0.1
+            options.isEnableAutoSessionTracking = true
+            options.setTracePropagationTargets(listOf(BuildConfig.SERVER_URL))
+        }
+    }
+
+    /** Covers: a quarter of the memory class in memory, 250 MB on disk, as iOS keeps them; asked under the app's user agent. */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageClient })) }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
+            .diskCache { DiskCache.Builder().directory(cacheDir.resolve("covers")).maxSizeBytes(250L * 1024 * 1024).build() }
+            .crossfade(true)
+            .build()
+
+    private val imageClient: OkHttpClient by lazy {
+        OkHttpClient.Builder().addNetworkInterceptor(ClientIdentity.interceptor).build()
+    }
+}

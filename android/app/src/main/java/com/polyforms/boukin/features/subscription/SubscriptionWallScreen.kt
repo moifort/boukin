@@ -1,0 +1,70 @@
+package com.polyforms.boukin.features.subscription
+
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.polyforms.boukin.features.settings.ProfileSettingsScreen
+import com.polyforms.boukin.features.subscription.components.pages.PremiumOffer
+import com.polyforms.boukin.features.subscription.components.pages.SubscriptionWallKind
+import com.polyforms.boukin.features.subscription.components.pages.SubscriptionWallPage
+import com.polyforms.boukin.shared.AnalyticsEvent
+import com.polyforms.boukin.shared.L
+import com.polyforms.boukin.shared.components.styles.BoukinTheme
+import com.polyforms.boukin.shared.platform.BoukinSheet
+import com.polyforms.boukin.shared.platform.BoukinAlert
+import com.polyforms.boukin.shared.shell.CoverVeil
+import com.polyforms.boukin.shared.track
+
+/**
+ * The wall in front of the app while the account holds no subscription: there is no free plan.
+ * Whether it offers the free month is Play's answer: the yearly plan carries a free phase only
+ * while this Google account may still start it. The iOS `SubscriptionWallScreen`.
+ */
+@Composable
+fun SubscriptionWallScreen() {
+    val store = LocalSubscriptionStore.current
+    val activity = LocalActivity.current
+    var showsAccount by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { track(AnalyticsEvent.PaywallShown("wall")) }
+    val offers = SubscriptionProducts.all.mapNotNull { id -> store.products.firstOrNull { it.productId == id }?.let(PremiumOffer::of) }
+    val yearly = offers.firstOrNull { it.id == SubscriptionProducts.YEARLY }
+    val monthly = offers.firstOrNull { it.id == SubscriptionProducts.MONTHLY }
+    val savings = if (yearly != null && monthly != null && monthly.priceMicros > 0) {
+        val twelve = monthly.priceMicros * 12.0
+        ((twelve - yearly.priceMicros) / twelve).takeIf { it > 0 }
+    } else {
+        null
+    }
+    val kind = if (yearly?.trial != null) SubscriptionWallKind.TRIAL else SubscriptionWallKind.LAPSED
+    BoukinTheme(dark = true) {
+        Box(Modifier.fillMaxSize()) {
+            CoverVeil(covering = true)
+            SubscriptionWallPage(
+                kind = kind,
+                offers = offers,
+                savings = savings,
+                isLoading = store.isLoading,
+                isPurchasing = store.isPurchasing,
+                onBuy = { offer ->
+                    val product = offer.product
+                    if (activity != null && product != null) {
+                        store.purchase(activity, product, withTrial = kind == SubscriptionWallKind.TRIAL && offer.id == SubscriptionProducts.YEARLY)
+                    }
+                },
+                onRestore = { store.restore() },
+                onAccount = { showsAccount = true },
+            )
+        }
+    }
+    if (showsAccount) BoukinSheet(onDismiss = { showsAccount = false }) { dismiss -> ProfileSettingsScreen(onClose = dismiss) }
+    store.errorMessage?.let { message ->
+        BoukinAlert(store.errorTitle, message, onDismiss = { store.errorMessage = null })
+    }
+}

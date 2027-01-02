@@ -1,0 +1,37 @@
+{
+  "configurations" : [
+    {
+      "id" : "98964143-42F8-4C95-A6A5-49FFFD1E1166",
+      "name" : "Test Scheme Action",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "language" : "fr",
+    "region" : "FR",
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Boukin.xcodeproj",
+      "identifier" : "E10000060000000000000001",
+      "name" : "Boukin"
+    }
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Boukin.xcodeproj",
+        "identifier" : "E40000060000000000000001",
+        "name" : "BoukinTests"
+      }
+    },
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Boukin.xcodeproj",
+        "identifier" : "E20000060000000000000001",
+        "name" : "BoukinUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

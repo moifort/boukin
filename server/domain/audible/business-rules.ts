@@ -44,7 +44,7 @@ import type {
 } from '~/domain/shared/types'
 import { isPresent, optionally } from '~/utils/input'
 
-/** What one Audible title becomes in a Shiori library.
+/** What one Audible title becomes in a Boukin library.
  *
  *  Every field goes through its brand's constructor and is dropped when it does
  *  not validate, exactly as a scan result is: this is somebody else's API, and
@@ -128,7 +128,7 @@ export const importableFrom = (
  *
  *  The running time is kept, though: it is the only source there is for it, and
  *  the dashboard counts hours listened the way it counts pages read. So are the
- *  narrators, for the same reason — nothing else in Shiori ever learns them. */
+ *  narrators, for the same reason — nothing else in Boukin ever learns them. */
 export const bookFrom = (importable: ImportableBook): NewBook => ({
   origin: { kind: 'audible' },
   title: importable.title,
@@ -193,7 +193,7 @@ const heardToTheEnd = (item: AudibleItem, heard?: LastPosition): boolean =>
   item.durationMinutes > 0 &&
   heard.positionMs >= item.durationMinutes * 60 * 1000 - FINISHED_WITHIN_MS
 
-/** What a position saved by Shiori's player moves on the book it plays: the
+/** What a position saved by Boukin's player moves on the book it plays: the
  *  minutes heard, and the status they imply. A book on the pile is opened by
  *  it, a book heard to its last minutes is read — the same rule `statusOf`
  *  applies to Audible's own figures. A book read or dropped keeps its status:
@@ -636,7 +636,7 @@ export const boughtSince = (
 }
 
 /** The titles a pass catalogues: those bought since the last pass, less the
- *  ones whose book the reader deleted from Shiori. A deleted title comes back
+ *  ones whose book the reader deleted from Boukin. A deleted title comes back
  *  only when Audible has news of it from after the deletion — the player moved
  *  on, or the book was finished — however long ago it was bought. */
 export const itemsToCatalogue = (

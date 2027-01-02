@@ -34,7 +34,7 @@ listing are out of scope; a red TestFlight or Release workflow is not.
   right before committing.
 - Never read or print API keys or secrets.
 - Aggregate figures only: never names, emails, user ids or IP addresses in the report.
-- Scratch files go in `/tmp/shiori-health` (`mkdir -p /tmp/shiori-health`), never in the
+- Scratch files go in `/tmp/boukin-health` (`mkdir -p /tmp/boukin-health`), never in the
   repository.
 
 ## 0. Preconditions
@@ -124,9 +124,10 @@ gcloud logging read --project=shiori-polyforms --freshness=24h --limit=5000 --fo
   session every day) and say how many users arrived since; on a first run, give the month's count.
 - **Per day over 8 days**: GraphQL requests, mutations (from `operation served`), distinct devices
   (approximated by distinct `remoteIp`), app builds seen (first token of `httpRequest.userAgent`),
-  5xx count. `debugBuild: true` is a development build (`Shiori/1`, from Xcode or an Android debug
-  build) and `e2eBuild: true` an end-to-end or UI test run of either app (`Shiori-E2E/1`): not readers — give
-  the figures without them as well.
+  5xx count. `debugBuild: true` is a development build (`Boukin/1`, from Xcode or an Android debug
+  build) and `e2eBuild: true` an end-to-end or UI test run of either app (`Boukin-E2E/1`): not readers — give
+  the figures without them as well. Builds made under the app's first name say `Shiori/…` and are
+  counted with the others.
 - **Content added** in the last 24 h and 7 days: count aggregation on `books`, field `addedAt`.
 - Say plainly whether activity is rising, stable or falling, and whether a drop looks like an
   outage (5xx, failed jobs) or just usage. Bursts of hundreds of requests a minute apart from one
@@ -161,10 +162,10 @@ for d in 1 7; do since=$(date -u -d "$d days ago" +%Y-%m-%dT%H:%M:%SZ)
 done
 gcloud logging read --project=shiori-polyforms --freshness=8d \
   'resource.type="cloud_run_revision" AND httpRequest.requestUrl:"/graphql"' \
-  --format=json --limit=50000 > /tmp/shiori-health/gql8.json
+  --format=json --limit=50000 > /tmp/boukin-health/gql8.json
 gcloud logging read --project=shiori-polyforms --freshness=8d \
   'resource.type="cloud_run_revision" AND jsonPayload.message="[graphql] operation served"' \
-  --format=json --limit=50000 > /tmp/shiori-health/ops8.json
+  --format=json --limit=50000 > /tmp/boukin-health/ops8.json
 ```
 
 Keep the Firestore URL single-quoted (parentheses), and write `${FS}:runAggregationQuery` with
@@ -286,7 +287,7 @@ Then five sections, each a table followed by its callouts:
   1. accounts, one row per figure: total, new since the previous report, new this month, premium, of
      which in a trial, active in 24 hours, active in 7 days;
   2. use, one row per day (`Europe/Paris`) over 8 days: active accounts, App Store requests, App Store
-     devices, mutations, development requests (`Shiori/1`), books added.
+     devices, mutations, development requests (`Boukin/1`), books added.
 
   Active accounts are the distinct `userId` of the `operation served` lines, without `debugBuild` and
   `e2eBuild`: count them, never print one. A figure without a source says « non mesuré », never zero, and

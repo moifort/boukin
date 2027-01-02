@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The end-to-end build (build type e2e): its own name on the launcher, beside the real Shiori. -->
+<!-- The end-to-end build (build type e2e): its own name on the launcher, beside the real Boukin. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application
         android:name=".E2eApplication"
-        android:label="Shiori E2E"
+        android:label="Boukin E2E"
         android:networkSecurityConfig="@xml/e2e_network"
         tools:replace="android:name,android:label">
         <!-- Permanently off in the end-to-end build so fresh installs never count as GA4 sessions. -->
         <meta-data
             android:name="firebase_analytics_collection_deactivated"
             android:value="true" />
-        <!-- E2eApplication initializes Firebase itself so local runs point at demo-shiori + the
+        <!-- E2eApplication initializes Firebase itself so local runs point at demo-boukin + the
              Auth emulator, while the short prod smoke run uses src/e2e/google-services.json. -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"

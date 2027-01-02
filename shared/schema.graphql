@@ -1131,7 +1131,7 @@ type Book {
   addedAt: DateTime!
 
   """
-  Where the book can be bought on amazon.fr, carrying Shiori's Associates tag: the Kindle title when the record names one, else the edition its ISBN stands for, else a search on its title and author. Never null — every book has a title to search.
+  Where the book can be bought on amazon.fr, carrying Boukin's Associates tag: the Kindle title when the record names one, else the edition its ISBN stands for, else a search on its title and author. Never null — every book has a title to search.
   """
   amazonUrl: String!
 
@@ -2676,7 +2676,7 @@ type FriendBook {
   addedAt: DateTime!
 
   """
-  Where the book can be bought on amazon.fr, carrying Shiori's Associates tag, as on the owner's own book page.
+  Where the book can be bought on amazon.fr, carrying Boukin's Associates tag, as on the owner's own book page.
   """
   amazonUrl: String!
 

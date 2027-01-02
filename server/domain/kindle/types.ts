@@ -109,7 +109,7 @@ export type ImportableKindleBook = {
   /** When the title entered the account, kept as the book's own addition date. */
   addedAt?: Date
   alreadyInLibrary: boolean
-  /** The reader deleted this title's book from Shiori. Still on offer, but not
+  /** The reader deleted this title's book from Boukin. Still on offer, but not
    *  ticked for them: they took it out once. */
   removedByReader?: boolean
 }

@@ -28,7 +28,7 @@ A comment sent from the board reaches the parent as an automated turn, where the
 start a session (`user_asked`) but still lets the parent message an existing one. So the parent
 keeps a pool of **standby sessions**, at least three free at any time, titled `B1`, `B2`…:
 started empty (`start_session`, `user_asked`, fresh context), briefed with one line, « You are
-standby BN of Shiori: read `docs/reserve-brief.md` and wait ».
+standby BN of Boukin: read `docs/reserve-brief.md` and wait ».
 
 - **A mission** is the full brief sent to a free standby (`send_message`). The standby renames
   itself « BN · <theme> » (`set_session_title`, `self`; a short theme, readable in the sidebar)
@@ -147,7 +147,7 @@ A UI ticket is not closed until the board shows what was merged ([board.md](boar
   (`Artifact` `read`, or `read_file` of the claude-artifacts server): no render, no capture. A
   screen changed in the app with no artboard changed goes back to the child.
 - **The audit covers what changed.** At a lull before a push, the parent hands a standby the
-  screens touched since the last audit (`git log <last audit>..main -- ios/Shiori/Features`,
+  screens touched since the last audit (`git log <last audit>..main -- ios/Boukin/Features`,
   the last audit's commit being the mark): their production artboards are compared with the
   SwiftUI on `main` and a fresh capture. The standby redraws what only lags; what needs a
   design choice is listed for the user. It reports one table, « artboard · what lags · fixed /

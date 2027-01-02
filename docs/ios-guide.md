@@ -37,8 +37,8 @@ without a server, and a ViewModel testable without a network.
 ## Layout
 
 ```
-ios/Shiori/
-├── ShioriApp.swift, ContentView.swift
+ios/Boukin/
+├── BoukinApp.swift, ContentView.swift
 ├── Generated/GraphQL/                 Apollo output, never edited
 ├── Shared/
 │   ├── Components/
@@ -428,7 +428,10 @@ contact picked for a name is kept in that file and never sent: the server knows 
 
 ## Home Screen widgets
 
-`ShioriWidgets` embeds five WidgetKit configurations. The reading widget has
+The module of the `BoukinWidgets` target stays `ShioriWidgets` (`PRODUCT_MODULE_NAME`): App Intents
+records the style chosen for a placed widget under the module's name. Never rename it.
+
+`BoukinWidgets` embeds five WidgetKit configurations. The reading widget has
 one layout per size and switches between pages and playback. It and the large
 overview follow the first entry in the dashboard’s activity order. A newer
 local listening position can take precedence until the next dashboard fetch.
@@ -501,7 +504,7 @@ Long lists — the library, the sagas, the authors, a friend's shelf and sagas �
 
 ## Change notices
 
-Every mutation goes through `GraphQLHelpers.perform`, which posts `.shioriDataDidChange` once
+Every mutation goes through `GraphQLHelpers.perform`, which posts `.boukinDataDidChange` once
 the write landed — so no screen has to remember to.
 
 - One notice for everything: lists are cheap to refetch, and naming what changed for each
@@ -614,12 +617,12 @@ What the iPhone cannot do, and the way round:
   `-- -showcase-anchor center|bottom` opens a long page scrolled, so three captures stitch into
   a full-length board artboard);
   any other screen deeper than a tab is captured on the local server, or, when it must be the
-  iPhone, through a UI test: `ShioriUITests/DeviceScreenTest` (or a test of its own
+  iPhone, through a UI test: `BoukinUITests/DeviceScreenTest` (or a test of its own
   that taps its way there) with
-  `TEST_RUNNER_SHIORI_SCREEN=news TEST_RUNNER_SHIORI_APPEARANCE=dark xcodebuild test
-  -destination 'id=00008130-000A2068029A001C' -only-testing:ShioriUITests/DeviceScreenTest
+  `TEST_RUNNER_BOUKIN_SCREEN=news TEST_RUNNER_BOUKIN_APPEARANCE=dark xcodebuild test
+  -destination 'id=00008130-000A2068029A001C' -only-testing:BoukinUITests/DeviceScreenTest
   -resultBundlePath <path>`, then `xcrun xcresulttool export attachments --path <xcresult>
-  --output-path <dir>`. Remove the `ShioriUITests-Runner` app it installs afterwards
+  --output-path <dir>`. Remove the `BoukinUITests-Runner` app it installs afterwards
   (`devicectl device uninstall app … com.shiori.app.uitests.xctrunner`): never the app itself.
 - **Light and dark.** The phone's setting is the reader's: `-showcase-appearance` forces one
   in the app alone.
@@ -633,7 +636,7 @@ What the iPhone cannot do, and the way round:
   compiles once for `generic/platform=iOS` (`build-for-testing`, under the build slot), then
   runs on the phone without building (`test-without-building`, under `build/ios-device.lock`),
   and prints the count and the failures. The host app stays an empty screen while XCTest
-  drives it (`ShioriApp.hostsUnitTests`), so it neither reads the account nor registers the
+  drives it (`BoukinApp.hostsUnitTests`), so it neither reads the account nor registers the
   phone; the tests write only to throwaway defaults suites. With no iPhone the same command
   runs on the simulator.
 - **The status bar** shows the phone's real time and battery, not Apple's 9:41: the App Store
@@ -666,10 +669,10 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 - A test needs no network, no Firebase, no simulator state: the client is built inline, the
   data comes from the fixtures. A cached ViewModel takes `caching: false` (Discover's
   `snapshots: .none`), so a test neither reads nor leaves a snapshot on disk.
-- The doubles every test shares — `Boom`, `Flag`, `Calls` — are in `ShioriTests/Support/`.
+- The doubles every test shares — `Boom`, `Flag`, `Calls` — are in `BoukinTests/Support/`.
 - The suite runs once per batch, at the push (`scripts/pre-push.sh`), on every pull request
   that touches the app, and at release, where a failure blocks the upload and the submission.
-- `ShioriUITests` keeps the end-to-end screenshots; it is not where logic is tested.
+- `BoukinUITests` keeps the end-to-end screenshots; it is not where logic is tested.
 
 ## Design conventions
 

@@ -1,5 +1,5 @@
 /**
- * Shiori's age rating: nothing to declare, 4+.
+ * Boukin's age rating: nothing to declare, 4+.
  *
  * Apple adds questions from time to time (Shared Location and Dating and
  * Relationships on 2026-11-19), and a declaration with an unanswered question

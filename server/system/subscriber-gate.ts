@@ -1,4 +1,4 @@
-// Shiori has no free plan: the paid model calls a request makes are a subscriber's.
+// Boukin has no free plan: the paid model calls a request makes are a subscriber's.
 // The GraphQL route hands each request a way to ask whether its caller is Premium; a
 // grounded search or a Claude call made inside a request whose caller is not is refused
 // here, before anything is billed. Outside a request (the scheduled passes, migrations,

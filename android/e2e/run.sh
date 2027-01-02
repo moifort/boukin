@@ -1,5 +1,5 @@
 #!/bin/bash
-# The nightly end-to-end run of Shiori on the test Pixel:
+# The nightly end-to-end run of Boukin on the test Pixel:
 # - All 33 journeys, and the 3,000-event monkey when E2E_MONKEY=1, run locally against Firebase Auth + Firestore
 #   emulators and the Nitro dev server (scripts/e2e.sh), reached over USB (`adb reverse`). Zero
 #   production reads, zero AI calls.
@@ -21,7 +21,7 @@ OWNER_APP=com.polyforms.shiori.app
 E2E_DATA=${E2E_DATA:-$HOME/.claude/taches-donnees/shiori-e2e-android}
 CATCH_UP_DONE=${CATCH_UP_DONE:-$HOME/.claude/taches-donnees/shiori-android-catch-up/done}
 SERIAL=${ANDROID_SERIAL:-48191FDJH0013W}
-GH_REPO=moifort/shiori
+GH_REPO=moifort/boukin
 TOOLS=/opt/outils
 
 export JAVA_HOME=${JAVA_HOME:-$TOOLS/jre25}
@@ -137,18 +137,18 @@ if [ $install -eq 1 ]; then
     --limit 10 --json databaseId,headSha,createdAt) || abort "gh cannot list the Build Android runs"
   apk_run='' apk_sha='' apk_at=''
   for id in $(jq -r '.[].databaseId' <<<"$run_json"); do
-    if gh api "repos/$GH_REPO/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name=="shiori-e2e-apk" and (.expired|not)) | .id' | grep -q .; then
+    if gh api "repos/$GH_REPO/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.name=="boukin-e2e-apk" and (.expired|not)) | .id' | grep -q .; then
       apk_run=$id
       apk_sha=$(jq -r ".[] | select(.databaseId==$id) | .headSha" <<<"$run_json")
       apk_at=$(jq -r ".[] | select(.databaseId==$id) | .createdAt" <<<"$run_json")
       break
     fi
   done
-  [ -n "$apk_run" ] || abort "no shiori-e2e-apk artifact on the last green Build Android runs of main"
+  [ -n "$apk_run" ] || abort "no boukin-e2e-apk artifact on the last green Build Android runs of main"
   log "APK of main ${apk_sha:0:8} (run $apk_run, $apk_at)"
   if [ "$(cat "$E2E_DATA/installed-sha" 2>/dev/null)" != "$apk_sha" ] || ! adb shell pm path $APP_ID >/dev/null 2>&1; then
     rm -rf "$E2E_DATA/apk" && mkdir -p "$E2E_DATA/apk"
-    gh run download "$apk_run" -R $GH_REPO -n shiori-e2e-apk -D "$E2E_DATA/apk" >/dev/null || abort "APK download failed"
+    gh run download "$apk_run" -R $GH_REPO -n boukin-e2e-apk -D "$E2E_DATA/apk" >/dev/null || abort "APK download failed"
     # -r keeps the test account's session; a signature change needs an uninstall, then a new sign-in.
     if ! out=$(adb install -r -d "$E2E_DATA/apk/app-e2e.apk" 2>&1); then
       grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE <<<"$out" || abort "install failed: $out"
@@ -326,11 +326,11 @@ adb shell wm dismiss-keyguard
 # has no date taken and `adb push` keeps the file's own date, so it is touched to now. A
 # checkout older than any picture on the phone (a monkey screenshot of 2026-12-01) made the
 # picker hand that screenshot to the scan, a paid call, on 2026-12-02.
-adb shell mkdir -p /sdcard/Pictures/ShioriE2E
-adb push "$REPO/android/e2e/assets/cover.jpg" /sdcard/Pictures/ShioriE2E/cover.jpg >/dev/null
-adb shell touch /sdcard/Pictures/ShioriE2E/cover.jpg
+adb shell mkdir -p /sdcard/Pictures/BoukinE2E
+adb push "$REPO/android/e2e/assets/cover.jpg" /sdcard/Pictures/BoukinE2E/cover.jpg >/dev/null
+adb shell touch /sdcard/Pictures/BoukinE2E/cover.jpg
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-  -d file:///sdcard/Pictures/ShioriE2E/cover.jpg >/dev/null
+  -d file:///sdcard/Pictures/BoukinE2E/cover.jpg >/dev/null
 # The Goodreads export the import flow picks (150 lines, reviews and notes emptied), kept on
 # pi6 only: the repository is public.
 [ -f "$E2E_DATA/goodreads-e2e.csv" ] || abort "missing $E2E_DATA/goodreads-e2e.csv"
@@ -407,7 +407,7 @@ if [ "$run_local" = 1 ]; then
   # The emulators' tools unpack in the temp directory: on disk, /tmp being a memory disk on pi6.
   mkdir -p "$E2E_DATA/tmp"
   set -m
-  TMPDIR=$E2E_DATA/tmp RESET=0 E2E_PROJECT_ID=demo-shiori E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
+  TMPDIR=$E2E_DATA/tmp RESET=0 E2E_PROJECT_ID=demo-boukin E2E_SERVER_LOG="$RUN/server.log" E2E_COMMAND="$local_cmd" \
     "$REPO/scripts/e2e.sh" </dev/null >"$RUN/stack.log" 2>&1 9>&- &
   local_pid=$!
   set +m

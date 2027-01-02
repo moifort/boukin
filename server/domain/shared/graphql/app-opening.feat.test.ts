@@ -49,7 +49,7 @@ const { AuthorName, BookTitle, StarRating } = await import('~/domain/shared/prim
 
 // The app's own operations, read from the iOS sources, so the budget below is
 // the one the installed app pays rather than a query written for the test.
-const features = join(import.meta.dir, '../../../../ios/Shiori/Features')
+const features = join(import.meta.dir, '../../../../ios/Boukin/Features')
 const definitions: DefinitionNode[] = readdirSync(features).flatMap((feature) => {
   const folder = join(features, feature, 'GraphQL')
   try {

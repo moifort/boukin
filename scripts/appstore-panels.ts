@@ -47,7 +47,7 @@ const captures = join(
 const outputDir = join(repoRoot, 'docs/screenshots/appstore', IS_IPAD ? 'ipad' : '', LANGUAGE)
 const headerDir = join(repoRoot, 'docs/screenshots/appstore/header')
 const capture = join(import.meta.dir, 'device-capture.sh')
-const logos = join(repoRoot, 'ios/Shiori/Assets.xcassets')
+const logos = join(repoRoot, 'ios/Boukin/Assets.xcassets')
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 
 /** The preview's midnight blue, so the panels and the videos read as one page. */

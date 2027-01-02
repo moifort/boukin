@@ -12,30 +12,30 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- No advertising identifier: Firebase Analytics would add these, and the privacy policy and
-         Play's Data safety form both say Shiori does no ad tracking. -->
+         Play's Data safety form both say Boukin does no ad tracking. -->
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
 
     <application
-        android:name=".ShioriApplication"
+        android:name=".BoukinApplication"
         android:label="Boukin"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Shiori">
+        android:theme="@style/Theme.Boukin">
         <meta-data
             android:name="google_analytics_adid_collection_enabled"
             android:value="false" />
-        <!-- Analytics starts from ShioriApplication, only in a non-debug, non-test build:
+        <!-- Analytics starts from BoukinApplication, only in a non-debug, non-test build:
              without this flag, FirebaseInitProvider counts first_open and sessions before
              Application.onCreate can turn collection off. -->
         <meta-data
             android:name="firebase_analytics_collection_enabled"
             android:value="false" />
-        <!-- Sentry starts from ShioriApplication, only in a release build with a DSN. -->
+        <!-- Sentry starts from BoukinApplication, only in a release build with a DSN. -->
         <meta-data android:name="io.sentry.auto-init" android:value="false" />
         <!-- Names the R8 mapping the release workflow sends to Sentry, so a crash reads with the
              source's names. Empty in every other build. -->
@@ -57,10 +57,6 @@
             android:screenOrientation="portrait"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- An invitation link: the App Link the server publishes, and the scheme its page's
                  "Ouvrir dans Boukin" button uses. -->
             <intent-filter android:autoVerify="true">
@@ -101,8 +97,19 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- The launcher's entry keeps the activity's first name: an icon pinned to a home screen, a
+             placed widget and an unread alert all hold it, and lose the app under another. -->
+        <activity-alias
+            android:name="com.polyforms.shiori.MainActivity"
+            android:targetActivity=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <service
-            android:name=".shared.ShioriMessagingService"
+            android:name=".shared.BoukinMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
@@ -123,8 +130,9 @@
             </intent-filter>
         </activity>
 
+        <!-- The widgets keep the app's first package: see PlacedWidgets.kt. -->
         <receiver
-            android:name=".widgets.ReadingWidgetReceiver"
+            android:name="com.polyforms.shiori.widgets.ReadingWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_reading">
             <intent-filter>
@@ -145,7 +153,7 @@
         </provider>
 
         <receiver
-            android:name=".widgets.PileWidgetReceiver"
+            android:name="com.polyforms.shiori.widgets.PileWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_pile">
             <intent-filter>
@@ -155,7 +163,7 @@
         </receiver>
 
         <receiver
-            android:name=".widgets.ReleaseWidgetReceiver"
+            android:name="com.polyforms.shiori.widgets.ReleaseWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_release">
             <intent-filter>
@@ -165,7 +173,7 @@
         </receiver>
 
         <receiver
-            android:name=".widgets.StatisticsWidgetReceiver"
+            android:name="com.polyforms.shiori.widgets.StatisticsWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_statistics">
             <intent-filter>
@@ -175,7 +183,7 @@
         </receiver>
 
         <receiver
-            android:name=".widgets.OverviewWidgetReceiver"
+            android:name="com.polyforms.shiori.widgets.OverviewWidgetReceiver"
             android:exported="false"
             android:label="@string/widget_overview">
             <intent-filter>

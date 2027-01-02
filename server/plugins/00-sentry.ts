@@ -6,7 +6,7 @@ import { flushReports } from '~/system/logger'
 import { ensureSentry } from '~/system/sentry/runtime'
 
 export default defineNitroPlugin((nitroApp) => {
-  // Mirrors the iOS `#if DEBUG` gate in ShioriApp.startSentry: only the deployed
+  // Mirrors the iOS `#if DEBUG` gate in BoukinApp.startSentry: only the deployed
   // build reports, so a local run never pollutes the production project.
   // import.meta.dev is compile-time, so the guard costs nothing in the prod bundle
   // and everything below it is tree-shaken out of dev builds.

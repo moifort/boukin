@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Sets up Shiori's product page and subscriptions in App Store Connect, once,
+ * Sets up Boukin's product page and subscriptions in App Store Connect, once,
  * from the Mac. Idempotent: what already holds the wanted value is left alone,
  * so a second run changes nothing and says so.
  *
@@ -43,12 +43,12 @@ import { PREMIUM_PRICES_EUR } from './appstore/prices'
 const VINARIUM_APP_ID = '6789688303'
 // Not sold in mainland China: since November 2026 Apple asks there for a filing of the
 // AI-generated content service and a security assessment with the Chinese authorities,
-// which Shiori, built on Gemini and Claude, cannot obtain. Decided 2026-12-01.
+// which Boukin, built on Gemini and Claude, cannot obtain. Decided 2026-12-01.
 const MAINLAND_CHINA = 'CHN'
 const paywall = join(import.meta.dir, '../docs/screenshots/captures/fr/paywall.png')
 
 // In English: App Review reads it. It walks a reviewer to the subscription, which stands at
-// the door since Shiori has no free plan, and to everything Guideline 3.1.2 and 5.1.1(v) ask
+// the door since Boukin has no free plan, and to everything Guideline 3.1.2 and 5.1.1(v) ask
 // to find without subscribing.
 const REVIEW_NOTES = [
   'Sign in with Apple is the only sign-in. Use your own Apple ID: an account is created on ' +
@@ -102,7 +102,7 @@ const PLANS: Plan[] = [
 
 const app = await appId()
 const version = await editableVersion()
-console.log(`Shiori ${version.attributes.versionString} (${version.attributes.appStoreState})`)
+console.log(`Boukin ${version.attributes.versionString} (${version.attributes.appStoreState})`)
 
 // MARK: - The listing
 

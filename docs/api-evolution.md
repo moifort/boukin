@@ -11,8 +11,8 @@ weeks — and in that same commit, the builds that still ask for it are sent to 
 |---|---|
 | Build floor and App Store URL | `server/system/app-support.ts` (`MINIMUM_SUPPORTED_IOS_BUILD`) |
 | Public config route (`GET /app-config`) | `server/routes/app-config.get.ts`, whitelisted in `server/middleware/auth.ts` |
-| Launch and foreground check, fail-open, skipped in Debug | `ios/Shiori/Shared/Services/AppSupportGate.swift` |
-| Blocking screen | `ios/Shiori/Shared/Shell/UpdateRequiredView.swift`, wired in `AuthRoot.swift` |
+| Launch and foreground check, fail-open, skipped in Debug | `ios/Boukin/Shared/Services/AppSupportGate.swift` |
+| Blocking screen | `ios/Boukin/Shared/Shell/UpdateRequiredView.swift`, wired in `AuthRoot.swift` |
 | What can go, and the floor to set | `scripts/deprecations.ts` (`bun run deprecations`) |
 | No breaking change without deprecation | `bun run schema:check`, the Schema workflow |
 | The floor never outruns the App Store | `bun scripts/deprecations.ts check-floor`, in the Deploy workflow |

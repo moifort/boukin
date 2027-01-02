@@ -86,7 +86,7 @@ jobs:
 
       - name: Build the Nitro bundle (bun preset)
         env:
-          SENTRY_RELEASE: shiori-node@${{ github.sha }}
+          SENTRY_RELEASE: boukin-node@${{ github.sha }}
         run: |
           # The install runs `prepare`: the assets and `nitro prepare`.
           bun install --frozen-lockfile
@@ -113,8 +113,8 @@ jobs:
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: polyforms
-          SENTRY_PROJECT: shiori-node
-          SENTRY_RELEASE: shiori-node@${{ github.sha }}
+          SENTRY_PROJECT: boukin-node
+          SENTRY_RELEASE: boukin-node@${{ github.sha }}
         run: |
           set -euo pipefail
           if [ -n "$SENTRY_AUTH_TOKEN" ]; then

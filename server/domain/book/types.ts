@@ -373,7 +373,7 @@ export type SeriesPlacement = {
  *  may be missing: a reader remembers who without the words, or the words
  *  without who. A recommendation with neither is no recommendation, and is not
  *  stored. The name is copied from the reader's contacts, never linked to them:
- *  the friend need not be a Shiori reader, and the record stays the reader's. */
+ *  the friend need not be a Boukin reader, and the record stays the reader's. */
 export type Recommendation = {
   recommenderName?: PersonName
   comment?: RecommendationComment

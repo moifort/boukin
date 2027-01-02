@@ -18,7 +18,7 @@ import { readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { Glob } from 'bun'
 
-const root = join(import.meta.dir, '../ios/Shiori')
+const root = join(import.meta.dir, '../ios/Boukin')
 const forcesDark =
   /\.environment\(\\\.colorScheme, \.dark\)|preferredColorScheme\(\.dark\)|toolbarColorScheme\(\.dark/
 const reason = /\/\/ Dark in both schemes: \S/

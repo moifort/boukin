@@ -1,0 +1,206 @@
+import Foundation
+import SwiftUI
+
+/// Owns the Amis tab: the friends, the one the reader picked, and the rails
+/// drawn from their shelves. Picking nobody shows every friend; a friend
+/// tapped narrows the page to them alone, in place of any friend picked
+/// before, and tapping them again widens it back. A reader with a single
+/// friend has no "every friend": that friend is the pick, and the page is
+/// theirs.
+///
+/// The tab opens on what it last showed for the same pick: one snapshot per
+/// pick, read before a byte is asked of the network, brought up to date
+/// silently underneath.
+@MainActor
+@Observable
+final class FriendsViewModel {
+    /// - Parameter caching: off in tests, which must neither read nor leave
+    ///   a snapshot on disk.
+    init(client: FriendsClient, caching: Bool = true) {
+        self.client = client
+        self.caching = caching
+        friendsCache = caching ? Self.friendsSnapshot : nil
+        friends = (friendsCache?.read() ?? []).latestActiveFirst
+        if let snapshot = shelfCache(for: nil)?.read(), !friends.isEmpty {
+            everyone = snapshot.narrowed(to: friends.map(\.userId))
+            shelf = everyone
+        }
+    }
+
+    /// The friends the tab showed last: a friend's page opens on its row too.
+    static let friendsSnapshot = SnapshotCache<[Friend]>("friends-tab-friends", version: 1)
+
+    private let client: FriendsClient
+    private let caching: Bool
+    private let friendsCache: SnapshotCache<[Friend]>?
+
+    /// The friend active last first.
+    private(set) var friends: [Friend] = []
+    /// The friend picked. Nil means every friend.
+    private(set) var selected: String?
+    private(set) var shelf = FriendsShelf()
+    /// A first visit to a friend's filter can use their books from "Tous"
+    /// while the full rails load, even after visiting a different friend.
+    private var everyone = FriendsShelf()
+    /// The reader's own shelf, for the page without a friend: what their
+    /// friends will see of them.
+    private(set) var myShelf: FriendProfile?
+    private(set) var isLoading = false
+    /// The server has answered at least once, so the page is no longer the
+    /// snapshot.
+    private(set) var loaded = false
+    /// Nothing could be read. Only drawn when there is nothing else on screen.
+    private(set) var loadFailed: String?
+
+    /// The invitation just created, shown as a sheet the moment it comes back.
+    var invitation: FriendInvitation?
+    private(set) var isInviting = false
+    var errorMessage: String?
+
+    /// A reload in flight for an older pick is dropped when it lands.
+    private var generation = 0
+
+    var hasNoFriend: Bool { loaded && friends.isEmpty }
+    var isEmpty: Bool { friends.isEmpty && shelf.isEmpty }
+
+    /// The friend the page shows: the one picked, or the only friend, who
+    /// stands picked since there is nobody to narrow them from.
+    var picked: String? {
+        friends.count == 1 ? friends[0].userId : selected
+    }
+
+    /// The one friend shown, whose library and series the rows open.
+    var soleFriend: Friend? {
+        guard let picked else { return nil }
+        return friends.first { $0.userId == picked }
+    }
+
+    func loadOnAppear() async {
+        guard !loaded, !isLoading else { return }
+        await load()
+    }
+
+    /// The friends and the rails for the current pick. A refresh that fails
+    /// over a page already on screen says nothing.
+    func load() async {
+        isLoading = true
+        generation += 1
+        let current = generation
+        defer { if current == generation { isLoading = false } }
+        let pick = selected
+        do {
+            async let fetchedFriends = client.friends()
+            async let fetchedShelf = client.friendsShelf(pick.map { [$0] } ?? [])
+            let (answered, newShelf) = try await (fetchedFriends, fetchedShelf)
+            guard current == generation else { return }
+            let newFriends = answered.latestActiveFirst
+            if let pick, !newFriends.contains(where: { $0.userId == pick }) {
+                // This reply only covers the departed friend. Reload the
+                // remaining readers together, as the picker now shows them.
+                friends = newFriends
+                await select(nil)
+                return
+            }
+            withAnimation(isEmpty ? nil : .smooth) {
+                friends = newFriends
+                // An only friend is picked implicitly. A second one arriving
+                // later finds the page on everyone.
+                if newFriends.count < 2 { selected = nil }
+                if selected == nil { everyone = newShelf }
+                shelf = newShelf
+            }
+            loaded = true
+            loadFailed = nil
+            write(friends: newFriends, shelf: newShelf, for: pick)
+            if newFriends.isEmpty { await loadMyShelf() }
+        } catch {
+            guard current == generation, !isCancellation(error) else { return }
+            let message = reportError(error)
+            if isEmpty { loadFailed = message }
+        }
+    }
+
+    /// A friend's avatar tapped: picked alone, in place of the friend picked
+    /// before, or let go when already picked, which shows every friend again.
+    /// The page shows that pick's last rails at once, then asks for them.
+    func toggle(_ friendId: String) async {
+        // The only friend cannot be let go: there is nobody else to show.
+        guard friends.count > 1 else { return }
+        await select(selected == friendId ? nil : friendId)
+    }
+
+    /// One friend alone, asked for from another tab: the pick is that
+    /// friend, whatever was picked before.
+    func show(only friendId: String) async {
+        guard selected != friendId else { return }
+        await select(friendId)
+    }
+
+    /// The hero and its profile button must already agree during a switch,
+    /// even if the request fails and this is the first visit to this pick.
+    private func select(_ pick: String?) async {
+        let cached = pick.flatMap { shelfCache(for: $0)?.read() }
+        let visible = friends.map(\.userId).filter { pick == nil || $0 == pick }
+        withAnimation(.smooth) {
+            selected = pick
+            shelf = visible.isEmpty ? FriendsShelf() : (cached ?? everyone).narrowed(to: visible)
+        }
+        await load()
+    }
+
+    func invite() async {
+        isInviting = true
+        defer { isInviting = false }
+        do {
+            invitation = try await client.invite()
+        } catch {
+            errorMessage = reportError(error)
+        }
+    }
+
+    /// Stops sharing with a friend, both ways. They leave the avatars and the
+    /// pick at once; every tab that shows friends is told to ask again, since
+    /// the server answers no library change for it.
+    func remove(_ friendId: String) async {
+        do {
+            try await client.remove(friendId)
+            if caching { FriendScreen.forgetSnapshot(of: friendId) }
+            generation += 1
+            isLoading = false
+            withAnimation(.smooth) {
+                friends.removeAll { $0.userId == friendId }
+                everyone = friends.isEmpty ? FriendsShelf() : everyone.narrowed(to: friends.map(\.userId))
+                if selected == friendId || friends.count < 2 { selected = nil }
+                if selected == nil { shelf = everyone }
+            }
+            NotificationCenter.default.post(name: .boukinDataDidChange, object: nil)
+        } catch {
+            guard !isCancellation(error) else { return }
+            errorMessage = reportError(error)
+        }
+    }
+
+    private func loadMyShelf() async {
+        do {
+            myShelf = try await client.myShelf()
+        } catch {
+            if !isCancellation(error) { _ = reportError(error) }
+        }
+    }
+
+    /// One file per pick: every friend, or one friend.
+    private func shelfCache(for pick: String?) -> SnapshotCache<FriendsShelf>? {
+        guard caching else { return nil }
+        let key = pick ?? "all"
+        return SnapshotCache<FriendsShelf>("friends-tab-shelf-\(key)", version: 4)
+    }
+
+    private func write(friends: [Friend], shelf: FriendsShelf, for pick: String?) {
+        let friendsCache = friendsCache
+        let shelfCache = shelfCache(for: pick)
+        Task.detached {
+            friendsCache?.write(friends)
+            shelfCache?.write(shelf)
+        }
+    }
+}

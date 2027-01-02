@@ -27,9 +27,9 @@ const ios = join(import.meta.dir, '../ios')
 
 /** Each catalogue, and the build products its strings come from. */
 const CATALOGUES = [
-  { path: join(ios, 'Shiori/Localizable.xcstrings'), product: 'Shiori.build' },
-  { path: join(ios, 'ShioriShare/Localizable.xcstrings'), product: 'ShioriShare.build' },
-  { path: join(ios, 'ShioriWidgets/Localizable.xcstrings'), product: 'ShioriWidgets.build' },
+  { path: join(ios, 'Boukin/Localizable.xcstrings'), product: 'Boukin.build' },
+  { path: join(ios, 'BoukinShare/Localizable.xcstrings'), product: 'BoukinShare.build' },
+  { path: join(ios, 'BoukinWidgets/Localizable.xcstrings'), product: 'BoukinWidgets.build' },
 ]
 
 /** The languages the strings are translated into, the source's French apart.
@@ -104,7 +104,7 @@ async function extractionOf(product: string): Promise<string[]> {
     .map((file) => join(folder, file))
 }
 
-const work = await mkdtemp(join(tmpdir(), 'shiori-strings-'))
+const work = await mkdtemp(join(tmpdir(), 'boukin-strings-'))
 const missing: string[] = []
 
 for (const { path, product } of CATALOGUES) {

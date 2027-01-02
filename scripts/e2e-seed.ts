@@ -59,7 +59,7 @@ type Seeded<T> = T extends { __witness__: infer Base }
         ? { [Key in keyof T]: Seeded<T[Key]> }
         : T
 
-const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'demo-shiori'
+const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || 'demo-boukin'
 if (getApps().length === 0) initializeApp({ projectId })
 
 const auth = getAuth()

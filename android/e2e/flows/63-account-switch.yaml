@@ -183,18 +183,18 @@ onFlowComplete:
     timeout: 15000
 - takeScreenshot: screens/amis-sans-b
 - openLink: "shiori://invite/${output.invite}"
-# Both Shioris answer the scheme: the e2e one is picked, once. Android offers the app used last
-# ("Ouvrir avec Shiori E2E"), or lists both.
+# Both Boukins answer the scheme: the e2e one is picked, once. Android offers the app used last
+# ("Ouvrir avec Boukin E2E"), or lists both.
 - runFlow:
     when:
-      visible: "Ouvrir avec Shiori E2E"
+      visible: "Ouvrir avec Boukin E2E"
     commands:
       - tapOn: "Une seule fois"
 - runFlow:
     when:
-      visible: "Shiori E2E"
+      visible: "Boukin E2E"
     commands:
-      - tapOn: "Shiori E2E"
+      - tapOn: "Boukin E2E"
       - runFlow:
           when:
             visible: "Une seule fois"

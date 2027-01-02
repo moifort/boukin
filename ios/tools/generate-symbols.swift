@@ -5,7 +5,7 @@
 // Ultralight / Regular / Black widths measured on Apple's own "circle" symbol,
 // then scaled onto Apple's template grid (392 units = cap height at 100 pt).
 //
-//   swift ios/tools/generate-symbols.swift ios/Shiori/Assets.xcassets
+//   swift ios/tools/generate-symbols.swift ios/Boukin/Assets.xcassets
 //
 import AppKit
 
@@ -251,7 +251,7 @@ func template(name: String, make: (Weight) -> CGPath) -> String {
 """
 }
 
-let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/shiori-symbols"
+let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "/tmp/boukin-symbols"
 let symbols: [(String, (Weight) -> CGPath)] = [("rocket", rocket), ("ghost", ghost), ("feather", feather), ("book-search", bookSearch), ("book-slash", bookSlash), ("binoculars-slash", binocularsSlash)]
 for (name, make) in symbols {
     let dir = "\(out)/\(name).symbolset"

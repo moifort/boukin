@@ -18,7 +18,7 @@ const claudeSaying = (...answers: (() => Response)[]) => {
     anthropicApiKey: 'sk-ant-test',
     googleApiKey: 'key',
     premiumUserIds: '',
-    publicBaseUrl: 'https://shiori.test',
+    publicBaseUrl: 'https://boukin.test',
   })
   globalThis.fetch = (async (url: string) => {
     sent.push(url)

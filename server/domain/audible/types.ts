@@ -155,8 +155,8 @@ export type ImportableBook = {
    *  a language the closed list does not carry. */
   language?: BookLanguage
   coverUrl?: CoverUrl
-  /** The shelf Audible files it under, mapped onto Shiori's closed list. Absent
-   *  on a marketplace whose category ids are unknown, and for a shelf Shiori has
+  /** The shelf Audible files it under, mapped onto Boukin's closed list. Absent
+   *  on a marketplace whose category ids are unknown, and for a shelf Boukin has
    *  no word for — an audience or a theme is not a genre. */
   genre?: Genre
   /** What the title's shelves say that no genre can hold — an audience
@@ -178,7 +178,7 @@ export type ImportableBook = {
    *  a title nobody rated. */
   publicRating?: PublicRating
   alreadyInLibrary: boolean
-  /** The reader deleted this title's book from Shiori. Still on offer, but not
+  /** The reader deleted this title's book from Boukin. Still on offer, but not
    *  ticked for them: they took it out once. */
   removedByReader?: boolean
 }

@@ -29,7 +29,7 @@ const repoRoot = join(import.meta.dir, '..')
 const filmDir = join(repoRoot, 'docs/screenshots/preview', LANGUAGE)
 const shotsDir = join(filmDir, 'shots')
 const compose = join(import.meta.dir, 'compose-app-preview.swift')
-const icon = join(repoRoot, 'ios/Shiori/Assets.xcassets/AppIcon.appiconset/AppIcon.png')
+const icon = join(repoRoot, 'ios/Boukin/Assets.xcassets/AppIcon.appiconset/AppIcon.png')
 
 const FPS = 30
 const FADE = 0.4
@@ -51,7 +51,7 @@ const { scenes } = (await Bun.file(join(import.meta.dir, 'app-preview-scenes.jso
   scenes: Scene[]
 }
 
-const work = await mkdtemp(join(tmpdir(), 'shiori-preview-'))
+const work = await mkdtemp(join(tmpdir(), 'boukin-preview-'))
 
 /**
  * The film of every scene, its last frame held a little. Simulator films can

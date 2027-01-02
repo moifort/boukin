@@ -1,7 +1,7 @@
 import { readLocalObject } from '~/system/object-store'
 import { ObjectPath } from '~/system/object-store/primitives'
 
-// The development object store, read side. Shiori has no upload route: a cover
+// The development object store, read side. Boukin has no upload route: a cover
 // arrives inside the scan mutation and the server writes it itself, so there is
 // nothing for a client to PUT here. Compiled out of a production bundle.
 export default defineEventHandler(async (event) => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Changes the price of Shiori's subscriptions in App Store Connect to what
+ * Changes the price of Boukin's subscriptions in App Store Connect to what
  * `appstore/prices.ts` says: the French price, and Apple's equivalent in every other
  * storefront. Idempotent: a subscription already at its French price is left alone.
  *

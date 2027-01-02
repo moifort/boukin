@@ -198,7 +198,7 @@ describe('an answer that cannot be read', () => {
     globals.useRuntimeConfig = () => ({
       googleApiKey: 'key',
       premiumUserIds: '',
-      publicBaseUrl: 'https://shiori.test',
+      publicBaseUrl: 'https://boukin.test',
     })
     globals.$fetch = calls
     return calls
@@ -273,7 +273,7 @@ describe('a call Google could not serve', () => {
     globals.useRuntimeConfig = () => ({
       googleApiKey: 'key',
       premiumUserIds: '',
-      publicBaseUrl: 'https://shiori.test',
+      publicBaseUrl: 'https://boukin.test',
     })
     globals.$fetch = calls
     return calls

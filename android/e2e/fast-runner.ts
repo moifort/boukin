@@ -998,7 +998,7 @@ export class AndroidFastDriver {
     const cached = this.launcherCache.get(appId);
     if (cached) return cached;
     const out = this.adbShell(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${appId} | tail -1`);
-    const resolved = out && out.includes("/") ? out : `${appId}/com.polyforms.shiori.MainActivity`;
+    const resolved = out && out.includes("/") ? out : `${appId}/com.polyforms.boukin.MainActivity`;
     this.launcherCache.set(appId, resolved);
     return resolved;
   }

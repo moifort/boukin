@@ -2,7 +2,7 @@
  * Downloads the covers the showcase library draws, into `docs/screenshots/covers/`, and
  * those of its English editions into `docs/screenshots/covers/en/`.
  *
- * The App Store captures show a reader's library (`ios/Shiori/Shared/Showcase.swift`),
+ * The App Store captures show a reader's library (`ios/Boukin/Shared/Showcase.swift`),
  * and a library of grey initials sells nothing. Each cover is the French edition's,
  * found through the iTunes Search API, which answers without a key or a quota and
  * serves the artwork at any size. The English captures show the American editions,

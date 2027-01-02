@@ -443,7 +443,7 @@ describe('a shelf photo', () => {
   })
 
   // A shelf of twelve One Piece volumes asked Open Library for all twelve at once, which
-  // answered 429 to most of them: each lost its cover and logged a warning (SHIORI-NODE-1W).
+  // answered 429 to most of them: each lost its cover and logged a warning (BOUKIN-NODE-1W).
   test('shelfCovers looks covers up a few at a time, each aligned with its book', async () => {
     premiumUserIds = [reader]
     const books = Array.from({ length: 12 }, (_, index) => ({

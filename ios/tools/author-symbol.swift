@@ -7,7 +7,7 @@
 // 100 pt, and given three weights by growing or shrinking its outline with
 // CoreGraphics, Regular being the drawing itself.
 //
-//   swift ios/tools/author-symbol.swift ios/Shiori/Assets.xcassets/author.symbolset
+//   swift ios/tools/author-symbol.swift ios/Boukin/Assets.xcassets/author.symbolset
 import CoreGraphics
 import Foundation
 

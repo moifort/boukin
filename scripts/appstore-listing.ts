@@ -12,6 +12,6 @@ import { nameSubscriptions, pushListing } from './appstore/listing'
 
 const app = await appId()
 const version = await editableVersion()
-console.log(`Shiori ${version.attributes.versionString} (${version.attributes.appStoreState})`)
+console.log(`Boukin ${version.attributes.versionString} (${version.attributes.appStoreState})`)
 await pushListing(version.id)
 await nameSubscriptions(app)

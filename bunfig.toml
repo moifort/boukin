@@ -49,8 +49,8 @@ ignorePatterns = [
   ".claude/",
   "**/.context-*",
   "server/system/changelog-content.ts",
-  "ios/Shiori/Assets.xcassets/",
-  "ios/Shiori/Resources/Localizable.xcstrings",
+  "ios/Boukin/Assets.xcassets/",
+  "ios/Boukin/Resources/Localizable.xcstrings",
 ]
 
 # boot-marks is imported first so that it evaluates first in the bundle.

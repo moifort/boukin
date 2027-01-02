@@ -16,7 +16,7 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { Glob } from 'bun'
 
-const app = 'Shiori'
+const app = 'Boukin'
 
 const { positionals, values } = parseArgs({
   args: process.argv.slice(2),

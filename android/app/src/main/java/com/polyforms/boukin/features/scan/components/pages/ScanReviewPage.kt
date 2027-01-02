@@ -1,0 +1,588 @@
+package com.polyforms.boukin.features.scan.components.pages
+
+import com.polyforms.boukin.shared.components.molecules.PUT_AWAY_SYMBOL
+import com.polyforms.boukin.features.wishlist.WishlistFixtures
+import com.polyforms.boukin.features.wishlist.WishlistEntry
+import com.polyforms.boukin.features.scan.components.organisms.HeldCard
+import com.polyforms.boukin.features.scan.components.organisms.Held
+import com.polyforms.boukin.features.scan.ownedCopyFate
+import com.polyforms.boukin.features.scan.asReviewedBook
+import com.polyforms.boukin.features.scan.ScanReviewEdits
+import com.polyforms.boukin.features.scan.OwnedCopyFate
+import com.polyforms.boukin.features.library.LibraryDestination
+import com.polyforms.boukin.features.book.BookFixtures
+import com.polyforms.boukin.shared.CommunityRating
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ScrollState
+import com.polyforms.boukin.shared.platform.rememberScrollAwayState
+import com.polyforms.boukin.shared.platform.ScrollAwayBar
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.polyforms.boukin.features.book.components.pages.HERO_BUTTON_HEIGHT
+import com.polyforms.boukin.shared.components.organisms.HiddenTick
+import com.polyforms.boukin.shared.DiscoveryTip
+import com.polyforms.boukin.shared.discoveryTipTarget
+import com.polyforms.boukin.shared.book.FactLogo
+import com.polyforms.boukin.shared.components.styles.ActionFill
+import com.polyforms.boukin.shared.components.styles.actionForeground
+import com.polyforms.boukin.features.book.components.pages.RecommendationSheet
+import com.polyforms.boukin.shared.platform.pageEndRoom
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.polyforms.boukin.features.book.BookCorrection
+import com.polyforms.boukin.features.book.BookDraft
+import com.polyforms.boukin.features.book.BookVocabulary
+import com.polyforms.boukin.features.book.Change
+import com.polyforms.boukin.features.book.SeriesPlacement
+import com.polyforms.boukin.features.book.components.pages.BookField
+import com.polyforms.boukin.features.book.components.pages.FieldEditSheet
+import com.polyforms.boukin.features.book.components.pages.GenreEditSheet
+import com.polyforms.boukin.features.book.components.pages.HeroButton
+import com.polyforms.boukin.features.book.components.pages.SeriesJoinSheet
+import com.polyforms.boukin.features.discover.DiscoveryVolume
+import com.polyforms.boukin.features.discover.ReleaseFormat
+import com.polyforms.boukin.features.discover.SagaDiscovery
+import com.polyforms.boukin.shared.Book
+import com.polyforms.boukin.shared.BookFormat
+import com.polyforms.boukin.shared.BookLanguage
+import com.polyforms.boukin.shared.BookMedium
+import com.polyforms.boukin.shared.L
+import com.polyforms.boukin.shared.components.atoms.WorkingRing
+import com.polyforms.boukin.shared.components.atoms.rememberWorkingShown
+import com.polyforms.boukin.shared.ReadingStatus
+import com.polyforms.boukin.shared.SeriesMembership
+import com.polyforms.boukin.shared.SeriesStripItem
+import com.polyforms.boukin.shared.VolumeKind
+import com.polyforms.boukin.shared.book.BookHero
+import com.polyforms.boukin.shared.book.BookSynopsisBlock
+import com.polyforms.boukin.shared.book.FactGrid
+import com.polyforms.boukin.shared.book.FactGroup
+import com.polyforms.boukin.shared.book.FactTile
+import com.polyforms.boukin.shared.book.MediaToggles
+import com.polyforms.boukin.shared.book.SeriesVolumesRow
+import com.polyforms.boukin.shared.components.atoms.ToolbarIconButton
+import com.polyforms.boukin.shared.components.molecules.MenuPicker
+import com.polyforms.boukin.shared.components.molecules.RowHeader
+import com.polyforms.boukin.shared.components.molecules.RowLabel
+import com.polyforms.boukin.shared.components.styles.FormRow
+import com.polyforms.boukin.shared.components.styles.FormSection
+import com.polyforms.boukin.shared.components.styles.PlainTextField
+import com.polyforms.boukin.shared.components.styles.Boukin
+import com.polyforms.boukin.shared.components.styles.Symbol
+import com.polyforms.boukin.shared.platform.MenuEntries
+import com.polyforms.boukin.features.discover.components.organisms.wished
+import com.polyforms.boukin.shared.components.organisms.AddMenuRow
+import com.polyforms.boukin.shared.components.organisms.AddMenuSection
+import com.polyforms.boukin.shared.components.organisms.addMenuEntries
+import com.polyforms.boukin.shared.platform.MenuEntry
+import com.polyforms.boukin.shared.platform.SheetBar
+import com.polyforms.boukin.shared.platform.BoukinSheet
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import androidx.compose.ui.tooling.preview.Preview
+import com.polyforms.boukin.DebugFixtures
+import com.polyforms.boukin.PreviewSurface
+
+/*
+ * What the model proposed, before anything is saved, drawn as the book's page draws a book: the
+ * hero over the cover's colours, then the summary, the saga and the facts as tiles. Every fact is
+ * a guess — the safety net against a misread cover — so every one can be corrected: the
+ * publisher, the year, the pages and the ISBN from their tile, every tile shown even when the
+ * cover said nothing; the title and author from the facts' header, the saga and the genre from
+ * their sheets; the edition's language from its tile, presumed the app's own. Nothing leaves the
+ * phone until the reader adds it.
+ *
+ * Where the book goes is the hero's to say, in one button: "Ajouter" opens, on a tap, its menu of
+ * every way in — "À lire", "En cours" and "Déjà lu", each asking for its day, the wishlist, and,
+ * when its edition in the app's language may be awaited, awaiting it instead. Adding the book files its saga already, so there is no second button for it. The "+" of
+ * the bar offers the same menu, within reach once the hero has scrolled away.
+ *
+ * What the reader keeps of the book already, their copy or their wish, is carded between the book and
+ * "Ajouter", each card opening its page while the review waits as a floating cover.
+ */
+
+/** Which hero button is at work, drawn under its spinner. */
+private enum class HeroWork { BOOK }
+
+/** Everything the review can ask for. */
+sealed interface ScanReviewAction {
+    /** The draft, and the saga as the reader renamed it, if they did. */
+    data class Save(val draft: BookDraft, val series: SeriesPlacement?) : ScanReviewAction
+    /** The scan closed without the book: the bar's « Fermer ». */
+    data object Close : ScanReviewAction
+    /** The review put away as a floating cover: the bar's « Réduire la fiche ». */
+    data object PutAway : ScanReviewAction
+    /** The page of the reader's own copy, or of their wish, the review put away meanwhile. */
+    data class Open(val page: LibraryDestination) : ScanReviewAction
+    /** The edition in the app's language awaited instead of the book added: the scan is then over. */
+    data class AwaitEdition(val draft: BookDraft, val format: ReleaseFormat) : ScanReviewAction
+    /** Onto the wishlist rather than the shelf: the scan is then over. */
+    data class Wish(val draft: BookDraft) : ScanReviewAction
+    /** The language or the format was corrected: what may be awaited, and the saga, are asked again. */
+    data class LanguageOrFormatChanged(val language: BookLanguage?, val format: BookFormat) : ScanReviewAction
+    /** The review opened, or the book it names was corrected: what the reader keeps of it is asked for that book. */
+    data class IdentityChanged(val draft: BookDraft) : ScanReviewAction
+    /** A volume of the saga the reader lacks, tapped in the row: its own page, where it is added alone. */
+    data class OpenLacking(val volume: DiscoveryVolume) : ScanReviewAction
+}
+
+private enum class ReviewSheet { IDENTITY, SERIES, GENRE }
+
+private fun <T> Change<T>?.valueOr(old: T?): T? = when (this) {
+    null -> old
+    is Change.Set -> value
+    Change.Clear -> null
+}
+
+/** A correction read back into the draft. The saga is never part of one: it stays as the scan resolved it. */
+fun BookDraft.applying(correction: BookCorrection): BookDraft = copy(
+    title = correction.title ?: title,
+    authors = correction.authors ?: authors,
+    format = correction.format ?: format,
+    media = correction.media ?: media,
+    publisher = correction.publisher.valueOr(publisher),
+    firstPublishedIn = correction.firstPublishedIn.valueOr(firstPublishedIn),
+    synopsis = correction.synopsis.valueOr(synopsis),
+    genre = correction.genre.valueOr(genre),
+    subgenres = correction.subgenres ?: subgenres,
+    pageCount = correction.pageCount.valueOr(pageCount),
+    isbn13 = correction.isbn13.valueOr(isbn13),
+    language = correction.language.valueOr(language),
+)
+
+/**
+ * The saga's row with the book scanned in its own place, bright and ringed: in place of the volume
+ * the reader lacks, or of their own copy of it. The book alone when the saga was renamed here, or
+ * before its volumes have loaded.
+ */
+internal fun reviewRowVolumes(book: Book, sagaVolumes: List<SeriesStripItem>, renamed: Boolean): List<SeriesStripItem> {
+    val current = SeriesStripItem.Owned(book)
+    val number = book.series?.volume
+    if (renamed || number == null || sagaVolumes.isEmpty()) return listOf(current)
+    var placed = false
+    val items = sagaVolumes.mapNotNull { item ->
+        val isThisVolume = when (item) {
+            is SeriesStripItem.Missing -> item.number == number
+            is SeriesStripItem.Owned -> item.book.series?.kind == VolumeKind.MAIN && item.book.series?.volume == number
+        }
+        if (!isThisVolume) return@mapNotNull item
+        if (placed) null else current.also { placed = true }
+    }
+    return if (placed) items else items + current
+}
+
+/** What the AI read off the cover, drawn as the book's page, to check and correct before the book is added. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScanReviewPage(
+    /** The reader's corrections, held by the scan: the review put away and taken up again keeps them. */
+    edits: ScanReviewEdits,
+    ownedCopy: Book?,
+    isSaving: Boolean,
+    awaitable: List<ReleaseFormat>,
+    loadSubgenres: suspend () -> List<String>,
+    loadVocabulary: suspend () -> BookVocabulary?,
+    /** The saga's volumes, held or lacking, as the book's page will list them. */
+    sagaVolumes: List<SeriesStripItem> = emptyList(),
+    /** The saga's catalogue is being built: covers wait in the row. */
+    isCataloguingSaga: Boolean = false,
+    /** The formats it may be wished for in — the book, and its recording once the server found it — and so taken in from the "+". */
+    wishable: List<ReleaseFormat> = emptyList(),
+    /** The reader's wish for it and its editions awaited: a card each, and "Ajouter aux envies" brings the wish to the top again. */
+    wanted: List<WishlistEntry> = emptyList(),
+    /** Pushed over another review — a volume opened from the saga's row —: the bar goes back, and neither closes the scan nor puts it away. */
+    onBack: (() -> Unit)? = null,
+    /** What the public thinks of it, which comes after the review opened. */
+    communityRating: CommunityRating? = null,
+    onAction: suspend (ScanReviewAction) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var draft by edits::draft
+    var renamed by edits::renamedSeries
+    var sheet by remember { mutableStateOf<ReviewSheet?>(null) }
+    var editedField by remember { mutableStateOf<BookField?>(null) }
+    var choosesLanguage by remember { mutableStateOf(false) }
+    var editsRecommendation by remember { mutableStateOf(false) }
+    var addMenu by remember { mutableStateOf(false) }
+    // The hero button whose work is under way, under its spinner.
+    var working by remember { mutableStateOf<HeroWork?>(null) }
+    // The status the book is being added as, while its day is asked.
+    var askedDate by remember { mutableStateOf<ReadingStatus?>(null) }
+    // The format the book is being added in, while its day is asked: the scanned one, or its recording taken from « Livre audio ».
+    var askedFormat by remember { mutableStateOf<BookFormat?>(null) }
+    val book = draft.asReviewedBook.let { reviewed ->
+        reviewed.copy(
+            series = renamed?.let { SeriesMembership("", it.name, it.volume, VolumeKind.MAIN) } ?: reviewed.series,
+            communityRating = if (edits.ratingCleared) null else reviewed.communityRating ?: communityRating,
+        )
+    }
+    val colors = Boukin.colors
+    fun send(action: ScanReviewAction) {
+        scope.launch { onAction(action) }
+    }
+    LaunchedEffect(draft.language, draft.format) { onAction(ScanReviewAction.LanguageOrFormatChanged(draft.language, draft.format)) }
+    LaunchedEffect(draft.title, draft.authors.firstOrNull(), draft.isbn13) { onAction(ScanReviewAction.IdentityChanged(draft)) }
+    val scroll = remember(edits) { ScrollState(edits.scrollOffset) }
+    LaunchedEffect(scroll) { snapshotFlow { scroll.value }.collect { edits.scrollOffset = it } }
+
+    val canSave = draft.title.isNotBlank() && !isSaving && working == null
+    // Runs a hero action under the spinner of the button that asked it, so the page never looks
+    // frozen while the server works.
+    fun run(work: HeroWork, action: ScanReviewAction) {
+        working = work
+        scope.launch {
+            try {
+                onAction(action)
+            } finally {
+                working = null
+            }
+        }
+    }
+    // The draft as the reader approves it, in the status picked.
+    fun approved(status: ReadingStatus, day: Instant?) = draft.let { scanned ->
+        val format = askedFormat
+        if (format != null && format != scanned.format) {
+            scanned.copy(format = format, media = if (format == BookFormat.AUDIOBOOK) emptyList() else listOf(BookMedium.PRINT))
+        } else {
+            scanned
+        }
+    }.copy(
+        status = status,
+        rating = 0.0,
+        favorite = false,
+        startedAt = if (status == ReadingStatus.READING) day else null,
+        finishedAt = if (status == ReadingStatus.READ) day else null,
+    )
+    // Saves the book in the status picked, with the day the reader gave it: the start of a book
+    // under way, the finish of one read — the server stamps the start of a read book on its finish.
+    fun save(status: ReadingStatus, day: Instant?) = run(HeroWork.BOOK, ScanReviewAction.Save(approved(status, day), renamed))
+    // On the pile at once; under way or read once its day is picked.
+    fun add(status: ReadingStatus, format: BookFormat? = null) {
+        if (!canSave) return
+        askedFormat = format
+        if (status == ReadingStatus.TO_READ) save(status, null) else askedDate = status
+    }
+    fun wish(format: ReleaseFormat) {
+        if (canSave) run(HeroWork.BOOK, ScanReviewAction.Wish(draft.wished(format)))
+    }
+    fun awaitEdition(format: ReleaseFormat) = run(HeroWork.BOOK, ScanReviewAction.AwaitEdition(draft, format))
+
+    // Every way in, under "Ajouter" and under the bar's "+", as every "+ Ajouter" draws them:
+    // « Livre », with "En cours" since the book is in hand, then « Livre audio » once its recording
+    // exists or is awaited — a reader may hold both — each with its "Ajouter aux envies", which
+    // awaits an edition still to come. « Ne pas partager » heads them: ticked, the status touched next
+    // adds the book hidden from friends, who never see it in between. The menu stays open for that
+    // second tap.
+    val scanned = if (draft.format == BookFormat.AUDIOBOOK) ReleaseFormat.AUDIOBOOK else ReleaseFormat.BOOK
+    val addChoices = addMenuEntries(
+        AddMenuSection.of(
+            taken = listOf(draft.format),
+            wishable = (wishable + scanned).distinct(),
+            awaitable = awaitable,
+            takesEveryFormat = true,
+            language = draft.language,
+        ),
+        HiddenTick(draft.hidden) { draft = draft.copy(hidden = it) },
+        offersReading = draft.format != BookFormat.AUDIOBOOK,
+        wanted = wanted.map { it.format }.toSet(),
+    ) { row, section ->
+        val taken = if (section.taken == draft.format) null else section.taken
+        when (row) {
+            AddMenuRow.TAKE -> add(ReadingStatus.TO_READ, taken)
+            AddMenuRow.READING -> add(ReadingStatus.READING, taken)
+            AddMenuRow.READ -> add(ReadingStatus.READ, taken)
+            AddMenuRow.WISH -> wish(section.format)
+            AddMenuRow.AWAIT -> awaitEdition(section.format)
+        }
+    }
+
+    val bar = rememberScrollAwayState()
+    Box(Modifier.fillMaxSize().background(colors.groupedBackground).nestedScroll(bar.connection)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll, enabled = !isSaving && working == null)) {
+            BookHero(book) {
+                // What the reader keeps of the book already: their copy, then their wish and what they await.
+                val fate = ownedCopy?.let { ownedCopyFate(draft, it) }
+                val held: List<Held> = listOfNotNull(ownedCopy?.let { Held.Copy(it, fate ?: OwnedCopyFate.SecondCopy) }) + wanted.map { Held.Wanted(it) }
+                Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    if (held.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            held.forEach { card -> key(card.id) { HeldCard(card) { send(ScanReviewAction.Open(card.page)) } } }
+                        }
+                    }
+                    // "Ajouter" white, at the size of the book page's own buttons, every way in under its
+                    // menu. On glass when the reader has the book and adding it brings nothing but a
+                    // second copy: seldom wanted, so it no longer leads.
+                    val leads = fate == null || fate.bringsAMedium
+                    Box(Modifier.discoveryTipTarget(if (canSave) listOf(DiscoveryTip.HIDE_SCANNED) else emptyList())) {
+                        HeroButton(
+                            null,
+                            null,
+                            prominent = leads,
+                            menu = if (canSave) addChoices else emptyList(),
+                            menuOnTap = true,
+                            height = HERO_BUTTON_HEIGHT,
+                            content = { AddLabel(isWorking = working == HeroWork.BOOK || isSaving, fill = if (leads) ActionFill.WHITE else ActionFill.GLASS) },
+                        ) {}
+                    }
+                }
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = pageEndRoom()),
+                verticalArrangement = Arrangement.spacedBy(28.dp),
+            ) {
+                draft.synopsis?.let { BookSynopsisBlock(it) }
+                book.series?.let { membership ->
+                    SeriesVolumesRow(
+                        membership.name,
+                        reviewRowVolumes(book, sagaVolumes, renamed != null),
+                        book.id,
+                        onOpenSeries = { sheet = ReviewSheet.SERIES },
+                        onOpenVolume = {},
+                        // The page of a volume the reader lacks, the saga read as this edition's.
+                        onOpenLacking = { volume ->
+                            val saga = SagaDiscovery.holding(book, membership, sagaVolumes.count { it is SeriesStripItem.Owned })
+                            send(ScanReviewAction.OpenLacking(DiscoveryVolume(saga, volume)))
+                        },
+                        isCataloguing = renamed == null && isCataloguingSaga,
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    RowHeader(L("Informations"), detail = L("titre et auteur"), action = { sheet = ReviewSheet.IDENTITY })
+                    Box {
+                        FactGrid(listOf(FactGroup(factTiles(book, draft, { sheet = it }, { editedField = it }, { choosesLanguage = true }) { editsRecommendation = true })))
+                        val choices = BookLanguage.reviewChoices.let { list -> draft.language?.takeIf { it !in list }?.let { list + it } ?: list }
+                        MenuEntries(
+                            choices.map { language -> MenuEntry.Item(language.label, checked = language == draft.language) { draft = draft.copy(language = language) } },
+                            choosesLanguage,
+                        ) { choosesLanguage = false }
+                    }
+                }
+            }
+        }
+        // The bar of the tabs' lists: the name leaves as the page scrolls down, the close button and
+        // the "+", which offers everything the hero does, stay.
+        ScrollAwayBar(
+            L("Vérifier"),
+            bar,
+            showsAccount = false,
+            onBack = onBack,
+            onClose = { send(ScanReviewAction.Close) },
+            pinned = {
+                if (onBack == null) {
+                    ToolbarIconButton(L("Réduire la fiche"), PUT_AWAY_SYMBOL, Modifier.testTag("review-put-away")) { send(ScanReviewAction.PutAway) }
+                }
+                Box {
+                    ToolbarIconButton(L("Ajouter"), "plus", prominent = true, enabled = !isSaving && working == null) { addMenu = true }
+                    MenuEntries(addChoices, addMenu) { addMenu = false }
+                }
+            },
+        )
+    }
+
+    val dismiss = { sheet = null }
+    when (sheet) {
+        ReviewSheet.IDENTITY -> ScanIdentitySheet(book, dismiss) { correction ->
+            val corrected = draft.applying(correction)
+            if (corrected.title != draft.title || corrected.authors != draft.authors) edits.ratingCleared = true
+            draft = corrected
+        }
+        ReviewSheet.GENRE -> GenreEditSheet(book, loadSubgenres, dismiss) { correction ->
+            draft = draft.applying(correction)
+            null
+        }
+        ReviewSheet.SERIES -> SeriesJoinSheet(book, loadVocabulary, dismiss) { correction ->
+            (correction.series as? Change.Set)?.let { renamed = it.value }
+            null
+        }
+        null -> Unit
+    }
+    if (editsRecommendation) {
+        RecommendationSheet(draft.recommendation, onDismiss = { editsRecommendation = false }, isDraft = true) { recommendation ->
+            draft = draft.correct(recommendation)
+            null
+        }
+    }
+    editedField?.let { field ->
+        FieldEditSheet(book, field, { editedField = null }) { correction ->
+            draft = draft.applying(correction)
+            null
+        }
+    }
+    askedDate?.let { status ->
+        ReadingDateDialog(if (status == ReadingStatus.READ) L("Terminé le") else L("Commencé le"), onDismiss = { askedDate = null }) { day ->
+            askedDate = null
+            save(status, day)
+        }
+    }
+}
+
+/** What the cover said, as the book's page tiles it, every tile there to be corrected. */
+private fun factTiles(
+    book: Book,
+    draft: BookDraft,
+    onSheet: (ReviewSheet) -> Unit,
+    onField: (BookField) -> Unit,
+    onLanguage: () -> Unit,
+    onRecommendation: () -> Unit,
+): List<FactTile> = buildList {
+    add(FactTile("genre", L("Genre"), book.genre?.label, chips = book.subgenres, isWide = true, showsChevron = true, action = { onSheet(ReviewSheet.GENRE) }))
+    // A saga read off the cover heads its own row; none, and it is joined from here.
+    if (book.series == null) {
+        add(FactTile("series", L("Série"), null, isWide = true, placeholder = L("Aucune"), showsChevron = true, action = { onSheet(ReviewSheet.SERIES) }))
+    }
+    add(FactTile("format", L("Format"), formatValue(book)))
+    add(FactTile("publisher", L("Éditeur"), book.publisher, action = { onField(BookField.PUBLISHER) }))
+    add(FactTile("firstPublishedIn", L("Parution"), book.firstPublishedIn?.toString(), action = { onField(BookField.FIRST_PUBLISHED_IN) }))
+    add(FactTile("pageCount", L("Pages"), book.pageCount?.toString(), action = { onField(BookField.PAGE_COUNT) }))
+    if (book.format != BookFormat.AUDIOBOOK) add(FactTile("isbn13", L("ISBN"), book.isbn13, monospaced = true, fitsOneLine = true, action = { onField(BookField.ISBN13) }))
+    // The edition decides which volumes of its saga are out. Presumed from the cover and its ISBN, switched here.
+    add(FactTile("language", L("Langue"), draft.language?.label, placeholder = L("Non renseignée"), showsChevron = true, chevronSymbol = "chevron.up.chevron.down", action = onLanguage))
+    // Whoever posted a shared screenshot, read off it: corrected or taken away here, recorded on the book once added.
+    draft.recommendation?.let { recommendation ->
+        add(FactTile("recommendation", L("Conseillé par"), recommendation.recommenderName ?: recommendation.comment, isWide = true, showsChevron = true, action = onRecommendation, logo = draft.networkLogo))
+    }
+}
+
+/** The network the shared screenshot was posted on. Null for one the scan did not recognize. */
+private val BookDraft.networkLogo: FactLogo?
+    get() {
+        val platform = recommendedOn ?: return null
+        return FactLogo(platform.logo ?: return null, platform.label ?: return null)
+    }
+
+/** What the book is and how the reader holds it, as the book's page says it: "Livre · papier". */
+private fun formatValue(book: Book): String =
+    if (book.format == BookFormat.AUDIOBOOK || book.media.isEmpty()) book.format.label
+    else "${book.format.label} · ${BookMedium.label(book.media).lowercase()}"
+
+/** "Ajouter", its symbol giving way to the working ring while its work is under way. */
+@Composable
+private fun AddLabel(isWorking: Boolean, fill: ActionFill) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            if (rememberWorkingShown(isWorking)) {
+                WorkingRing(size = 18.dp, color = actionForeground(fill))
+            } else {
+                Icon(Symbol("plus"), null, Modifier.size(20.dp), tint = actionForeground(fill))
+            }
+        }
+        Text(L("Ajouter"), style = Boukin.type.headline, color = actionForeground(fill), maxLines = 1)
+    }
+}
+
+/**
+ * Asked when a book being checked is added "En cours" or "Déjà lu": the day it was started, or
+ * finished, on a calendar opened on today. Closed without an answer, the book is not added.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReadingDateDialog(title: String, onDismiss: () -> Unit, onPick: (Instant) -> Unit) {
+    val colors = Boukin.colors
+    val now = Instant.now()
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = now.atZone(ZoneId.systemDefault()).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= now.toEpochMilli() + 86_400_000
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                val millis = state.selectedDateMillis ?: return@TextButton
+                val day = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                onPick(minOf(day.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant(), now))
+            }) { Text(L("Enregistrer"), color = colors.accent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(L("Annuler"), color = colors.accent) } },
+    ) {
+        Text(title, style = Boukin.type.headline, color = colors.label, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        DatePicker(state, showModeToggle = false, title = null, headline = null)
+    }
+}
+
+/** The title, authors, format and media of a scanned book, corrected by hand. */
+@Composable
+fun ScanIdentitySheet(book: Book, onDismiss: () -> Unit, onSave: (BookCorrection) -> Unit) {
+    var title by remember { mutableStateOf(book.title) }
+    var authors by remember { mutableStateOf(book.authors.joinToString(", ")) }
+    var format by remember { mutableStateOf(book.format) }
+    var media by remember { mutableStateOf(book.media.ifEmpty { listOf(BookMedium.PRINT) }) }
+    val trimmed = title.trim()
+    BoukinSheet(onDismiss) { dismiss ->
+        SheetBar(
+            L("Titre et auteur"),
+            leading = { ToolbarIconButton(L("Annuler"), "xmark") { dismiss() } },
+            trailing = {
+                ToolbarIconButton(L("Enregistrer"), "checkmark", prominent = true, enabled = trimmed.isNotEmpty()) {
+                    val list = authors.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                    onSave(
+                        BookCorrection(
+                            title = trimmed.takeIf { it != book.title },
+                            authors = list.takeIf { it != book.authors },
+                            format = format.takeIf { it != book.format },
+                            media = media.takeIf { format != BookFormat.AUDIOBOOK && it != book.media },
+                        ),
+                    )
+                    dismiss()
+                }
+            },
+        )
+        FormSection(footer = L("Séparez les auteurs par des virgules."), modifier = Modifier.padding(vertical = 12.dp)) {
+            FormRow { PlainTextField(title, { title = it }, L("Titre"), Modifier.weight(1f), capitalization = KeyboardCapitalization.Words) }
+            FormRow { PlainTextField(authors, { authors = it }, L("Auteur"), Modifier.weight(1f), capitalization = KeyboardCapitalization.Words) }
+            MenuPicker(format, BookFormat.entries, { it.label }, { format = it }, divider = format != BookFormat.AUDIOBOOK, symbol = { it.symbol }) { RowLabel(L("Format"), "books.vertical") }
+            if (format != BookFormat.AUDIOBOOK) MediaToggles(media) { media = it }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ScanReviewPagePreview() = PreviewSurface {
+    ScanReviewPage(
+        remember { ScanReviewEdits(DebugFixtures.reviewDraft) },
+        ownedCopy = BookFixtures.previewFromShelf,
+        isSaving = false,
+        awaitable = listOf(ReleaseFormat.AUDIOBOOK),
+        wanted = listOf(WishlistEntry.OfWish(WishlistFixtures.wishes[0])),
+        loadSubgenres = { emptyList() },
+        loadVocabulary = { null },
+        sagaVolumes = listOf(
+            SeriesStripItem.Missing("kkc-1", 1, "Le Nom du vent", forthcoming = false),
+            SeriesStripItem.Missing("kkc-2", 2, "La Peur du sage", forthcoming = false),
+        ),
+    ) {}
+}

@@ -24,7 +24,7 @@ const option = (name: string, fallback: string) =>
   argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback
 const LANGUAGE = option('--language', 'fr')
 const TARGET = option('--target', 'iphone')
-const DEVICE = process.env.SHIORI_DEVICE_ID ?? '00008130-000A2068029A001C'
+const DEVICE = process.env.BOUKIN_DEVICE_ID ?? '00008130-000A2068029A001C'
 const BUNDLE = 'com.polyforms.shiori.app'
 
 const repoRoot = join(import.meta.dir, '..')

@@ -30,7 +30,7 @@ process.env.GOOGLE_CLOUD_QUOTA_PROJECT ??= 'shiori-polyforms'
 
 const IOS = 'shiori.e2e.a+ios@gmail.com'
 const B = 'shiori.e2e.b@gmail.com'
-const envFile = process.env.SHIORI_E2E_ENV ?? join(homedir(), 'Code/.shiori-e2e.env')
+const envFile = process.env.BOUKIN_E2E_ENV ?? join(homedir(), 'Code/.shiori-e2e.env')
 const rotate = process.argv.includes('--rotate')
 
 const existing = await readFile(envFile, 'utf8').catch(() => '')

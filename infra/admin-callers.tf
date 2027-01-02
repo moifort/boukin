@@ -7,7 +7,7 @@
 resource "google_service_account" "admin_invoker" {
   project      = google_project.this.project_id
   account_id   = "shiori-scheduler"
-  display_name = "Shiori scheduled jobs (calls /admin/*)"
+  display_name = "Boukin scheduled jobs (calls /admin/*)"
 }
 
 locals {

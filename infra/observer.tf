@@ -9,7 +9,7 @@
 resource "google_service_account" "observer" {
   project      = google_project.this.project_id
   account_id   = "shiori-observer"
-  display_name = "Shiori read-only observer"
+  display_name = "Boukin read-only observer"
 }
 
 resource "google_project_iam_member" "observer" {

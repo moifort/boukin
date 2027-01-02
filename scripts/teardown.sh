@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# teardown.sh — destroys the entire Shiori GCP/Firebase infrastructure.
+# teardown.sh — destroys the entire Boukin GCP/Firebase infrastructure.
 # This is a destructive operation: project, Firestore data, secrets, and
 # every other resource managed by Terraform are removed.
 

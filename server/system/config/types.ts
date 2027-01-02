@@ -2,7 +2,7 @@ import type { Brand } from 'ts-brand'
 
 export type GoogleApiKey = Brand<string, 'GoogleApiKey'>
 export type SentryDsn = Brand<string, 'SentryDsn'>
-/** The deployed revision, as `shiori-node@<git sha>` — ties errors to source maps. */
+/** The deployed revision, as `boukin-node@<git sha>` — ties errors to source maps. */
 export type SentryRelease = Brand<string, 'SentryRelease'>
 /** App Store Connect API key issuer id (a UUID from the Users and Access page). */
 export type AscIssuerId = Brand<string, 'AscIssuerId'>

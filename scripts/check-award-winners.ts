@@ -54,7 +54,7 @@ const winnersOnWikidata = async (award: Award): Promise<Map<number, Set<string>>
   const response = await fetch(`${ENDPOINT}?query=${encodeURIComponent(queryOf(award))}`, {
     headers: {
       Accept: 'application/sparql-results+json',
-      'User-Agent': 'shiori-award-check/1.0 (https://github.com/moifort/shiori)',
+      'User-Agent': 'boukin-award-check/1.0 (https://github.com/moifort/boukin)',
     },
   })
   if (!response.ok) throw new Error(`Wikidata answered ${response.status} for ${award}`)

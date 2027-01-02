@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Shiori"
+rootProject.name = "Boukin"
 include(":graphql", ":app")

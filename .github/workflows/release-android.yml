@@ -108,26 +108,26 @@ jobs:
           set -euo pipefail
           printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
           printf '%s' "$UPLOAD_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
-          echo "SHIORI_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          echo "BOUKIN_UPLOAD_KEYSTORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
       # The bundle carries the id of its R8 mapping, sent to Sentry below under the same id.
       - name: Name the mapping of this build
         run: |
           uuid="$(cat /proc/sys/kernel/random/uuid)"
-          echo "SHIORI_SENTRY_MAPPING_UUID=$uuid" >> "$GITHUB_ENV"
+          echo "BOUKIN_SENTRY_MAPPING_UUID=$uuid" >> "$GITHUB_ENV"
 
       - name: Lint, test and build the signed bundle
         working-directory: android
         env:
-          SHIORI_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          SHIORI_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-          SHIORI_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-          SHIORI_GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
-          SHIORI_SENTRY_DSN: ${{ secrets.ANDROID_SENTRY_DSN }}
+          BOUKIN_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          BOUKIN_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          BOUKIN_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          BOUKIN_GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
+          BOUKIN_SENTRY_DSN: ${{ secrets.ANDROID_SENTRY_DSN }}
         run: >-
           ./gradlew :app:lintDebug :app:testDebugUnitTest :app:bundleRelease
-          -Pshiori.versionName=${{ steps.version.outputs.name }}
-          -Pshiori.versionCode=${{ steps.version.outputs.code }}
+          -Pboukin.versionName=${{ steps.version.outputs.name }}
+          -Pboukin.versionCode=${{ steps.version.outputs.code }}
 
       - name: Cache sentry-cli
         uses: actions/cache@v6
@@ -150,9 +150,9 @@ jobs:
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
           SENTRY_ORG: polyforms
-          SENTRY_PROJECT: shiori-android
+          SENTRY_PROJECT: boukin-android
         run: >-
-          "$HOME/.local/share/sentry-cli/sentry-cli" upload-proguard --uuid "$SHIORI_SENTRY_MAPPING_UUID"
+          "$HOME/.local/share/sentry-cli/sentry-cli" upload-proguard --uuid "$BOUKIN_SENTRY_MAPPING_UUID"
           android/app/build/outputs/mapping/release/mapping.txt
 
       - name: Sign in to Google Play

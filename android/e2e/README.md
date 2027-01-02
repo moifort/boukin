@@ -1,6 +1,6 @@
 # Android end-to-end tests
 
-Every night the test Pixel 8, plugged into pi6, plays Shiori's main journeys and the monkey against a
+Every night the test Pixel 8, plugged into pi6, plays Boukin's main journeys and the monkey against a
 **local stack**, then one short journey against **production**:
 
 | | Server and data | What is played |
@@ -54,13 +54,13 @@ Routine: `e2e-nightly` of the stack lib; task
 
 ## The pieces
 
-- **The app under test** is the `e2e` build type (`com.polyforms.shiori.app.e2e`, "Shiori
-  E2E"): a debug build beside the owner's own Shiori on the same phone, with its own Firebase
-  app and session. Build Android keeps it as the artifact `shiori-e2e-apk` on every push to
+- **The app under test** is the `e2e` build type (`com.polyforms.shiori.app.e2e`, "Boukin
+  E2E"): a debug build beside the owner's own Boukin on the same phone, with its own Firebase
+  app and session. Build Android keeps it as the artifact `boukin-e2e-apk` on every push to
   `main` (secrets `ANDROID_E2E_GOOGLE_SERVICES_JSON`, `ANDROID_DEBUG_KEYSTORE`).
 - **Which server it talks to**: `run.sh` writes `local` into the app's `files/e2e-target` before the
   local part (`E2eApplication`). The app then speaks to `127.0.0.1:3000` and to the Auth emulator, under
-  the project `demo-shiori`, which exists nowhere. Clearing the app takes the file away: the production
+  the project `demo-boukin`, which exists nowhere. Clearing the app takes the file away: the production
   part starts by that. The manifest removes `FirebaseInitProvider`, which would otherwise start Firebase
   on the real project before the application chooses.
 - **The local stack** (`scripts/e2e.sh`): the Auth and Firestore emulators, the Nitro dev server, then
@@ -216,7 +216,7 @@ and look for what no assertion checks (a layout, a word, a spinner that lingers,
   flows) films nothing.
 - **What it shows**: the e2e app on the dedicated test Pixel, A and B's shelves (B's is a copy of
   a real library, as in the screens), and the share sheet. The flows never open the owner's
-  Shiori. From the Mac: `ssh pi6 "docker exec holyclaude cat
+  Boukin. From the Mac: `ssh pi6 "docker exec holyclaude cat
   /home/claude/.claude/taches-donnees/shiori-e2e-android/runs/latest/journey.mp4" > journey.mp4`.
 
 `sync.sh <flow>` runs one flow from a Mac checkout while writing flows.
@@ -279,7 +279,7 @@ android/e2e/remote-adb.sh down                     # give it back
 - Prefer text and accessibility labels; where the app exposes none (the rating stars, some
   full-screen covers), tap by position and say why in a comment.
 - Capture each new screen once with `takeScreenshot: screens/<name>`; never in the photo
-  picker, which shows the owner's own photos, nor any other screen that is not Shiori's (the
+  picker, which shows the owner's own photos, nor any other screen that is not Boukin's (the
   share sheet, the account picker).
 - A screen that loads from the server is captured through `common/shot.yaml`, with `SCREEN` and
   `LOADED`, a regex of text drawn only once its content is there (a section title, a caption):
@@ -287,7 +287,7 @@ android/e2e/remote-adb.sh down                     # give it back
   tap caught spinners and empty covers (`actu`, `ami-livres`, `liste-envies`… on 2026-12-02).
 - No paid call: no new image to scan, no title search, no catalogue build. A page that may
   describe something (an author, a narrator, a series, a volume) is opened only on an entry
-  Shiori already holds; never a fictitious series name (an audio series is a catalogue of its
+  Boukin already holds; never a fictitious series name (an audio series is a catalogue of its
   own, keyed by format).
 - Common paths live in `flows/common/` (`open-acotar-series.yaml` opens A's series through its
   author, `sign-out.yaml` and `pick-account.yaml` switch accounts without clearing the app,

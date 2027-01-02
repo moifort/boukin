@@ -22,9 +22,9 @@ onFlowComplete:
       SCREEN: amis-b
       LOADED: ".*(Lecture en cours|En cours · .* sur .*|Aucune lecture en cours|Entre deux lectures|Personne ne lit en ce moment).*|Ils ont aimé|.* a aimé|Terminés récemment|Lire, c.est mieux à plusieurs"
 - tapOn: "Inviter.*"
-# The share sheet is the system's, not Shiori's: never captured. It is a remote view whose
+# The share sheet is the system's, not Boukin's: never captured. It is a remote view whose
 # elements Maestro places relative to the sheet, not the screen: tapped by its text, "Copier"
-# was missed (the tap landed at the top of Shiori's page). It is tapped where it sits, the
+# was missed (the tap landed at the top of Boukin's page). It is tapped where it sits, the
 # first action of the sheet's second row, and the sheet closes once the link is copied.
 - extendedWaitUntil:
     visible: "Copier"

@@ -48,7 +48,7 @@ jobs:
             MARKETING="$INPUT_VERSION"
           fi
           echo "marketing=$MARKETING" >> "$GITHUB_OUTPUT"
-          echo "Releasing Shiori $MARKETING"
+          echo "Releasing Boukin $MARKETING"
 
       - uses: actions/checkout@v7
 
@@ -71,7 +71,7 @@ jobs:
           set -euo pipefail
           bun scripts/testflight.ts submitted "$MARKETING" | tee -a "$GITHUB_OUTPUT"
           if grep -q '^submitted=true' "$GITHUB_OUTPUT"; then
-            echo "::notice::Shiori $MARKETING is already with Apple — recording the tag, nothing uploaded or submitted"
+            echo "::notice::Boukin $MARKETING is already with Apple — recording the tag, nothing uploaded or submitted"
           fi
 
   # The app builds, its unit tests pass, every string is translated and every

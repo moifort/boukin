@@ -8,7 +8,7 @@ validated; `android/` is never edited during feature or fix work (CLAUDE.md, Wor
 
 - **Kotlin, Jetpack Compose**, minSdk 29, target and compile SDK 37, AGP 9, JDK 25
 - **Apollo Kotlin**, reading the iOS app's own operation documents
-  (`ios/Shiori/Features/*/GraphQL/*.graphql`) and `shared/schema.graphql`. The only
+  (`ios/Boukin/Features/*/GraphQL/*.graphql`) and `shared/schema.graphql`. The only
   Android-only operations live in `android/app/src/main/graphql/` (the Play purchase sync).
 - **Firebase Auth** with Google sign-in, **Play Billing** for Premium, **FCM** for alerts,
   **Sentry**, **Coil** for covers.
@@ -16,7 +16,7 @@ validated; `android/` is never edited during feature or fix work (CLAUDE.md, Wor
   installed by Google Play (`DistributionChannel.reportsToSentry`). Debug, e2e and benchmark
   builds and a release APK pushed by adb never report. Android cannot tell a Play testing track
   from production at runtime (the same bundle is promoted), so a Play tester's copy still
-  reports. The release workflow sends the R8 mapping to Sentry (`shiori-android`) under an id the
+  reports. The release workflow sends the R8 mapping to Sentry (`boukin-android`) under an id the
   bundle carries in its manifest, so a crash reads with the source's names. Firebase Analytics is
   off in debug builds, e2e included (`Analytics.start`).
 - One emulator, `Pixel_9_Pro` (Android 37, Play Store image), created once and reused.
@@ -27,14 +27,14 @@ Every Swift file has a Kotlin file of the same name in the same place:
 
 | iOS | Android |
 |---|---|
-| `ios/Shiori/Shared/…` | `android/app/src/main/java/com/polyforms/shiori/shared/…` |
-| `ios/Shiori/Features/Book/BookScreen.swift` | `…/features/book/BookScreen.kt` |
+| `ios/Boukin/Shared/…` | `android/app/src/main/java/com/polyforms/boukin/shared/…` |
+| `ios/Boukin/Features/Book/BookScreen.swift` | `…/features/book/BookScreen.kt` |
 | `components/{organisms,pages}/X.swift` | `components/{organisms,pages}/X.kt` |
 | `{Domain}Client` struct of closures, `.live` | `{Domain}Client` interface, `live` |
 | `@Observable` view model | a class of `mutableStateOf` fields, suspend actions |
-| `NotificationCenter` `.shioriDataDidChange` | `DataChanges.notices` (a `SharedFlow`) |
+| `NotificationCenter` `.boukinDataDidChange` | `DataChanges.notices` (a `SharedFlow`) |
 | `navigationDestination(item:)` | `currentNavigator.push { Screen(…) }` |
-| `.sheet` | `ShioriSheet`, `.fullScreenCover` → `FullScreenCover` |
+| `.sheet` | `BoukinSheet`, `.fullScreenCover` → `FullScreenCover` |
 | SF Symbol names | the same names, through `Symbol("…")` (`styles/Symbols.kt`) |
 | `String(localized: "À lire")` | `L("À lire")` — same French key, same catalogue |
 
@@ -120,12 +120,19 @@ word for word — large cards at one fixed height, a card never growing past its
 box on every Actualité card, a series' countdown over its name, and the rest: a port follows them, and
 a rule added there is a rule here.
 
+## The first package
+
+`com/polyforms/shiori/widgets/PlacedWidgets.kt` keeps the app's first package for the widget
+receivers and the nightly worker alone: Android and WorkManager know them by their full class name,
+and under another one an update removes the widgets a reader placed. Never move them.
+The manifest's alias `com.polyforms.shiori.MainActivity` is the launcher's entry for the same reason.
+
 ## Checking a screen
 
 A debug build opens a page from its fixtures:
 
 ```bash
-adb shell am start -n com.polyforms.shiori.app/com.polyforms.shiori.MainActivity --es preview book
+adb shell am start -n com.polyforms.shiori.app/com.polyforms.boukin.MainActivity --es preview book
 ```
 
 and the App Store fixtures with `--ez showcase true`. The app's language is set per app:
@@ -164,7 +171,7 @@ app's first release, a release is iOS alone, tagged `ios-v<version>`. The Androi
   the other store; `android-v*` sends it again, since a version Google refused stays listed there.
 
 The API only knows an app that already has a bundle: the very first one is uploaded by hand in
-the Console, built locally as the workflow does with `-Pshiori.versionCode=1000`, below every code
+the Console, built locally as the workflow does with `-Pboukin.versionCode=1000`, below every code
 the workflow gives.
 
 Play accepts only drafts until the app's first release, sent by hand in the Console, is on sale.

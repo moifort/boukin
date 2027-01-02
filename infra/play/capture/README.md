@@ -4,7 +4,7 @@
 covers, in French or English. It is never part of the app: it is copied in for a capture, then
 removed.
 
-1. In a build slot, copy `PlayPanels.kt` into `android/app/src/main/java/com/polyforms/shiori/`, and
+1. In a build slot, copy `PlayPanels.kt` into `android/app/src/main/java/com/polyforms/boukin/`, and
    add this line at the top of `DebugPreviews(name)`:
    `if (name.startsWith("play-")) return NavigationStack { PlayPanel(name.removePrefix("play-")) }`
 2. `cd android && ./gradlew :app:assembleDebug`, install the APK on the emulator (`Pixel_9_Pro`).

@@ -18,7 +18,7 @@ import { basename, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { Glob } from 'bun'
 
-const app = 'Shiori'
+const app = 'Boukin'
 const root = join(import.meta.dir, '..')
 
 const { positionals, values } = parseArgs({

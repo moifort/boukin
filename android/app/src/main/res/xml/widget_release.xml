@@ -9,6 +9,6 @@
     android:description="@string/widget_release_summary"
     android:initialLayout="@layout/widget_release"
     android:previewLayout="@layout/widget_release"
-    android:configure="com.polyforms.shiori.widgets.WidgetOptions"
+    android:configure="com.polyforms.boukin.widgets.WidgetOptions"
     android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

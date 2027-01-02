@@ -257,7 +257,7 @@ describe('the book a saved position plays', () => {
     return (await BookQuery.all(reader))[0]
   }
 
-  // The bug of 2026-11-26: a title played in Shiori stayed on the pile until a
+  // The bug of 2026-11-26: a title played in Boukin stayed on the pile until a
   // nightly sync, which only subscribers get.
   test('takes a book off the pile with the first save, sent as the title starts', async () => {
     await connect()

@@ -597,7 +597,7 @@ export const findByRecommender = async (userId: UserId, key: RecommenderKey): Pr
 }
 
 // The reader's books linked to one Audible title: what a position saved by
-// Shiori's player moves. Two equalities, merged from their single-field indexes.
+// Boukin's player moves. Two equalities, merged from their single-field indexes.
 export const findByAudibleAsin = async (userId: UserId, asin: AudibleAsin): Promise<Book[]> => {
   if (isInRequestCache(allCacheKey(userId)))
     return (await findAllByUser(userId)).filter((book) => book.audibleAsin === asin)

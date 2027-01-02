@@ -229,7 +229,7 @@ export const BookType = builder.objectRef<BookView>('Book').implement({
     }),
     amazonUrl: t.string({
       description:
-        "Where the book can be bought on amazon.fr, carrying Shiori's Associates tag: " +
+        "Where the book can be bought on amazon.fr, carrying Boukin's Associates tag: " +
         'the Kindle title when the record names one, else the edition its ISBN stands ' +
         'for, else a search on its title and author. Never null — every book has a ' +
         'title to search.',

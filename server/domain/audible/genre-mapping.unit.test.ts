@@ -12,7 +12,7 @@ const frenchSubgenresOf = (item: AudibleItem) =>
  *  The ids come from `resolveGenreId` rather than being typed out: they are
  *  eleven-digit numbers, and a test that restates them would only assert that
  *  somebody copied them twice. What is worth asserting is which shelf wins and
- *  what Shiori calls it. */
+ *  what Boukin calls it. */
 const ladderOf = (
   shelves: readonly AudibleGenre[],
   locale: 'fr' | 'com' = 'fr',
@@ -37,7 +37,7 @@ describe('reading the shelf an Audible title sits on', () => {
     expect(genreFrom(shelvedIn(ladderOf(['science-fiction-fantasy'])))).toBe('science-fiction')
   })
 
-  test('says it in Shiori words rather than in Audible words', () => {
+  test('says it in Boukin words rather than in Audible words', () => {
     expect(genreFrom(shelvedIn(ladderOf(['mystery'])))).toBe('crime')
     expect(genreFrom(shelvedIn(ladderOf(['comedy'])))).toBe('humor')
     expect(genreFrom(shelvedIn(ladderOf(['erotica'])))).toBe('romance')

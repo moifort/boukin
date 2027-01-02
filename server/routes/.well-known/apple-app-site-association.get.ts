@@ -1,11 +1,11 @@
 /**
- * What tells iOS that this host's invitation links belong to Shiori.
+ * What tells iOS that this host's invitation links belong to Boukin.
  *
  * Without it an invitation link opens Safari and the reader has to copy a code
  * across by hand; with it, tapping the link opens the app on the invitation
  * itself. Apple fetches this file from its own CDN, over HTTPS, following no
  * redirects and expecting `application/json` — which is why it is served from
- * the API rather than from a static host Shiori does not have.
+ * the API rather than from a static host Boukin does not have.
  *
  * `paths` is scoped to `/invite/*` on purpose: `/graphql` and everything else
  * this server answers must keep opening in a browser.

@@ -26,7 +26,7 @@ onFlowComplete:
     visible:
       id: "com.android.intentresolver:id/copy"
     timeout: 15000
-# The share sheet is Android's, not Shiori's: never captured.
+# The share sheet is Android's, not Boukin's: never captured.
 - tapOn:
     id: "com.android.intentresolver:id/copy"
 - runFlow:

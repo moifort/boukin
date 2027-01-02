@@ -14,7 +14,7 @@
 # with the simulator tool of the session. The server and the account ride the launch arguments; another
 # account starts from a fresh install, for the last one's screens are kept on disk.
 #
-# Uses the simulator already booted, else boots the shared iPhone 17. SHIORI_SIMULATOR names another.
+# Uses the simulator already booted, else boots the shared iPhone 17. BOUKIN_SIMULATOR names another.
 set -euo pipefail
 
 usage() {
@@ -60,8 +60,8 @@ step() { printf '==> %s\n' "$1" >&2; }
 booted=$(xcrun simctl list devices booted -j | python3 -c '
 import json, sys
 print("\n".join(d["udid"] for os, ds in json.load(sys.stdin)["devices"].items() if ".iOS-" in os for d in ds if d["state"] == "Booted"))')
-if [ -n "${SHIORI_SIMULATOR:-}" ] || [ -z "$booted" ]; then
-  udid=$(ios_simulator_id) || { echo "error: no simulator named ${SHIORI_SIMULATOR:-iPhone 17}" >&2; exit 1; }
+if [ -n "${BOUKIN_SIMULATOR:-}" ] || [ -z "$booted" ]; then
+  udid=$(ios_simulator_id) || { echo "error: no simulator named ${BOUKIN_SIMULATOR:-iPhone 17}" >&2; exit 1; }
   if [ -n "$booted" ] && [ "$booted" != "$udid" ]; then
     echo "error: another simulator is up, and one at a time is the rule ($booted)" >&2
     exit 1
@@ -99,7 +99,7 @@ server() {
   '
 }
 
-APP="$IOS_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Shiori.app"
+APP="$IOS_DERIVED_DATA/Build/Products/Debug-iphonesimulator/Boukin.app"
 if [ "$build" = 0 ] && [ ! -d "$APP" ]; then
   echo "error: no build at $APP (run without --no-build)" >&2
   exit 1

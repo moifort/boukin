@@ -509,7 +509,7 @@ export const acquiredSince = (
     : [...titles]
 
 /** The titles a pass catalogues: those acquired since the cutoff, less the ones
- *  whose book the reader deleted from Shiori. A deleted title comes back only
+ *  whose book the reader deleted from Boukin. A deleted title comes back only
  *  when Amazon newly reports it read — news of the book itself, however long
  *  ago it was bought. The first pass has no read set to tell news from, and
  *  brings none back. */

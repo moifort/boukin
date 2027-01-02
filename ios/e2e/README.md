@@ -71,7 +71,7 @@ The e2e build signs the test readers in by **Firebase email and password** inste
   - The iOS reader must be in `TEST_USER_EMAILS` (the repository variable the Deploy
     workflow hands the server): Premium, and let in by the password guard.
 - **The passwords** live in `~/Code/.shiori-e2e.env` (mode 600, never in the repository).
-  `run.sh` writes them into `ios/Shiori/Shared/E2ESecrets.swift` (gitignored) before the
+  `run.sh` writes them into `ios/Boukin/Shared/E2ESecrets.swift` (gitignored) before the
   build, so they never travel as a launch argument that Maestro would print in its logs.
 - **The server refuses a password sign-in for any other email**
   (`server/system/auth/password-sign-in.ts`, in `server/middleware/auth.ts`): once the provider
@@ -79,7 +79,7 @@ The e2e build signs the test readers in by **Firebase email and password** inste
   gets a 401 on every request. Rejected alternative for now: an Identity Platform blocking
   function (`beforeCreate`) that would refuse the account itself; it needs a Cloud Function of
   its own, worth it only if strangers' password accounts ever pile up.
-- **The bundle id stays `com.polyforms.shiori.app`**: on the simulator nobody else's Shiori is
+- **The bundle id stays `com.polyforms.shiori.app`**: on the simulator nobody else's Boukin is
   installed, and a `.e2e` id would need its own Firebase iOS app and a share extension id to
   match. Android keeps a separate `.e2e` id because the run shares the owner's own phone.
 

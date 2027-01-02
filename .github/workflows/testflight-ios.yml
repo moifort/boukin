@@ -49,7 +49,7 @@ jobs:
             MARKETING="$LATEST"
           fi
           echo "marketing=$MARKETING" >> "$GITHUB_OUTPUT"
-          echo "Nightly build of Shiori $MARKETING"
+          echo "Nightly build of Boukin $MARKETING"
 
   testflight:
     needs: version

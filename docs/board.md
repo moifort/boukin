@@ -107,7 +107,7 @@ same task:
 - **A UI ticket is not closed until the board shows what was merged.** The session's report
   names the artboards it brought up to date.
 - **The audit covers what changed.** A session handed the audit takes the screens touched since
-  the last one (`git log <last audit>..main -- ios/Shiori/Features`), compares their production
+  the last one (`git log <last audit>..main -- ios/Boukin/Features`), compares their production
   artboards with the SwiftUI on `main` and a fresh capture, redraws what only lags, and lists
   for the user what needs a design choice (which variant, what to drop). It publishes, sends one
   overview capture, and reports one table, « artboard · what lags · fixed / left and why ». A
@@ -175,7 +175,7 @@ publish) and never touches another artboard.
 - One artboard per sheet, side by side (`E2E-Android.dc.html`, then `E2E-Android-2.dc.html` …
   `-4`), 40 screens each in 8 columns, about 5300 px tall: the canvas clips an artboard past
   8000 px a side. A part with no screen is taken off the board.
-- Only Shiori's own screens are captured, never a system sheet.
+- Only Boukin's own screens are captured, never a system sheet.
 - The screens travel as a fixed set of four sheets, `project/e2e-android/screens-1.jpg` …
   `screens-4.jpg`, cut into tiles by `background-position`; an unused sheet is an 8 × 8
   placeholder, so a run adds or removes no file. Each sheet holds 40 tiles at display size

@@ -167,13 +167,13 @@ describe('the local caches', () => {
     const root = join(import.meta.dir, '../..')
     const base = snapshotKey({
       root,
-      projectId: 'demo-shiori',
+      projectId: 'demo-boukin',
       library: undefined,
       day: '2026-12-30',
     })
     expect(base).toHaveLength(16)
     expect(
-      snapshotKey({ root, projectId: 'demo-shiori', library: undefined, day: '2026-12-31' }),
+      snapshotKey({ root, projectId: 'demo-boukin', library: undefined, day: '2026-12-31' }),
     ).not.toBe(base)
     expect(
       snapshotKey({ root, projectId: 'other-project', library: undefined, day: '2026-12-30' }),

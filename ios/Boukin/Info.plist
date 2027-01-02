@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Partial Info.plist, merged with the generated one (GENERATE_INFOPLIST_FILE).
+	     Declares the shiori:// scheme the invitation web page's "Ouvrir dans Boukin"
+	     button uses: a universal link cannot re-trigger from the page it already
+	     landed on, so that page needs a scheme to reopen the app with. -->
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<!-- Analytics starts from BoukinApp.init() via startAnalytics(), only in a
+	     non-Debug, non-test build: without this flag, FirebaseApp.configure()
+	     counts first_open and sessions before collection can be muted. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Goodreads export</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.comma-separated-values-text</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.polyforms.shiori.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>shiori</string>
+			</array>
+		</dict>
+	</array>
+	<!-- The Audible player keeps playing with the screen locked. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<!-- The system's launch screen is only this colour, the one the opening
+	     curtain is painted on, so the curtain takes over without a flash. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+</dict>
+</plist>

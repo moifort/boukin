@@ -12,7 +12,7 @@ if (file("google-services.json").exists()) {
 }
 
 android {
-    namespace = "com.polyforms.shiori"
+    namespace = "com.polyforms.boukin"
     // Compose 1.13 (BOM 2026.11) compiles against the 37.1 minor SDK; targetSdk stays 37.
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
@@ -22,8 +22,8 @@ android {
         applicationId = "com.polyforms.shiori.app"
         minSdk = 29
         targetSdk = 37
-        versionCode = (project.findProperty("shiori.versionCode") as String?)?.toInt() ?: 1
-        versionName = (project.findProperty("shiori.versionName") as String?) ?: "1.0"
+        versionCode = (project.findProperty("boukin.versionCode") as String?)?.toInt() ?: 1
+        versionName = (project.findProperty("boukin.versionName") as String?) ?: "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField(
@@ -33,26 +33,26 @@ android {
         )
         // The first token of every request's user agent (`ClientIdentity`), which the server's
         // operation lines read to tell a reader's build from a test run.
-        buildConfigField("String", "USER_AGENT_PRODUCT", "\"Shiori\"")
+        buildConfigField("String", "USER_AGENT_PRODUCT", "\"Boukin\"")
         // A build that only tests the app: it reports no analytics, whatever its build type.
         buildConfigField("boolean", "TEST_BUILD", "false")
         manifestPlaceholders["sentryMappingUuid"] = ""
-        buildConfigField("String", "SENTRY_DSN", "\"${System.getenv("SHIORI_SENTRY_DSN") ?: ""}\"")
+        buildConfigField("String", "SENTRY_DSN", "\"${System.getenv("BOUKIN_SENTRY_DSN") ?: ""}\"")
         buildConfigField(
             "String",
             "GOOGLE_WEB_CLIENT_ID",
-            "\"${System.getenv("SHIORI_GOOGLE_WEB_CLIENT_ID") ?: (project.findProperty("shiori.googleWebClientId") as String? ?: "")}\"",
+            "\"${System.getenv("BOUKIN_GOOGLE_WEB_CLIENT_ID") ?: (project.findProperty("boukin.googleWebClientId") as String? ?: "")}\"",
         )
     }
 
     signingConfigs {
         create("upload") {
-            val path = System.getenv("SHIORI_UPLOAD_KEYSTORE")
+            val path = System.getenv("BOUKIN_UPLOAD_KEYSTORE")
             if (path != null) {
                 storeFile = file(path)
-                storePassword = System.getenv("SHIORI_UPLOAD_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("SHIORI_UPLOAD_KEY_ALIAS")
-                keyPassword = System.getenv("SHIORI_UPLOAD_KEY_PASSWORD")
+                storePassword = System.getenv("BOUKIN_UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BOUKIN_UPLOAD_KEY_ALIAS")
+                keyPassword = System.getenv("BOUKIN_UPLOAD_KEY_PASSWORD")
             }
         }
     }
@@ -61,19 +61,19 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            manifestPlaceholders["sentryMappingUuid"] = System.getenv("SHIORI_SENTRY_MAPPING_UUID") ?: ""
+            manifestPlaceholders["sentryMappingUuid"] = System.getenv("BOUKIN_SENTRY_MAPPING_UUID") ?: ""
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (System.getenv("SHIORI_UPLOAD_KEYSTORE") != null) {
+            if (System.getenv("BOUKIN_UPLOAD_KEYSTORE") != null) {
                 signingConfig = signingConfigs.getByName("upload")
             }
         }
         // The nightly end-to-end run on the test Pixel (android/e2e/): a debug build under its own
-        // application id, installed beside the reader's own Shiori with its own session, so the
-        // test account never signs the owner's out. Its Firebase app is "Shiori Android E2E".
+        // application id, installed beside the reader's own Boukin with its own session, so the
+        // test account never signs the owner's out. Its Firebase app is "Boukin Android E2E".
         create("e2e") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".e2e"
-            buildConfigField("String", "USER_AGENT_PRODUCT", "\"Shiori-E2E\"")
+            buildConfigField("String", "USER_AGENT_PRODUCT", "\"Boukin-E2E\"")
             buildConfigField("boolean", "TEST_BUILD", "true")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += "debug"
@@ -122,9 +122,9 @@ kotlin {
     jvmToolchain(25)
 }
 
-// `-Pshiori.composeReports=true` writes the Compose compiler's stability and skippability
+// `-Pboukin.composeReports=true` writes the Compose compiler's stability and skippability
 // reports to app/build/compose-reports.
-if (project.findProperty("shiori.composeReports") == "true") {
+if (project.findProperty("boukin.composeReports") == "true") {
     composeCompiler {
         reportsDestination = layout.buildDirectory.dir("compose-reports")
         metricsDestination = layout.buildDirectory.dir("compose-reports")

@@ -4,7 +4,7 @@
 resource "google_firebase_android_app" "android" {
   provider      = google-beta
   project       = google_project.this.project_id
-  display_name  = "Shiori Android"
+  display_name  = "Boukin Android"
   package_name  = var.android_package_name
   sha1_hashes   = var.android_cert_sha1
   sha256_hashes = var.android_cert_sha256
@@ -29,7 +29,7 @@ resource "local_file" "google_services_json" {
 resource "google_firebase_android_app" "android_e2e" {
   provider     = google-beta
   project      = google_project.this.project_id
-  display_name = "Shiori Android E2E"
+  display_name = "Boukin Android E2E"
   package_name = "${var.android_package_name}.e2e"
   sha1_hashes  = var.android_cert_sha1
 
@@ -73,7 +73,7 @@ resource "google_identity_platform_default_supported_idp_config" "google" {
 resource "google_service_account" "play_publisher" {
   project      = google_project.this.project_id
   account_id   = "shiori-play-publisher"
-  display_name = "Shiori Google Play uploads"
+  display_name = "Boukin Google Play uploads"
 }
 
 # Only a job of the repository's `google-play` environment, which GitHub opens to `main` and the

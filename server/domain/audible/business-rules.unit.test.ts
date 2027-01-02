@@ -270,7 +270,7 @@ describe('who a title is credited to', () => {
 })
 
 describe('the shelf a title is filed under', () => {
-  test("carries Audible's shelf onto the book as a Shiori genre", () => {
+  test("carries Audible's shelf onto the book as a Boukin genre", () => {
     const importable = importableFrom(
       anItem({
         categories: [
@@ -1230,7 +1230,7 @@ describe('booksFollowed', () => {
   })
 })
 
-describe('a position saved by Shiori’s player', () => {
+describe('a position saved by Boukin’s player', () => {
   const now = new Date('2026-11-26T09:00:00.000Z')
   const minutes = (n: number) => n * 60 * 1000
   const onThePile = { status: 'to-read' as const, durationMinutes: ListeningMinutes(600) }

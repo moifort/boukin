@@ -1,37 +1,37 @@
 {
-  "schemaNamespace": "ShioriGraphQL",
+  "schemaNamespace": "BoukinGraphQL",
   "input": {
     "schemaSearchPaths": ["../shared/schema.graphql"],
     "operationSearchPaths": [
-      "Shiori/Features/Library/GraphQL/*.graphql",
-      "Shiori/Features/Book/GraphQL/*.graphql",
-      "Shiori/Features/Series/GraphQL/*.graphql",
-      "Shiori/Features/Authors/GraphQL/*.graphql",
-      "Shiori/Features/Narrators/GraphQL/*.graphql",
-      "Shiori/Features/Influencers/GraphQL/*.graphql",
-      "Shiori/Features/Home/GraphQL/*.graphql",
-      "Shiori/Features/Genre/GraphQL/*.graphql",
-      "Shiori/Features/Scan/GraphQL/*.graphql",
-      "Shiori/Features/Import/GraphQL/*.graphql",
-      "Shiori/Features/Onboarding/GraphQL/*.graphql",
-      "Shiori/Features/Settings/GraphQL/*.graphql",
-      "Shiori/Features/Friends/GraphQL/*.graphql",
-      "Shiori/Features/Subscription/GraphQL/*.graphql",
-      "Shiori/Features/Discover/GraphQL/*.graphql",
-      "Shiori/Features/News/GraphQL/*.graphql",
-      "Shiori/Features/Search/GraphQL/*.graphql",
-      "Shiori/Features/Wishlist/GraphQL/*.graphql",
-      "Shiori/Features/Listening/GraphQL/*.graphql",
-      "Shiori/Features/Goodreads/GraphQL/*.graphql",
-      "Shiori/Features/People/GraphQL/*.graphql"
+      "Boukin/Features/Library/GraphQL/*.graphql",
+      "Boukin/Features/Book/GraphQL/*.graphql",
+      "Boukin/Features/Series/GraphQL/*.graphql",
+      "Boukin/Features/Authors/GraphQL/*.graphql",
+      "Boukin/Features/Narrators/GraphQL/*.graphql",
+      "Boukin/Features/Influencers/GraphQL/*.graphql",
+      "Boukin/Features/Home/GraphQL/*.graphql",
+      "Boukin/Features/Genre/GraphQL/*.graphql",
+      "Boukin/Features/Scan/GraphQL/*.graphql",
+      "Boukin/Features/Import/GraphQL/*.graphql",
+      "Boukin/Features/Onboarding/GraphQL/*.graphql",
+      "Boukin/Features/Settings/GraphQL/*.graphql",
+      "Boukin/Features/Friends/GraphQL/*.graphql",
+      "Boukin/Features/Subscription/GraphQL/*.graphql",
+      "Boukin/Features/Discover/GraphQL/*.graphql",
+      "Boukin/Features/News/GraphQL/*.graphql",
+      "Boukin/Features/Search/GraphQL/*.graphql",
+      "Boukin/Features/Wishlist/GraphQL/*.graphql",
+      "Boukin/Features/Listening/GraphQL/*.graphql",
+      "Boukin/Features/Goodreads/GraphQL/*.graphql",
+      "Boukin/Features/People/GraphQL/*.graphql"
     ]
   },
   "output": {
     "schemaTypes": {
-      "path": "Shiori/Generated/GraphQL",
+      "path": "Boukin/Generated/GraphQL",
       "moduleType": {
         "embeddedInTarget": {
-          "name": "Shiori"
+          "name": "Boukin"
         }
       }
     },

@@ -26,7 +26,7 @@ import { readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { Glob } from 'bun'
 
-const root = join(import.meta.dir, '../ios/Shiori')
+const root = join(import.meta.dir, '../ios/Boukin')
 
 const RULES: { pattern: RegExp; says: string }[] = [
   {

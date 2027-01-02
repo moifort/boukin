@@ -217,13 +217,13 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
       }
       return driver
     }
-    const app = 'mCurrentFocus=Window{1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity}'
+    const app = 'mCurrentFocus=Window{1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.boukin.MainActivity}'
 
     test('is at rest although the mirror, listed first, has no focus', async () => {
       const driver = driverSeeing(['mCurrentFocus=null', app])
       expect(await driver.quiet(50)).toEqual({
         rest: true,
-        state: '42 1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity',
+        state: '42 1a2b u0 com.polyforms.shiori.app.e2e/com.polyforms.boukin.MainActivity',
       })
       expect(driver.blindLooks).toBe(0)
     })
@@ -242,8 +242,8 @@ describe('fast-runner waits for the screen instead of a fixed delay', () => {
       const launched: string[] = []
       driver.state = async () =>
         launched.length > 0 && !staysInFront
-          ? '7 w u0 com.polyforms.shiori.app.e2e/com.polyforms.shiori.MainActivity'
-          : '7 w u0 com.polyforms.shiori.app/com.polyforms.shiori.MainActivity'
+          ? '7 w u0 com.polyforms.shiori.app.e2e/com.polyforms.boukin.MainActivity'
+          : '7 w u0 com.polyforms.shiori.app/com.polyforms.boukin.MainActivity'
       driver.launchApp = async (appId) => {
         launched.push(appId)
       }

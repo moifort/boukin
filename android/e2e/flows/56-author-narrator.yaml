@@ -1,6 +1,6 @@
 # A person's page opened from a book's page, on A: the author under the title of a book from
 # the Goodreads import (Beth Brower), then the narrator of the recording the edit flow made
-# (Pierre Forest). Both are catalogued in Shiori's shared entries already, so neither page asks
+# (Pierre Forest). Both are catalogued in Boukin's shared entries already, so neither page asks
 # the model; a portrait missing is looked for on Wikipedia, free (README, Cost).
 appId: ${APP_ID}
 name: Pages auteur et narrateur depuis une fiche

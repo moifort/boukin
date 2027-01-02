@@ -8,12 +8,12 @@ kotlin {
 }
 
 apollo {
-    service("shiori") {
-        packageName.set("com.polyforms.shiori.graphql")
+    service("boukin") {
+        packageName.set("com.polyforms.boukin.graphql")
         // The schema and the operation documents are the iOS app's own: one set of queries,
         // read by both apps, so a query changed for iOS is changed for Android too.
         schemaFiles.from(file("../../shared/schema.graphql"))
-        srcDir(file("../../ios/Shiori/Features"))
+        srcDir(file("../../ios/Boukin/Features"))
         // The few operations only Android sends (its store purchase sync).
         srcDir(file("../app/src/main/graphql"))
         generateKotlinModels.set(true)

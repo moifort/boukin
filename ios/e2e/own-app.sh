@@ -3,8 +3,8 @@
 # over it between two Maestro sessions, whatever the lock says, and a plain build cannot sign a test
 # reader in. Put back, its data and its session stay; the run log says it happened.
 #
-#   ios/e2e/own-app.sh <simulator udid> <bundle id> <Shiori.app> <run folder> --note   after the install
-#   ios/e2e/own-app.sh <simulator udid> <bundle id> <Shiori.app> <run folder>          before a session
+#   ios/e2e/own-app.sh <simulator udid> <bundle id> <Boukin.app> <run folder> --note   after the install
+#   ios/e2e/own-app.sh <simulator udid> <bundle id> <Boukin.app> <run folder>          before a session
 #
 # Every install has a folder of its own: the one noted tells whether the app is still this run's.
 set -uo pipefail

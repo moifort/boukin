@@ -239,7 +239,7 @@ describe('bnfEditionsOf', () => {
   })
 
   // On 2026-12-29 the overloaded catalogue answered 429, and one lookup asked it up to three
-  // times in two seconds, refused each time (SHIORI-NODE-2G).
+  // times in two seconds, refused each time (BOUKIN-NODE-2G).
   test('leaves a catalogue answering 429 alone for the lookup, and asks it again at the next', async () => {
     const reached = catalogueThrows(new Error('replaced below'))
     reached.mockImplementation(async () => new Response('', { status: 429 }))

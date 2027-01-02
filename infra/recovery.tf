@@ -5,7 +5,7 @@
 resource "google_service_account" "recovery" {
   project      = google_project.this.project_id
   account_id   = "shiori-recovery"
-  display_name = "Shiori off-site copy"
+  display_name = "Boukin off-site copy"
 }
 
 # A role of its own: the ready-made one that exports a database can also import over it.

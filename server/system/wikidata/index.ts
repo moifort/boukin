@@ -1,7 +1,7 @@
 import { fetchJson } from '~/utils/fetch'
 
 /** Wikidata, shared by the author pages and the award watch. Both ask under
- *  Shiori's name and throw on an answer that is not a success; each keeps its
+ *  Boukin's name and throw on an answer that is not a success; each keeps its
  *  own query and its own reading of the answer. */
 
 /** One call to Wikidata's MediaWiki API — `wbsearchentities`,

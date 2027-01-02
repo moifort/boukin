@@ -34,7 +34,7 @@ resource "google_storage_bucket" "ci_cache" {
 resource "google_service_account" "ci_cache" {
   project      = google_project.this.project_id
   account_id   = "shiori-ci-cache"
-  display_name = "Shiori GitHub Actions CI cache"
+  display_name = "Boukin GitHub Actions CI cache"
 }
 
 resource "google_storage_bucket_iam_member" "ci_cache_rw" {

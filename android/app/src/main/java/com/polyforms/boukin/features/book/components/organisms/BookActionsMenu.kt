@@ -1,0 +1,104 @@
+package com.polyforms.boukin.features.book.components.organisms
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.polyforms.boukin.features.discover.AwaitedEdition
+import com.polyforms.boukin.features.discover.EditionOffer
+import com.polyforms.boukin.features.discover.ReleaseFormat
+import com.polyforms.boukin.shared.Book
+import com.polyforms.boukin.shared.L
+import com.polyforms.boukin.shared.ReadingStatus
+import com.polyforms.boukin.shared.platform.MenuEntry
+import com.polyforms.boukin.shared.platform.BoukinAlert
+import com.polyforms.boukin.shared.platform.ToolbarMenuButton
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.polyforms.boukin.DebugFixtures
+import com.polyforms.boukin.PreviewSurface
+
+sealed interface BookMenuAction {
+    data object Edit : BookMenuAction
+    data object ChooseCover : BookMenuAction
+    data object JoinSeries : BookMenuAction
+    data object Recommend : BookMenuAction
+    /** Who gave the book: "Offert par". */
+    data object RecordGift : BookMenuAction
+    /** Pressed on a friend: "Partager avec un ami". */
+    data object RecommendToFriend : BookMenuAction
+    data class AwaitEdition(val format: ReleaseFormat) : BookMenuAction
+    data class StopAwaiting(val edition: AwaitedEdition) : BookMenuAction
+    data class SetStatus(val status: ReadingStatus) : BookMenuAction
+    data object ToggleHidden : BookMenuAction
+    data object Delete : BookMenuAction
+}
+
+/** The book page's `…`: edit, cover, saga, recommendation, awaiting, sharing, drop, delete. */
+@Composable
+fun BookActionsMenu(
+    book: Book,
+    offer: EditionOffer,
+    modifier: Modifier = Modifier,
+    /** A book read and shared, for a reader with a friend: the menu offers to recommend it. */
+    canRecommend: Boolean = false,
+    onAction: (BookMenuAction) -> Unit,
+) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    val report = com.polyforms.boukin.features.book.components.pages.reportEntry(book, com.polyforms.boukin.features.book.ReportPlace.LIBRARY)
+    val entries = buildList {
+        add(report)
+        add(MenuEntry.Item(L("Modifier"), "pencil") { onAction(BookMenuAction.Edit) })
+        add(MenuEntry.Item(L("Couverture"), "photo") { onAction(BookMenuAction.ChooseCover) })
+        if (book.series == null) add(MenuEntry.Item(L("Ajouter à une série"), "square.stack") { onAction(BookMenuAction.JoinSeries) })
+        // The other way round: the reader presses the book on a friend.
+        if (canRecommend) add(MenuEntry.Item(L("Partager avec un ami"), "paperplane") { onAction(BookMenuAction.RecommendToFriend) })
+        add(MenuEntry.Item(L("Conseillé par"), "person.badge.plus") { onAction(BookMenuAction.Recommend) })
+        // Who gave it, recorded and corrected the same way.
+        add(MenuEntry.Item(L("Offert par"), "gift") { onAction(BookMenuAction.RecordGift) })
+        offer.awaitable.forEach { format ->
+            add(MenuEntry.Item(format.awaitLabel, "binoculars") {
+                onAction(BookMenuAction.AwaitEdition(format))
+            })
+        }
+        offer.awaited.forEach { edition ->
+            add(MenuEntry.Item(edition.format.stopAwaitLabel, "binoculars-slash") { onAction(BookMenuAction.StopAwaiting(edition)) })
+        }
+        add(MenuEntry.Item(L("Ne pas partager"), "lock", checked = book.hidden) { onAction(BookMenuAction.ToggleHidden) })
+        if (book.status == ReadingStatus.DROPPED) {
+            add(MenuEntry.Item(L("Reprendre"), "arrow.uturn.backward") { onAction(BookMenuAction.SetStatus(ReadingStatus.READING)) })
+        } else {
+            add(MenuEntry.Item(L("Abandonner"), "hand.thumbsdown") { onAction(BookMenuAction.SetStatus(ReadingStatus.DROPPED)) })
+        }
+        add(MenuEntry.Item(L("Supprimer"), "trash", destructive = true) { confirmDelete = true })
+    }
+    ToolbarMenuButton(L("Plus d'actions"), "ellipsis", entries, modifier)
+    if (confirmDelete) {
+        BoukinAlert(
+            L("Supprimer ce livre ?"),
+            L("Sa note et ses commentaires seront perdus. Cette action est définitive."),
+            onDismiss = { confirmDelete = false },
+            confirm = L("Supprimer"),
+            dismissLabel = L("Annuler"),
+            destructive = true,
+            onConfirm = {
+                confirmDelete = false
+                onAction(BookMenuAction.Delete)
+            },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun BookActionsMenuPreview() = PreviewSurface {
+    Row(Modifier.padding(16.dp)) {
+        BookActionsMenu(DebugFixtures.reading[0], com.polyforms.boukin.features.discover.EditionOffer()) {}
+    }
+}

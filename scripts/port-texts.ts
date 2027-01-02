@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { Glob } from 'bun'
 
 const root = join(import.meta.dir, '..')
-const ios = join(root, 'ios/Shiori')
+const ios = join(root, 'ios/Boukin')
 const android = join(root, 'android/app/src/main')
 const EXCEPTIONS = 'android/texts-not-ported.json'
 

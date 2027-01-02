@@ -12,7 +12,7 @@ import { type Ports, SPACES } from './space'
 
 /** The version the night's suites run on (scripts/e2e.sh). */
 const FIREBASE_TOOLS = '15.40.0'
-export const PROJECT_ID = 'demo-shiori'
+export const PROJECT_ID = 'demo-boukin'
 
 const AUTH_ENTRY = `
 const { createApp } = require('firebase-tools/lib/emulator/auth/server.js')

@@ -3,9 +3,9 @@ name: Build Android
 on:
   push:
     branches: [main]
-    paths: ['android/**', '!android/e2e/**', 'shared/schema.graphql', 'ios/Shiori/**/*.graphql', 'scripts/check-android-components.ts', '.github/workflows/build-android.yml']
+    paths: ['android/**', '!android/e2e/**', 'shared/schema.graphql', 'ios/Boukin/**/*.graphql', 'scripts/check-android-components.ts', '.github/workflows/build-android.yml']
   pull_request:
-    paths: ['android/**', '!android/e2e/**', 'shared/schema.graphql', 'ios/Shiori/**/*.graphql', 'scripts/check-android-components.ts', '.github/workflows/build-android.yml']
+    paths: ['android/**', '!android/e2e/**', 'shared/schema.graphql', 'ios/Boukin/**/*.graphql', 'scripts/check-android-components.ts', '.github/workflows/build-android.yml']
   # A fresh test APK on demand, for the nightly E2E run (android/e2e/README.md).
   workflow_dispatch:
 
@@ -43,7 +43,7 @@ jobs:
       - name: Sign in like a real install (main only)
         id: e2e
         # The nightly E2E run on the test Pixel (android/e2e/) installs the e2e build (application
-        # id <package>.e2e, beside the owner's own Shiori) and signs a test account in with Google
+        # id <package>.e2e, beside the owner's own Boukin) and signs a test account in with Google
         # against production: it needs that Firebase app's config, the web client id and the
         # debug key whose SHA-1 Firebase trusts (repository variable ANDROID_CERT_SHA1), in place
         # of the runner's throwaway one. Pull requests skip it.
@@ -68,7 +68,7 @@ jobs:
         # assembly run in parallel inside one daemon (docs/android-guide.md#lint).
         working-directory: android
         env:
-          SHIORI_GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
+          BOUKIN_GOOGLE_WEB_CLIENT_ID: ${{ secrets.ANDROID_GOOGLE_WEB_CLIENT_ID }}
           E2E_READY: ${{ steps.e2e.outputs.ready }}
         run: |
           set -euo pipefail
@@ -85,7 +85,7 @@ jobs:
         if: steps.e2e.outputs.ready == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: shiori-e2e-apk
+          name: boukin-e2e-apk
           path: android/app/build/outputs/apk/e2e/app-e2e.apk
           retention-days: 7
           if-no-files-found: error

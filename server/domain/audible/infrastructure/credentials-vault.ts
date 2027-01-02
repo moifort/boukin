@@ -7,8 +7,8 @@ import { credentialsVault } from '~/system/secret-box'
 /** Turns the Amazon device credentials into something safe to store, and back.
  *
  *  A refresh token plus a device private key is a standing grant on somebody's
- *  Amazon account — the one secret Shiori holds that is dangerous away from
- *  Shiori. It is therefore sealed with a key kept in Secret Manager, so a
+ *  Amazon account — the one secret Boukin holds that is dangerous away from
+ *  Boukin. It is therefore sealed with a key kept in Secret Manager, so a
  *  Firestore export on its own is inert. */
 const vault = credentialsVault<AudibleCredentials, SealedCredentialsValue>({
   integration: 'Audible',

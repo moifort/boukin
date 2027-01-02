@@ -5,8 +5,8 @@ import { createLogger } from '~/system/logger'
 const logger = createLogger('appstore-connect')
 
 export namespace AppStoreConnect {
-  // Shiori's record on App Store Connect, whose TestFlight testers a sign-in is checked against.
-  const SHIORI_APP_ID = '6811938144'
+  // Boukin's record on App Store Connect, whose TestFlight testers a sign-in is checked against.
+  const BOUKIN_APP_ID = '6811938144'
 
   // How long the whole tester listing may take: a request of an account without a
   // subscription waits on it, so a hanging App Store Connect must not hang the app.
@@ -26,7 +26,7 @@ export namespace AppStoreConnect {
     const signal = AbortSignal.timeout(timeoutMs)
     const emails: string[] = []
     let next: string | undefined =
-      `https://api.appstoreconnect.apple.com/v1/betaTesters?filter[apps]=${SHIORI_APP_ID}` +
+      `https://api.appstoreconnect.apple.com/v1/betaTesters?filter[apps]=${BOUKIN_APP_ID}` +
       '&fields[betaTesters]=email&limit=200'
     while (next) {
       const response = await fetch(next, { headers: { authorization: `Bearer ${jwt}` }, signal })

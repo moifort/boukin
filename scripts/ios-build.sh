@@ -25,7 +25,7 @@ case "$kind" in
     arguments=(-configuration Debug -destination 'generic/platform=iOS' -allowProvisioningUpdates)
     products="Debug-iphoneos" ;;
   sim)
-    simulator=$(ios_simulator_id) || { echo "error: no simulator named ${SHIORI_SIMULATOR:-iPhone 17}" >&2; exit 2; }
+    simulator=$(ios_simulator_id) || { echo "error: no simulator named ${BOUKIN_SIMULATOR:-iPhone 17}" >&2; exit 2; }
     arguments=(-configuration Debug -destination "id=$simulator")
     products="Debug-iphonesimulator" ;;
   release)
@@ -47,4 +47,4 @@ fi
 # The main checkout's DerivedData is only known once Xcode made it.
 [ -n "$IOS_DERIVED_DATA" ] || { ios_lib_init; }
 echo "✓ $kind build in $((SECONDS - start - IOS_SLOT_WAITED)) s, ${IOS_SLOT_WAITED} s waiting for the slot"
-echo "$IOS_DERIVED_DATA/Build/Products/$products/Shiori.app"
+echo "$IOS_DERIVED_DATA/Build/Products/$products/Boukin.app"

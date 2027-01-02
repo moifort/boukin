@@ -7,7 +7,7 @@ extension WidgetShelf {
         #if WIDGET_EXTENSION
         let bundle = Bundle.main
         #else
-        let bundle = Bundle.main.builtInPlugInsURL.flatMap { Bundle(url: $0.appending(path: "ShioriWidgets.appex")) }
+        let bundle = Bundle.main.builtInPlugInsURL.flatMap { Bundle(url: $0.appending(path: "BoukinWidgets.appex")) }
             ?? Bundle.main
         #endif
         var calendar = Calendar(identifier: .gregorian)

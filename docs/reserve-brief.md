@@ -1,7 +1,7 @@
 # The standby brief
 
 What a standby session (`B1`, `B2`…) reads. The parent sends one line, « You are standby BN of
-Shiori: read `docs/reserve-brief.md` and wait », when it starts or recycles it. The rules
+Boukin: read `docs/reserve-brief.md` and wait », when it starts or recycles it. The rules
 behind it are the Workflow of [CLAUDE.md](../CLAUDE.md#workflow) and [board.md](board.md).
 
 **Do nothing now.** Answer in one line that you are waiting, then wait for a mission sent by the

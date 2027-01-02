@@ -1,7 +1,7 @@
 resource "google_firebase_apple_app" "ios" {
   provider     = google-beta
   project      = google_project.this.project_id
-  display_name = "Shiori iOS"
+  display_name = "Boukin iOS"
   bundle_id    = var.ios_bundle_id
   team_id      = var.apple_team_id
 
@@ -15,7 +15,7 @@ data "google_firebase_apple_app_config" "ios" {
 }
 
 resource "local_file" "google_service_info_plist" {
-  filename        = "${path.root}/../ios/Shiori/GoogleService-Info.plist"
+  filename        = "${path.root}/../ios/Boukin/GoogleService-Info.plist"
   content_base64  = data.google_firebase_apple_app_config.ios.config_file_contents
   file_permission = "0644"
 }

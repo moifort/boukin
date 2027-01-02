@@ -27,7 +27,7 @@ if (!email || !emulator) throw new Error('usage: e2e-check.ts <email>, inside sc
 
 const server = `http://127.0.0.1:${process.env.E2E_NITRO_PORT || '3000'}/graphql`
 
-const files = ['ios/Shiori/**/*.graphql', 'android/app/src/main/graphql/**/*.graphql'].flatMap(
+const files = ['ios/Boukin/**/*.graphql', 'android/app/src/main/graphql/**/*.graphql'].flatMap(
   (pattern) => [...new Bun.Glob(pattern).scanSync('.')],
 )
 const definitions = files.flatMap((file) => [...parse(readFileSync(file, 'utf8')).definitions])

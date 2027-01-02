@@ -1,5 +1,5 @@
-project_id         = "shiori-prod"
-project_name       = "Shiori"
+project_id         = "shiori-polyforms"
+project_name       = "Boukin"
 org_id             = "123456789012"          # OR set folder_id instead
 billing_account_id = "AAAA-BBBB-CCCC-DDDD"
 region             = "europe-west3"

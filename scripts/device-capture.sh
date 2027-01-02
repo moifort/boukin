@@ -35,7 +35,7 @@
 # checkout, shared by every worktree. A dead owner's lock is taken over.
 #
 # Environment:
-#   SHIORI_DEVICE   device name or id (default: TiPhone junior)
+#   BOUKIN_DEVICE   device name or id (default: TiPhone junior)
 #   SETTLE          seconds between launch and capture (default: 5; --batch waits
 #                   instead for two captures in a row to agree)
 #   SETTLE_NEXT     --batch: seconds between a link and its first capture (default: 1)
@@ -132,11 +132,11 @@ cd "$(dirname "$0")/.."
 . scripts/ios-lib.sh
 ios_lib_init
 
-DEVICE="${SHIORI_DEVICE:-TiPhone junior}"
+DEVICE="${BOUKIN_DEVICE:-TiPhone junior}"
 BUNDLE_ID="com.polyforms.shiori.app"
 SETTLE="${SETTLE:-5}"
 DERIVED_DATA="$IOS_DERIVED_DATA"
-APP="$DERIVED_DATA/Build/Products/Debug-iphoneos/Shiori.app"
+APP="$DERIVED_DATA/Build/Products/Debug-iphoneos/Boukin.app"
 COVERS_ON_DEVICE="Library/Caches/showcase-covers"
 
 step() {
@@ -222,7 +222,7 @@ fi
 # A worktree without the gitignored Firebase config builds an app that dies at
 # launch: never put that on the reader's phone.
 if [ ! -f "$APP/GoogleService-Info.plist" ]; then
-  echo "error: the build has no GoogleService-Info.plist (copy ios/Shiori/GoogleService-Info.plist" >&2
+  echo "error: the build has no GoogleService-Info.plist (copy ios/Boukin/GoogleService-Info.plist" >&2
   echo "       from the main checkout, then build again); nothing installed." >&2
   exit 1
 fi
@@ -231,7 +231,7 @@ fi
 # every worktree: another session's install replaces it, and this run installs
 # its own build again rather than capturing theirs.
 stamp="$MAIN_CHECKOUT/build/ios-device.installed"
-digest="$WORKTREE $(shasum -a 256 "$APP/Shiori" "$APP/Info.plist" | shasum -a 256 | cut -c1-16)"
+digest="$WORKTREE $(shasum -a 256 "$APP/Boukin" "$APP/Info.plist" | shasum -a 256 | cut -c1-16)"
 if [ "$(cat "$stamp" 2>/dev/null)" != "$digest" ]; then
   step "Installing (keeps the account and its data)"
   t=$(date +%s)

@@ -1,0 +1,114 @@
+package com.polyforms.boukin.features.narrators
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.polyforms.boukin.features.authors.PersonCorrection
+import com.polyforms.boukin.features.authors.PortraitChoice
+import com.polyforms.boukin.shared.ApiError
+import com.polyforms.boukin.shared.DataChanges
+import com.polyforms.boukin.shared.L
+import com.polyforms.boukin.shared.SnapshotCache
+import com.polyforms.boukin.shared.isCancellation
+import com.polyforms.boukin.shared.reportError
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** A narrator's page: the recordings the reader holds of them, the heart, corrections. */
+class NarratorViewModel(
+    val key: String,
+    val name: String,
+    private val client: NarratorsClient,
+    private val scope: CoroutineScope,
+    caching: Boolean = true,
+    /** Where a face the first lookup found is announced. */
+    private val announcePortrait: (String?) -> Unit = DataChanges::portraitFound,
+) {
+    private val cache = if (caching) SnapshotCache("narrator-$key", 2, NarratorPage.serializer()) else null
+
+    var page by mutableStateOf(cache?.read())
+        private set
+    var isLoading by mutableStateOf(true)
+        private set
+    var errorMessage by mutableStateOf<String?>(null)
+    var isCataloguing by mutableStateOf(false)
+        private set
+    var portraitChoices by mutableStateOf<List<PortraitChoice>?>(null)
+        private set
+    var portraitChoicesFailed by mutableStateOf<String?>(null)
+        private set
+
+    val isFavorite: Boolean get() = page?.favorite ?: false
+
+    private fun keep(fresh: NarratorPage?) {
+        page = fresh
+        val cache = cache ?: return
+        if (fresh != null) scope.launch(Dispatchers.IO) { cache.write(fresh) }
+    }
+
+    suspend fun load() {
+        isLoading = true
+        try {
+            val fresh = client.page(key, name)
+            keep(fresh)
+            if (fresh == null) errorMessage = null
+        } catch (error: Exception) {
+            if (isCancellation(error)) return
+            if (page == null) errorMessage = reportError(error) else reportError(error)
+        } finally {
+            isLoading = false
+        }
+    }
+
+    suspend fun buildCatalogueIfAwaiting() {
+        if (page?.isAwaitingCatalogue != true || isCataloguing) return
+        isCataloguing = true
+        try {
+            // The server read the heart before the search: one given or taken back since is the page's.
+            val built = client.catalogue(key, name) ?: return
+            keep(built.copy(favorite = isFavorite))
+            announcePortrait(built.portraitURL)
+        } catch (error: Exception) {
+            if (!isCancellation(error)) reportError(error)
+        } finally {
+            isCataloguing = false
+        }
+    }
+
+    suspend fun toggleFavorite() {
+        val current = page ?: return
+        val wanted = !current.favorite
+        page = current.copy(favorite = wanted)
+        try {
+            val kept = client.setFavorite(key, wanted)
+            page = page?.copy(favorite = kept)
+        } catch (error: Exception) {
+            page = page?.copy(favorite = !wanted)
+            if (!isCancellation(error)) errorMessage = reportError(error)
+        }
+    }
+
+    suspend fun correct(correction: PersonCorrection): String? = try {
+        client.correct(key, correction)?.let { keep(it) }
+        null
+    } catch (error: ApiError) {
+        if (error.domainCode == "PORTRAIT_NOT_AN_IMAGE") {
+            L("Cette adresse mène à une page, pas à une image. Ouvrez la photo seule, puis copiez son adresse.")
+        } else {
+            reportError(error)
+        }
+    } catch (error: Exception) {
+        reportError(error)
+    }
+
+    suspend fun loadPortraitChoices() {
+        portraitChoices = null
+        portraitChoicesFailed = null
+        try {
+            portraitChoices = client.portraitChoices(key)
+        } catch (error: Exception) {
+            if (!isCancellation(error)) portraitChoicesFailed = reportError(error)
+        }
+    }
+}

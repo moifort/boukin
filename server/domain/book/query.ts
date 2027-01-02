@@ -70,7 +70,7 @@ export namespace BookQuery {
   /** Every image address the libraries hold, for the copies kept of them. */
   export const coversKept = (): Promise<CoverUrl[]> => repository.findCoverUrls()
 
-  /** The titles of one library the reader deleted from Shiori, which its sync
+  /** The titles of one library the reader deleted from Boukin, which its sync
    *  leaves out until it has news of them. */
   export const syncRemovals = (userId: UserId, source: SyncSource): Promise<SyncedBookRemoval[]> =>
     repository.findSyncRemovals(userId, source)

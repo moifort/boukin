@@ -14,8 +14,8 @@ ios_lib_init() {
   WORKTREE="$(git rev-parse --show-toplevel)"
   MAIN_CHECKOUT="$(cd "$(git -C "$WORKTREE" rev-parse --git-common-dir)/.." && pwd)"
   export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-  IOS_PROJECT="ios/Shiori.xcodeproj"
-  IOS_SCHEME="Shiori"
+  IOS_PROJECT="ios/Boukin.xcodeproj"
+  IOS_SCHEME="Boukin"
 
   # Xcode's own DerivedData for the main checkout, a fixed build/dd per slot, with the main
   # checkout's packages. Never a fresh path, never /tmp.
@@ -74,7 +74,7 @@ ios_lib_init() {
 # The one simulator every session shares, by its id: a name alone also matches other runtimes,
 # and "generic/platform=iOS Simulator" compiles x86_64 as well, twice the work.
 ios_simulator_id() {
-  local name="${SHIORI_SIMULATOR:-iPhone 17}"
+  local name="${BOUKIN_SIMULATOR:-iPhone 17}"
   xcrun simctl list devices available -j | NAME="$name" python3 -c '
 import json, os, sys
 for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
@@ -86,7 +86,7 @@ sys.exit(1)'
 
 # The iPhone as xcodebuild names it (its hardware udid), empty when it is not reachable.
 ios_device_udid() {
-  local name="${SHIORI_DEVICE:-TiPhone junior}" json
+  local name="${BOUKIN_DEVICE:-TiPhone junior}" json
   json=$(mktemp)
   xcrun devicectl list devices -q -j "$json" >/dev/null 2>&1 || true
   NAME="$name" python3 - "$json" <<'PY'
@@ -117,11 +117,11 @@ ios_copy_untracked() {
   [ "$WORKTREE" = "$MAIN_CHECKOUT" ] && return 0
   local file
   for file in \
-    ios/Shiori/GoogleService-Info.plist \
-    ios/Shiori/Shared/Secrets.swift \
-    ios/Shiori/Shared/E2ESecrets.swift \
-    ios/ShioriUITests/Support/TestSecrets.swift \
-    ios/Shiori.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; do
+    ios/Boukin/GoogleService-Info.plist \
+    ios/Boukin/Shared/Secrets.swift \
+    ios/Boukin/Shared/E2ESecrets.swift \
+    ios/BoukinUITests/Support/TestSecrets.swift \
+    ios/Boukin.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; do
     [ -f "$MAIN_CHECKOUT/$file" ] || continue
     if ! cmp -s "$MAIN_CHECKOUT/$file" "$WORKTREE/$file"; then
       mkdir -p "$(dirname "$WORKTREE/$file")"
@@ -137,14 +137,14 @@ ios_copy_untracked() {
 # 2026-12-11. A time derived from the content leaves an unchanged file alone.
 ios_generate_graphql() {
   local cli="${APOLLO_IOS_CLI:-$HOME/.cache/apollo-cli/apollo-ios-cli}"
-  local out="$WORKTREE/ios/Shiori/Generated/GraphQL"
+  local out="$WORKTREE/ios/Boukin/Generated/GraphQL"
   local stamp="$out/.inputs"
   local inputs
   inputs=$(cd "$WORKTREE" && {
     cat ios/apollo-codegen-config.json shared/schema.graphql
-    find ios/Shiori/Features -path '*/GraphQL/*.graphql' -print0 | sort -z | xargs -0 shasum
+    find ios/Boukin/Features -path '*/GraphQL/*.graphql' -print0 | sort -z | xargs -0 shasum
   } | shasum -a 256 | cut -c1-32)
-  if [ "$(cat "$stamp" 2>/dev/null)" = "$inputs" ] && [ -f "$out/ShioriGraphQL.graphql.swift" ]; then
+  if [ "$(cat "$stamp" 2>/dev/null)" = "$inputs" ] && [ -f "$out/BoukinGraphQL.graphql.swift" ]; then
     return 0
   fi
   [ -x "$cli" ] || { echo "error: no Apollo CLI at $cli (APOLLO_IOS_CLI)" >&2; return 1; }

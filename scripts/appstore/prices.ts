@@ -1,5 +1,5 @@
 /**
- * What Shiori Premium costs, in euros as France sells it; every other storefront gets
+ * What Boukin Premium costs, in euros as France sells it; every other storefront gets
  * Apple's equivalent of that price. The single source for `appstore-setup.ts`, which prices
  * a subscription that has none, and `appstore-prices.ts`, which changes a price already set.
  * Decided 2026-11-25 (docs/freemium-economics.md): 34.99 a year, 4.99 a month, up from

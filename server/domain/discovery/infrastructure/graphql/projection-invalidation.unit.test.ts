@@ -200,12 +200,12 @@ describe('the Découvrir projection after a mutation', () => {
     await answered(
       'mutation { rateBook(id: "1", rating: 5) { id } }',
       userId,
-      'Shiori-E2E/1 (Android 17; com.polyforms.shiori.app.e2e)',
+      'Boukin-E2E/1 (Android 17; com.polyforms.shiori.app.e2e)',
     )
     await answered(
       'mutation { rateBook(id: "2", rating: 4) { id } }',
       userId,
-      'Shiori-E2E/1 (iOS 27.3; com.polyforms.shiori.app)',
+      'Boukin-E2E/1 (iOS 27.3; com.polyforms.shiori.app)',
     )
 
     expect(stamped).toEqual([[userId], [userId]])
@@ -216,7 +216,7 @@ describe('the Découvrir projection after a mutation', () => {
     await answered(
       'mutation { rateBook(id: "1", rating: 5) { id } }',
       userId,
-      'Shiori/2415 CFNetwork/3896.200.61 Darwin/27.2.0',
+      'Boukin/2415 CFNetwork/3896.200.61 Darwin/27.2.0',
     )
 
     expect(stamped).toEqual([[userId]])

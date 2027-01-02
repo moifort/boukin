@@ -6,7 +6,7 @@ variable "project_id" {
 variable "project_name" {
   description = "Human-readable project name shown in the GCP console"
   type        = string
-  default     = "Shiori"
+  default     = "Boukin"
 }
 
 variable "org_id" {

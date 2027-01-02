@@ -11,7 +11,7 @@
 resource "google_service_account" "deploy" {
   project      = google_project.this.project_id
   account_id   = "shiori-deploy"
-  display_name = "Shiori GitHub Actions deploy"
+  display_name = "Boukin GitHub Actions deploy"
 }
 
 # Project-scoped owner: the deploy workflow runs `terraform apply`, which

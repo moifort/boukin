@@ -188,7 +188,7 @@ describe('inviting somebody to share libraries', () => {
 
     const accepted = await as(bob)(
       'mutation Accept($code: String!) { acceptFriendInvitation(code: $code) { userId } }',
-      { code: ` https://shiori.app/invite/${code.toLowerCase()} ` },
+      { code: ` https://boukin.app/invite/${code.toLowerCase()} ` },
     )
 
     expect(accepted.errors).toBeUndefined()

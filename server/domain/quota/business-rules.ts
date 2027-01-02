@@ -4,7 +4,7 @@ import { Count } from '~/domain/shared/primitives'
 import type { Count as CountType, Plan, UserId } from '~/domain/shared/types'
 
 // What an account without Premium gets each calendar month: nothing, since 2026-11-25.
-// Shiori has no free plan: a new reader starts a free trial, which is Premium, and an
+// Boukin has no free plan: a new reader starts a free trial, which is Premium, and an
 // account whose trial or subscription ended is offered one again. Kept as a number
 // because builds on sale read it to draw their gauge, and an empty gauge is what sends
 // them to the offer. Single source of truth — the GraphQL surface and the gate read it.

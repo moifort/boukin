@@ -1,0 +1,159 @@
+package com.polyforms.boukin.features.news
+
+import com.polyforms.boukin.features.authors.AuthorsApi
+import com.polyforms.boukin.features.narrators.NarratorsApi
+import com.polyforms.boukin.features.book.BookAddition
+import com.polyforms.boukin.features.book.BookApi
+import com.polyforms.boukin.features.book.BookDraft
+import com.polyforms.boukin.features.discover.AwardSection
+import com.polyforms.boukin.features.discover.AwardWinner
+import com.polyforms.boukin.features.discover.AwardsApi
+import com.polyforms.boukin.features.discover.AwaitedApi
+import com.polyforms.boukin.features.discover.DismissalReason
+import com.polyforms.boukin.features.discover.ReleaseFormat
+import com.polyforms.boukin.features.discover.Suggestion
+import com.polyforms.boukin.features.discover.SuggestionsApi
+import com.polyforms.boukin.features.friends.CopiedStatus
+import com.polyforms.boukin.features.friends.FriendsApi
+import com.polyforms.boukin.features.wishlist.Wish
+import com.polyforms.boukin.features.wishlist.WishlistApi
+import com.polyforms.boukin.shared.AnalyticsEvent
+import com.polyforms.boukin.shared.BookFormat
+import com.polyforms.boukin.shared.CursorPage
+
+/**
+ * Everything the Actualités tab asks of the server: `live` goes through the domain's APIs and the
+ * existing add-a-book use cases, `preview` answers from the fixtures, and a test builds the one
+ * it needs inline. The writes answer the id of what they made, which a second tap takes back.
+ */
+interface NewsClient {
+    suspend fun popular(): List<com.polyforms.boukin.features.discover.Suggestion> = emptyList()
+    suspend fun dismissPopular(key: String) {}
+    suspend fun reconsiderPopular(key: String) {}
+    suspend fun feed(after: String?, limit: Int): CursorPage<FeedEvent>
+    suspend fun upcoming(): List<UpcomingRelease>
+
+    /** What came out since the start of the year, which "Sorti" draws from. */
+    suspend fun yearReleases(): List<UpcomingRelease>
+    suspend fun narratorNews(): List<NarratorNews>
+
+    /** A friend's book onto the pile or among the books read; answers the new book's id. */
+    suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean): String
+
+    /** A friend's book onto the wish list; answers the wish's id. */
+    suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat): String
+
+    /** The friend's book's edition awaited in the app's language; answers the edition's id. */
+    suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat): String
+    suspend fun addReleased(draft: BookDraft): String
+    suspend fun wishReleased(draft: BookDraft): String
+    suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin): String
+
+    /** The prizes' winners in print. */
+    suspend fun awards(): List<AwardSection> = emptyList()
+
+    /** What Goodreads' readers voted for, asked alone when the opening fails. */
+    suspend fun readersChoice(): List<AwardWinner> = emptyList()
+
+    /** The month's discoveries already chosen: read, never asked for. */
+    suspend fun discoveries(): List<Suggestion> = emptyList()
+
+    /**
+     * The first page and every section beside it in one request. Null, or a field in error, and
+     * each section is asked alone.
+     */
+    val opening: (suspend (limit: Int) -> NewsOpening)? get() = null
+
+    /** What the friends liked, asked alone when the opening fails. */
+    suspend fun friendsLiked(): List<FeedEvent> = emptyList()
+
+    /** Whom to heart, asked alone when the opening fails. */
+    suspend fun missingFavorites(): MissingFavorites = MissingFavorites()
+
+    /** The heart of an author or a narrator, given or taken back. */
+    suspend fun heart(person: PersonToHeart, isHearted: Boolean) {}
+
+    /** What the wish list rail shows, asked alone when the opening fails. */
+    suspend fun wishlistReleases(): List<UpcomingRelease> = emptyList()
+
+    /** A discovery or a prize onto the wish list. */
+    suspend fun wishDiscovery(draft: BookDraft, origin: Wish.Origin): String = ""
+
+    /** A wish taken back, from a second tap on the wished "Envies". */
+    suspend fun removeWish(wishId: String) {}
+
+    /** An awaited edition of the wish list's rail no longer awaited. */
+    suspend fun stopAwaiting(editionId: String) {}
+
+    /** "Pas intéressé" on the month's discovery. */
+    suspend fun dismissSuggestion(id: String) {}
+
+    /** "Pas intéressé" on a prize's winner. */
+    suspend fun dismissWinner(key: String) {}
+
+    /** The eye pressed again on a discovery, in time. */
+    suspend fun reconsiderSuggestion(id: String) {}
+    suspend fun reconsiderWinner(key: String) {}
+
+    /** A book taken from a card, its "À lire" or "Lu" capsule pressed. */
+    suspend fun deleteBook(id: String) {}
+
+    companion object {
+        val live: NewsClient = object : NewsClient {
+            override suspend fun popular() = com.polyforms.boukin.features.discover.AcclaimedApi.books()
+            override suspend fun dismissPopular(key: String) = com.polyforms.boukin.features.discover.AcclaimedApi.dismiss(key)
+            override suspend fun reconsiderPopular(key: String) = com.polyforms.boukin.features.discover.AcclaimedApi.reconsider(key)
+            override suspend fun feed(after: String?, limit: Int) = NewsApi.feed(after, limit)
+            override suspend fun upcoming() = NewsApi.upcoming()
+            override suspend fun yearReleases() = NewsApi.yearReleases()
+            override suspend fun narratorNews() = NewsApi.narratorNews()
+            override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) =
+                FriendsApi.addBook(friendId, bookId, status, format, hidden)
+            override suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = WishlistApi.wish(friendId, bookId, format).id
+            override suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat) =
+                AwaitedApi.awaitEdition(friendId, bookId, format).id
+            override suspend fun addReleased(draft: BookDraft) = BookAddition.add(draft, source = AnalyticsEvent.BookSource.DISCOVER).id
+            override suspend fun wishReleased(draft: BookDraft) = WishlistApi.wish(draft, Wish.Origin.DISCOVERY).id
+            override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = AwaitedApi.awaitScanned(draft, format, origin).id
+            override suspend fun readersChoice() = AwardsApi.readersChoice(ReleaseFormat.BOOK)
+            override suspend fun awards() = AwardsApi.sections(ReleaseFormat.BOOK)
+            override suspend fun discoveries() = SuggestionsApi.monthly(ReleaseFormat.BOOK, lookUp = false).suggestions
+            override val opening: (suspend (Int) -> NewsOpening) = { NewsApi.opening(it) }
+            override suspend fun friendsLiked() = NewsApi.friendsLiked()
+            override suspend fun missingFavorites() = NewsApi.missingFavorites()
+            override suspend fun heart(person: PersonToHeart, isHearted: Boolean) {
+                when (person.kind) {
+                    PersonToHeart.Kind.AUTHOR -> AuthorsApi.setFavorite(person.key, isHearted)
+                    PersonToHeart.Kind.NARRATOR -> NarratorsApi.setFavorite(person.key, isHearted)
+                }
+            }
+            override suspend fun wishlistReleases() = NewsApi.wishlistReleases()
+            override suspend fun wishDiscovery(draft: BookDraft, origin: Wish.Origin) = WishlistApi.wish(draft, origin).id
+            override suspend fun removeWish(wishId: String) = WishlistApi.remove(wishId)
+            override suspend fun stopAwaiting(editionId: String) = AwaitedApi.stop(editionId)
+            override suspend fun dismissSuggestion(id: String) = SuggestionsApi.dismiss(id, DismissalReason.NOT_INTERESTED)
+            override suspend fun dismissWinner(key: String) = AwardsApi.dismiss(key)
+            override suspend fun reconsiderSuggestion(id: String) = SuggestionsApi.reconsider(id)
+            override suspend fun reconsiderWinner(key: String) = AwardsApi.reconsider(key)
+            override suspend fun deleteBook(id: String) = BookApi.delete(id)
+        }
+
+        val preview: NewsClient = object : NewsClient {
+            override suspend fun feed(after: String?, limit: Int) = CursorPage(NewsFixtures.events, false, null)
+            override suspend fun upcoming() = NewsFixtures.upcoming
+            override suspend fun yearReleases() = NewsFixtures.released
+            override suspend fun narratorNews() = listOf(NewsFixtures.narrator)
+            override suspend fun addFriendBook(friendId: String, bookId: String, status: CopiedStatus, format: BookFormat, hidden: Boolean) = "preview-book"
+            override suspend fun wishFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "preview-wish"
+            override suspend fun awaitFriendBook(friendId: String, bookId: String, format: ReleaseFormat) = "preview-edition"
+            override suspend fun addReleased(draft: BookDraft) = "preview-book"
+            override suspend fun wishReleased(draft: BookDraft) = "preview-wish"
+            override suspend fun awaitReleased(draft: BookDraft, format: ReleaseFormat, origin: Wish.Origin) = "preview-edition"
+            override suspend fun awards() = NewsFixtures.awards
+            override suspend fun readersChoice() = NewsFixtures.readersChoice
+            override suspend fun discoveries() = NewsFixtures.suggestions
+            override suspend fun friendsLiked() = NewsFixtures.liked
+            override suspend fun wishlistReleases() = NewsFixtures.wishlist
+        }
+    }
+}

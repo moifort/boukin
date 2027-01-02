@@ -6,7 +6,7 @@ import java.io.File;
 
 /**
  * The launcher icons drawn from the iOS app icon: `java android/scripts/LauncherIcons.java
- * ios/Shiori/Assets.xcassets/AppIcon.appiconset/AppIcon.png android/app/src/main/res`. The
+ * ios/Boukin/Assets.xcassets/AppIcon.appiconset/AppIcon.png android/app/src/main/res`. The
  * adaptive background extends the icon's edges so the mask never crops the book.
  */
 public class LauncherIcons {

@@ -28,8 +28,9 @@ Propose reusable improvements with evidence, scope, risks and a check in the fin
 Boukin turns a photo of a book cover into a catalogued, rated, annotated
 record, and groups a library into series. It is built on the Vinarium stack: everything
 structural is transposed from `../vinarium` rather than invented. Shiori (栞, "bookmark"), its first
-name, stays in the identifiers that cannot change: bundle id, GCP project, API host, URL scheme,
-Firestore, Sentry projects, Xcode targets and module names.
+name, stays only where the stores, Google Cloud or an installed app know it: bundle id, app group,
+signing profiles, GCP project, service accounts, API host, URL scheme, preferences kept on the phone.
+The code, the Sentry projects and the names shown in the consoles say Boukin.
 
 | Guide | What it holds |
 |---|---|

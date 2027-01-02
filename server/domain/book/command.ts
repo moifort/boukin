@@ -568,7 +568,7 @@ export namespace BookCommand {
    *
    *  Its own command rather than a field of `BookEdit`: the reader never types
    *  a position, and the only things that move it are the sync reading the
-   *  player's own and Shiori's player saving one. `status`, from the player,
+   *  player's own and Boukin's player saving one. `status`, from the player,
    *  moves the book with it, its reading dates stamped as any move does. */
   export const recordListening = (
     userId: UserId,

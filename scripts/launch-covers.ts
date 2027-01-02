@@ -4,7 +4,7 @@
  * reader's covers are recent editions, bright and drawn, and set the tone: an
  * old binding or a plain type cover sinks into the background.
  * Downloads each cover, shrinks it to the size the opening draws, and writes it
- * to `ios/Shiori/LaunchCovers/`, replacing whatever was there. The app picks up
+ * to `ios/Boukin/LaunchCovers/`, replacing whatever was there. The app picks up
  * every `launch-cover-*.jpg` it ships with, and gives every row of the opening
  * covers of its own, so the set wants forty or more.
  *
@@ -131,7 +131,7 @@ if (!reader) {
 /** Twice the height the opening draws a cover at, for a 2× screen and a
  *  3× one that does not mind: the covers move, nobody reads their type. */
 const HEIGHT_PX = 300
-const target = join(import.meta.dir, '../ios/Shiori/LaunchCovers')
+const target = join(import.meta.dir, '../ios/Boukin/LaunchCovers')
 
 const { db } = await import('~/system/firebase')
 const { getAuth } = await import('firebase-admin/auth')
@@ -189,7 +189,7 @@ for (const { title, url } of [...own, ...classics]) {
   process.stdout.write(`${String(written).padStart(2, '0')}  ${title}\n`)
 }
 
-process.stdout.write(`\n${written} covers in ios/Shiori/LaunchCovers\n`)
+process.stdout.write(`\n${written} covers in ios/Boukin/LaunchCovers\n`)
 
 /** Titles compared the way a reader would: case and apostrophe style aside. */
 function same(a: string, b: string): boolean {

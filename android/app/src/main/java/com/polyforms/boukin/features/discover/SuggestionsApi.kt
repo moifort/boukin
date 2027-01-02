@@ -1,0 +1,275 @@
+package com.polyforms.boukin.features.discover
+
+import com.polyforms.boukin.features.friends.takenAs
+import com.apollographql.apollo.api.Optional
+import com.polyforms.boukin.features.book.BookDraft
+import com.polyforms.boukin.graphql.DismissSuggestionMutation
+import com.polyforms.boukin.graphql.MonthlyDiscoveriesQuery
+import com.polyforms.boukin.graphql.ReconsiderSuggestionMutation
+import com.polyforms.boukin.graphql.fragment.SuggestionFields
+import com.polyforms.boukin.graphql.type.DiscoveriesStatus
+import com.polyforms.boukin.graphql.type.SuggestionKind
+import com.polyforms.boukin.graphql.type.DismissalReason as GDismissal
+import com.polyforms.boukin.shared.Book
+import com.polyforms.boukin.shared.BookFormat
+import com.polyforms.boukin.shared.BookLanguage
+import com.polyforms.boukin.shared.GraphQLClient
+import com.polyforms.boukin.shared.L
+import com.polyforms.boukin.shared.ReadingStatus
+import com.polyforms.boukin.shared.ReleaseDateText
+import com.polyforms.boukin.shared.Showcase
+import com.polyforms.boukin.features.authors.AuthorWork
+import com.polyforms.boukin.features.authors.WorkPeople
+import com.polyforms.boukin.shared.SystemTint
+import com.polyforms.boukin.shared.asDomain
+import kotlinx.serialization.Serializable
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneOffset
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** A book of the reader's a suggestion leans on. */
+@Serializable
+data class SuggestionReference(
+    val bookId: String,
+    val seriesId: String?,
+    val title: String,
+    val favorite: Boolean,
+    val rating: Double?,
+    val viaSeries: Boolean,
+    val coverURL: String? = null,
+    val citesSaga: Boolean = false,
+) {
+    val id: String get() = bookId
+    val cover: Book get() = Book(id = bookId, title = title, authors = emptyList(), coverURL = coverURL, status = ReadingStatus.READ)
+}
+
+enum class DismissalReason { NOT_INTERESTED, DISLIKED }
+
+@Serializable
+data class Suggestion(
+    override val id: String,
+    override val format: ReleaseFormat,
+    /** Why, in one sentence citing a book of the reader's. */
+    val reason: String,
+    /** "comme Gagner la guerre". */
+    val short: String,
+    val references: List<SuggestionReference>,
+    override val awaitableFormats: List<ReleaseFormat>,
+    override val awaitedEditionId: String?,
+    /** What the model named it, for a drawn story; a book otherwise. */
+    val drawnFormat: BookFormat? = null,
+    /** Its edition as every list and its page draw it. */
+    val release: Release,
+    /** The formats it may be wished for in, as the server sent them: absent from a snapshot saved before the field existed. */
+    val wishable: List<ReleaseFormat>? = null,
+    val chartKey: String? = null,
+    val chartRating: com.polyforms.boukin.shared.CommunityRating? = null,
+) : Discovery {
+    override val wishableFormats: List<ReleaseFormat> get() = wishable ?: listOf(ReleaseFormat.BOOK)
+
+    /** A popular book as the page Découvrir opens it on takes it, with the people its list already names. */
+    val work: AuthorWork
+        get() = AuthorWork(
+            title, release.firstPublishedIn, coverURL, release.language, release.series, authors.firstOrNull(), format,
+            people = WorkPeople(authors, release.authorKeys, release.narrators, release.narratorKeys),
+        )
+
+    /** A drawn story is taken as what it is, a manga as a manga, and has no recording to take. */
+    override val takenFormats: List<BookFormat> get() = (drawnFormat ?: BookFormat.BOOK).takenAs
+
+    /** A suggestion known only by what a fixture says of it: nothing described yet. */
+    constructor(
+        id: String,
+        format: ReleaseFormat,
+        title: String,
+        originalTitle: String,
+        originalLanguage: BookLanguage?,
+        authors: List<String>,
+        reason: String,
+        short: String,
+        references: List<SuggestionReference>,
+        state: AwaitedState,
+        watched: Boolean,
+        date: String?,
+        coverURL: String?,
+        storeURL: String?,
+        awaitableFormats: List<ReleaseFormat>,
+        awaitedEditionId: String?,
+        drawnFormat: BookFormat? = null,
+    ) : this(
+        id,
+        format,
+        reason,
+        short,
+        references,
+        awaitableFormats,
+        awaitedEditionId,
+        drawnFormat,
+        Release.listed(
+            key = id,
+            title = title,
+            originalTitle = originalTitle,
+            authors = authors,
+            releaseFormat = format,
+            format = if (format == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else drawnFormat ?: BookFormat.BOOK,
+            originalLanguage = originalLanguage,
+            state = state,
+            watched = watched,
+            date = date,
+            coverURL = coverURL,
+            storeURL = storeURL,
+        ),
+    )
+
+    /** Its title in the app's language: the edition's once found, else the model's. */
+    val title: String get() = release.title
+    val originalTitle: String get() = release.originalTitle
+    val originalLanguage: BookLanguage? get() = release.originalLanguage
+    val authors: List<String> get() = release.authors
+    val state: AwaitedState get() = release.state
+    val watched: Boolean get() = release.watched
+    val date: String? get() = release.date
+    val coverURL: String? get() = release.coverURL
+    val storeURL: String? get() = release.storeURL
+
+    val leadReference: SuggestionReference? get() = references.firstOrNull()
+
+    /** Drawn as the Books tab draws a book: on its tile and on its page alike. */
+    val cover: Book get() = release.book("suggestion-$id").copy(communityRating = chartRating)
+
+    val draft: BookDraft get() = if (chartKey != null) BookDraft(
+        title = title, authors = authors, format = release.format,
+        media = if (format == ReleaseFormat.AUDIOBOOK) emptyList() else listOf(com.polyforms.boukin.shared.BookMedium.PRINT),
+        language = release.language, genre = release.genre, isbn13 = release.isbn13, coverURL = coverURL,
+    ) else BookDraft(title = originalTitle, authors = authors, format = drawnFormat ?: BookFormat.BOOK, language = originalLanguage)
+
+    /** What awaiting it sends: the cover shown stands until its edition is found. */
+    val awaitedDraft: BookDraft get() = draft.copy(coverURL = coverURL)
+
+    val stateLine: String
+        get() = when (state) {
+            AwaitedState.AVAILABLE -> L("Disponible")
+            AwaitedState.ANNOUNCED -> date?.let(ReleaseDateText::coming) ?: L("Annoncé, sans date")
+            AwaitedState.UNANNOUNCED -> if (format == ReleaseFormat.AUDIOBOOK) L("Pas encore en audio") else L("Non traduit")
+        }
+
+    val stateTint: SystemTint
+        get() = when (state) {
+            AwaitedState.AVAILABLE -> SystemTint.GREEN
+            AwaitedState.ANNOUNCED -> SystemTint.ORANGE
+            AwaitedState.UNANNOUNCED -> SystemTint.GRAY
+        }
+}
+
+/** The month's discoveries Claude chose for the reader. */
+@Serializable
+data class MonthlyDiscoveries(
+    val month: String,
+    val status: Status = Status.READY,
+    val suggestions: List<Suggestion>,
+    val needsRatings: Boolean = false,
+    /** How many books the library still lacks for a selection to be made, out of how many it takes: 0 once it holds enough. */
+    val booksNeeded: Int = 0,
+    val booksRequired: Int = 0,
+) {
+    enum class Status { READY, SEARCHING, NONE }
+
+    val title: String get() = title(month)
+
+    val nextLine: String get() = L("Plus de découvertes ce mois-ci : prochaines en %@.", monthName(month(after = month)))
+
+    companion object {
+        private fun monthName(month: String, locale: Locale = Locale.getDefault()): String =
+            runCatching { YearMonth.parse(month).month.getDisplayName(TextStyle.FULL_STANDALONE, locale) }.getOrDefault(month)
+
+        private fun elided(name: String) = name.lowercase().firstOrNull()?.let { it in "aeiouyéèh" } ?: false
+
+        fun title(month: String): String {
+            val name = monthName(month)
+            return if (elided(name)) L("Les découvertes d’%@", name) else L("Les découvertes de %@", name)
+        }
+
+        fun badge(month: String): String {
+            val name = monthName(month)
+            return if (elided(name)) L("Découverte d’%@", name) else L("Découverte de %@", name)
+        }
+
+        fun arrivingTitle(month: String): String {
+            val name = monthName(month)
+            return if (elided(name)) L("Vos livres d’%@ arrivent", name) else L("Vos livres de %@ arrivent", name)
+        }
+
+        fun nextArrivalLine(month: String): String = L("Les prochaines arrivent en %@", monthName(month(after = month)))
+
+        fun month(of: Instant): String {
+            val date = of.atZone(ZoneOffset.UTC)
+            return "%04d-%02d".format(date.year, date.monthValue)
+        }
+
+        fun month(after: String): String = runCatching { YearMonth.parse(after).plusMonths(1).toString() }.getOrDefault(after)
+    }
+}
+
+object SuggestionsApi {
+    suspend fun monthly(format: ReleaseFormat, lookUp: Boolean): MonthlyDiscoveries {
+        if (Showcase.isOn) return MonthlyDiscoveries("2026-10", suggestions = emptyList())
+        val data = GraphQLClient.fetch(MonthlyDiscoveriesQuery(format.graphQL, Optional.present(lookUp))).monthlyDiscoveries.monthlyDiscoveriesFields
+        return MonthlyDiscoveries(
+            month = data.month,
+            status = when (data.status) {
+                DiscoveriesStatus.READY -> MonthlyDiscoveries.Status.READY
+                DiscoveriesStatus.SEARCHING -> MonthlyDiscoveries.Status.SEARCHING
+                else -> MonthlyDiscoveries.Status.NONE
+            },
+            suggestions = data.suggestions.map { it.suggestionFields.asDomain },
+            needsRatings = data.needsRatings,
+            booksNeeded = data.booksNeeded,
+            booksRequired = data.booksRequired,
+        )
+    }
+
+    suspend fun dismiss(id: String, reason: DismissalReason) {
+        if (Showcase.isOn) return
+        val told = if (reason == DismissalReason.DISLIKED) GDismissal.DISLIKED else GDismissal.NOT_INTERESTED
+        GraphQLClient.perform(DismissSuggestionMutation(id, told), changesLibrary = false)
+    }
+
+    suspend fun reconsider(id: String) {
+        if (Showcase.isOn) return
+        GraphQLClient.perform(ReconsiderSuggestionMutation(id), changesLibrary = false)
+    }
+}
+
+val SuggestionFields.asDomain: Suggestion
+    get() = Suggestion(
+        id = id,
+        format = format.asRelease(),
+        reason = reason,
+        short = short,
+        references = references.map { SuggestionReference(it.bookId, it.seriesId, it.title, it.favorite, it.rating, it.viaSeries, it.coverUrl, it.citesSaga) },
+        awaitableFormats = awaitableFormats.mapNotNull(ReleaseFormat::of),
+        awaitedEditionId = awaitedEditionId,
+        drawnFormat = when (kind) {
+            SuggestionKind.BANDE_DESSINEE -> BookFormat.BANDE_DESSINEE
+            SuggestionKind.COMIC -> BookFormat.COMIC
+            SuggestionKind.MANGA -> BookFormat.MANGA
+            else -> null
+        },
+        release = release.releaseFields.asRelease,
+        wishable = wishableFormats.mapNotNull(ReleaseFormat::of),
+    )
+
+/** The suggestion as a book of the reader's shelf, in the edition it was proposed in. */
+fun Suggestion.shelfDraft(status: com.polyforms.boukin.shared.ReadingStatus): BookDraft {
+    val format = if (this.format == ReleaseFormat.AUDIOBOOK) BookFormat.AUDIOBOOK else BookFormat.BOOK
+    return draft.copy(
+        title = title,
+        language = if (chartKey == null) null else release.language,
+        coverURL = coverURL,
+        format = format,
+        media = if (format == BookFormat.AUDIOBOOK) emptyList() else draft.media,
+        status = status,
+    )
+}

@@ -36,7 +36,7 @@ const logger = createLogger('scan')
 
 /** How many books of a shelf have their cover looked up side by side in the
  *  async `shelfCovers` query. Open Library throttles a burst from one client
- *  (SHIORI-NODE-1W); three keeps batches quick without triggering 429s. */
+ *  (BOUKIN-NODE-1W); three keeps batches quick without triggering 429s. */
 const SHELF_COVERS_IN_FLIGHT = 3
 
 /** Maximum books resolved in a single `shelfCovers` batch. */

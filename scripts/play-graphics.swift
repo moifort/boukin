@@ -1,7 +1,7 @@
 // Draws the Google Play store graphics from the iOS app icon: the 512 px icon and the
 // 1024 x 500 feature graphic (the icon on its own midnight blue, the name and a tagline).
 //
-//   swift scripts/play-graphics.swift ios/Shiori/Assets.xcassets/AppIcon.appiconset/AppIcon.png infra/play/graphics
+//   swift scripts/play-graphics.swift ios/Boukin/Assets.xcassets/AppIcon.appiconset/AppIcon.png infra/play/graphics
 import AppKit
 
 let arguments = CommandLine.arguments

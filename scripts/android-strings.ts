@@ -22,7 +22,7 @@ type Catalogue = {
 type Rendering = string | Record<string, string>
 
 const root = join(import.meta.dir, '..')
-const source = join(root, 'ios/Shiori/Localizable.xcstrings')
+const source = join(root, 'ios/Boukin/Localizable.xcstrings')
 const target = join(root, 'android/app/src/main/assets/strings.json')
 
 const renderingOf = (unit: StringUnit | undefined): Rendering | undefined => {

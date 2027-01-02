@@ -1,4 +1,4 @@
-package com.polyforms.shiori
+package com.polyforms.boukin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,43 +13,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.polyforms.shiori.features.book.BookDraft
-import com.polyforms.shiori.features.book.components.pages.BookPage
-import com.polyforms.shiori.features.discover.AwaitedState
-import com.polyforms.shiori.features.discover.Release
-import com.polyforms.shiori.features.discover.ReleaseFormat
-import com.polyforms.shiori.features.discover.SagaReleases
-import com.polyforms.shiori.features.discover.Suggestion
-import com.polyforms.shiori.features.discover.SuggestionReference
-import com.polyforms.shiori.features.discover.book
-import com.polyforms.shiori.features.discover.components.organisms.DiscoveryChoices
-import com.polyforms.shiori.features.discover.components.pages.SuggestionPage
-import com.polyforms.shiori.features.friends.Friend
-import com.polyforms.shiori.features.friends.components.pages.RecommendToFriendContent
-import com.polyforms.shiori.features.home.Dashboard
-import com.polyforms.shiori.features.home.ReadingYear
-import com.polyforms.shiori.features.home.components.pages.StatisticsPage
-import com.polyforms.shiori.features.listening.ListeningQueueEntry
-import com.polyforms.shiori.features.listening.ListeningTitle
-import com.polyforms.shiori.features.listening.components.pages.PlayerPage
-import com.polyforms.shiori.features.listening.components.pages.PlayerPageItem
-import com.polyforms.shiori.features.news.FeedEvent
-import com.polyforms.shiori.features.news.FeedEventKind
-import com.polyforms.shiori.features.news.NewsAgenda
-import com.polyforms.shiori.features.news.NewsFeedLayout
-import com.polyforms.shiori.features.news.ReleaseCalendar
-import com.polyforms.shiori.features.news.ReleaseSource
-import com.polyforms.shiori.features.news.UpcomingRelease
-import com.polyforms.shiori.features.news.components.pages.NewsPage
-import com.polyforms.shiori.features.scan.ScanReviewEdits
-import com.polyforms.shiori.features.scan.components.pages.ScanReviewPage
-import com.polyforms.shiori.features.series.components.pages.SeriesPage
-import com.polyforms.shiori.shared.*
-import com.polyforms.shiori.shared.account.AvatarHero
-import com.polyforms.shiori.shared.components.styles.Shiori
-import com.polyforms.shiori.shared.components.styles.ShioriTheme
-import com.polyforms.shiori.shared.platform.ScreenBar
-import com.polyforms.shiori.shared.platform.ShioriSheet
+import com.polyforms.boukin.features.book.BookDraft
+import com.polyforms.boukin.features.book.components.pages.BookPage
+import com.polyforms.boukin.features.discover.AwaitedState
+import com.polyforms.boukin.features.discover.Release
+import com.polyforms.boukin.features.discover.ReleaseFormat
+import com.polyforms.boukin.features.discover.SagaReleases
+import com.polyforms.boukin.features.discover.Suggestion
+import com.polyforms.boukin.features.discover.SuggestionReference
+import com.polyforms.boukin.features.discover.book
+import com.polyforms.boukin.features.discover.components.organisms.DiscoveryChoices
+import com.polyforms.boukin.features.discover.components.pages.SuggestionPage
+import com.polyforms.boukin.features.friends.Friend
+import com.polyforms.boukin.features.friends.components.pages.RecommendToFriendContent
+import com.polyforms.boukin.features.home.Dashboard
+import com.polyforms.boukin.features.home.ReadingYear
+import com.polyforms.boukin.features.home.components.pages.StatisticsPage
+import com.polyforms.boukin.features.listening.ListeningQueueEntry
+import com.polyforms.boukin.features.listening.ListeningTitle
+import com.polyforms.boukin.features.listening.components.pages.PlayerPage
+import com.polyforms.boukin.features.listening.components.pages.PlayerPageItem
+import com.polyforms.boukin.features.news.FeedEvent
+import com.polyforms.boukin.features.news.FeedEventKind
+import com.polyforms.boukin.features.news.NewsAgenda
+import com.polyforms.boukin.features.news.NewsFeedLayout
+import com.polyforms.boukin.features.news.ReleaseCalendar
+import com.polyforms.boukin.features.news.ReleaseSource
+import com.polyforms.boukin.features.news.UpcomingRelease
+import com.polyforms.boukin.features.news.components.pages.NewsPage
+import com.polyforms.boukin.features.scan.ScanReviewEdits
+import com.polyforms.boukin.features.scan.components.pages.ScanReviewPage
+import com.polyforms.boukin.features.series.components.pages.SeriesPage
+import com.polyforms.boukin.shared.*
+import com.polyforms.boukin.shared.account.AvatarHero
+import com.polyforms.boukin.shared.components.styles.Boukin
+import com.polyforms.boukin.shared.components.styles.BoukinTheme
+import com.polyforms.boukin.shared.platform.ScreenBar
+import com.polyforms.boukin.shared.platform.BoukinSheet
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -231,19 +231,19 @@ fun PlayPanel(name: String) {
             language = Play.language, friend = null, isFollowed = true, addingTitle = null, releases = SagaReleases(true, Play.sixth), takenFormat = BookFormat.BOOK,
             announcedVolume = { if (it.number == 6) Play.sixth else null },
         ) {}
-        "import" -> ShioriTheme(dark = true) {
+        "import" -> BoukinTheme(dark = true) {
             Box(Modifier.fillMaxSize()) {
-                com.polyforms.shiori.shared.shell.CoverWall()
-                com.polyforms.shiori.shared.shell.CoverVeil(covering = true)
+                com.polyforms.boukin.shared.shell.CoverWall()
+                com.polyforms.boukin.shared.shell.CoverVeil(covering = true)
                 Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text(L("Préparation de votre bibliothèque"), style = Shiori.type.headline, color = Color.White, modifier = Modifier.padding(bottom = 18.dp))
-                    com.polyforms.shiori.features.home.components.organisms.PreparationChecklist(
+                    Text(L("Préparation de votre bibliothèque"), style = Boukin.type.headline, color = Color.White, modifier = Modifier.padding(bottom = 18.dp))
+                    com.polyforms.boukin.features.home.components.organisms.PreparationChecklist(
                         listOf(
-                            com.polyforms.shiori.features.home.components.organisms.PreparationLine("profile", L("Votre profil"), com.polyforms.shiori.features.home.components.organisms.PreparationState.DONE),
-                            com.polyforms.shiori.features.home.components.organisms.PreparationLine("audible", L("Votre bibliothèque Audible"), com.polyforms.shiori.features.home.components.organisms.PreparationState.DONE),
-                            com.polyforms.shiori.features.home.components.organisms.PreparationLine("kindle", L("Votre bibliothèque Kindle"), com.polyforms.shiori.features.home.components.organisms.PreparationState.DONE),
-                            com.polyforms.shiori.features.home.components.organisms.PreparationLine(
-                                "goodreads", L("Votre bibliothèque Goodreads"), com.polyforms.shiori.features.home.components.organisms.PreparationState.WORKING,
+                            com.polyforms.boukin.features.home.components.organisms.PreparationLine("profile", L("Votre profil"), com.polyforms.boukin.features.home.components.organisms.PreparationState.DONE),
+                            com.polyforms.boukin.features.home.components.organisms.PreparationLine("audible", L("Votre bibliothèque Audible"), com.polyforms.boukin.features.home.components.organisms.PreparationState.DONE),
+                            com.polyforms.boukin.features.home.components.organisms.PreparationLine("kindle", L("Votre bibliothèque Kindle"), com.polyforms.boukin.features.home.components.organisms.PreparationState.DONE),
+                            com.polyforms.boukin.features.home.components.organisms.PreparationLine(
+                                "goodreads", L("Votre bibliothèque Goodreads"), com.polyforms.boukin.features.home.components.organisms.PreparationState.WORKING,
                                 L("%lld couvertures sur %lld", 640, 1424),
                             ),
                         ),
@@ -251,7 +251,7 @@ fun PlayPanel(name: String) {
                 }
             }
         }
-        "scan" -> Box(Modifier.fillMaxSize().background(Shiori.colors.groupedBackground)) {
+        "scan" -> Box(Modifier.fillMaxSize().background(Boukin.colors.groupedBackground)) {
             ScanReviewPage(
                 remember { ScanReviewEdits(Play.draft) }, null, isSaving = false, awaitable = emptyList(), loadSubgenres = { emptyList() }, loadVocabulary = { null },
                 sagaVolumes = remember { Play.strip },
@@ -267,7 +267,7 @@ fun PlayPanel(name: String) {
             BookPage(
                 Play.featured, isSaving = false, onSetStatus = {}, onRate = {}, onOpenSeries = {}, onEdit = {}, onEditGenre = {}, onEditRecommendation = {}, onEditGift = {}, onEditNote = {}, onEditField = {},
             )
-            ShioriSheet({}) { dismiss ->
+            BoukinSheet({}) { dismiss ->
                 RecommendToFriendContent(Play.featured, Play.friends, setOf("camille"), { true }, dismiss, shownPicked = listOf("lea"))
             }
         }
