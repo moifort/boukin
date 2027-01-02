@@ -226,7 +226,8 @@ struct PosterRow: View {
     }
 
     let items: [Item]
-    var coverWidth: CGFloat = 102
+    /// Explicit cover width; nil follows the device — 102 pt on a phone, 160 pt on an iPad.
+    var coverWidth: CGFloat? = nil
     /// Two rows that scroll together, as an author's books: only when the
     /// row holds enough to fill both.
     var rows = 1
@@ -236,12 +237,16 @@ struct PosterRow: View {
     /// The long press on a cover of the wishlist: "Retirer" alone.
     var onDropWished: ((Book) -> Void)?
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var resolvedWidth: CGFloat { coverWidth ?? PosterCover.railWidth(in: sizeClass) }
+
     var body: some View {
         ScrollView(.horizontal) {
             Group {
                 if rows > 1 {
                     LazyHGrid(
-                        rows: Array(repeating: GridItem(.fixed(coverWidth * 1.5), spacing: 13), count: rows),
+                        rows: Array(repeating: GridItem(.fixed(resolvedWidth * 1.5), spacing: 13), count: rows),
                         spacing: 13
                     ) { posters }
                 } else {
@@ -258,7 +263,7 @@ struct PosterRow: View {
     private var posters: some View {
         ForEach(items) { item in
             Button { item.open?() ?? onOpen(item.book) } label: {
-                PosterCover(book: item.book, label: item.label, width: coverWidth, clearsTopPill: item.tag != nil)
+                PosterCover(book: item.book, label: item.label, width: resolvedWidth, clearsTopPill: item.tag != nil)
                     .overlay(alignment: .topLeading) {
                         if let tag = item.tag {
                             FriendCoverTag(name: tag, avatar: item.tagAvatar ?? .initials).padding(6)

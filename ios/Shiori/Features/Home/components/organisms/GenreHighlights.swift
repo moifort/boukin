@@ -11,6 +11,7 @@ struct GenreHighlights: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var sizeClass
 
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
     private var selected: Int { shares.firstIndex { $0.genre == selection } ?? 0 }
 
     var body: some View {
@@ -95,7 +96,7 @@ struct GenreHighlights: View {
                 .shadow(color: .black.opacity(0.4), radius: 5)
                 .padding(.leading, 20)
                 .frame(width: width * 0.45, alignment: .leading)
-                fan(covers, width: min(87, width * 0.22))
+                fan(covers, width: min(isLarge ? 132 : 87, width * 0.22))
                     .frame(maxWidth: .infinity)
                     .id(share.genre)
                     .transition(.opacity.combined(with: .scale(0.93)))
@@ -103,7 +104,7 @@ struct GenreHighlights: View {
             .frame(width: width, height: proxy.size.height)
             .contentShape(.rect)
         }
-        .frame(height: 160)
+        .frame(height: isLarge ? 230 : 160)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .simultaneousGesture(
             DragGesture(minimumDistance: 24).onEnded { drag in
@@ -144,10 +145,12 @@ struct GenreHighlights: View {
         let palette = DashboardPalette.genres
         let color = rank < palette.count ? palette[rank] : DashboardPalette.others
         let title = share.genre == .historicalFiction ? share.genre.shortLabel : share.genre.label
+        let width: CGFloat = isLarge ? PosterCover.tabletWidth : 108
+        let height: CGFloat = isLarge ? 206 : 139
         return PosterCover(
-            book: covers(for: share)[0], caption: "", width: 108, showsEditionTags: false, meltsFoot: true
+            book: covers(for: share)[0], caption: "", width: width, showsEditionTags: false, meltsFoot: true
         )
-        .frame(height: 139, alignment: .bottom)
+        .frame(height: height, alignment: .bottom)
         .clipShape(.rect(cornerRadius: 13))
         .overlay {
             RoundedRectangle(cornerRadius: 13).strokeBorder(.white.opacity(0.16), lineWidth: 0.5)

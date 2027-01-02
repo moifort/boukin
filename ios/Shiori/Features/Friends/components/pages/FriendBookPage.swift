@@ -78,6 +78,8 @@ struct FriendBookPage: View {
     var drawnCover: URL? = nil
     let onAction: (FriendBookAction) async -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     private var book: Book {
         var book = entry.book
         if let drawnCover { book.coverURL = drawnCover }
@@ -143,13 +145,14 @@ struct FriendBookPage: View {
             onOpenAuthor: { author in Task { await onAction(.openAuthor(author)) } },
             onOpenNarrator: { narrator in Task { await onAction(.openNarrator(narrator)) } }
         ) {
+            let bleed: CGFloat = TabSelection.standAtTop(in: sizeClass) ? 0 : 20
             ScrollView(.horizontal) {
                 heroButtons
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, bleed)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            .padding(.horizontal, -20)
+            .padding(.horizontal, -bleed)
         }
     }
 

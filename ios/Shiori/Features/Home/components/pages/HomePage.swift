@@ -372,7 +372,7 @@ struct HomePage: View {
 
     /// The covers of a poster row, in a phone's hand or on an iPad, where the
     /// last one in view is cut at each of the three widths: the row scrolls.
-    private var posterWidth: CGFloat { isTablet ? 160 : 102 }
+    private var posterWidth: CGFloat { isTablet ? PosterCover.tabletWidth : PosterCover.phoneWidth }
 
     /// The same test for the coordinator, which sets the bar up for a hero:
     /// on a phone, the carousel once a release is due this week or the

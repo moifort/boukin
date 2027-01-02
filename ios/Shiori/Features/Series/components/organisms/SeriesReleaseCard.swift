@@ -22,18 +22,27 @@ struct SeriesReleaseCard: View {
     var language: BookLanguage?
     /// An edition the reader waits for: the binoculars among the tags.
     var isAwaited = false
+    /// Larger cover and text on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
     let onOpen: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// The card's height: every card of a rail stands as tall, as the home's
     /// "En cours" cards do — two lines of title, and the room of the tags and
     /// of the button kept when a volume has neither. As tall as the cover, so
     /// the cover shows whole.
     private static let height: CGFloat = 150
+    private static let largeHeight: CGFloat = 210
     /// A cover's 2:3 at the card's height: whole, not cropped.
-    private static let coverHeight: CGFloat = 150
     private static let coverWidth: CGFloat = 100
+    private static let largeCoverWidth: CGFloat = ReadingFeatureCard.largeCoverWidth
     /// The calendar leaf's width and its margin, kept clear by the text.
     private static let leafRoom: CGFloat = 48
+
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var resolvedHeight: CGFloat { resolvedLarge ? Self.largeHeight : Self.height }
+    private var resolvedCoverWidth: CGFloat { resolvedLarge ? Self.largeCoverWidth : Self.coverWidth }
     /// Between a rail of these cards and the header over it — "À venir",
     /// "Prochaines sorties": more than a shelf's, so the title does not sit
     /// against the card.
@@ -73,14 +82,14 @@ struct SeriesReleaseCard: View {
             // The cover runs the card's full height, cropped at its foot
             // rather than letterboxed.
             Color.clear
-                .frame(width: Self.coverWidth)
+                .frame(width: resolvedCoverWidth)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .top) {
                     BookCover(
                         book: book,
-                        width: Self.coverWidth,
+                        width: resolvedCoverWidth,
                         showsAudioTag: false,
-                        minHeight: Self.coverHeight,
+                        minHeight: resolvedHeight,
                         cornerRadius: 0
                     )
                 }
@@ -125,13 +134,14 @@ struct SeriesReleaseCard: View {
                     }
                 }
             }
+            .largerText(isOn: resolvedLarge)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 12)
             .padding(.trailing, 12)
         }
         // One height for every card of a rail, whatever its title.
-        .frame(height: Self.height)
+        .frame(height: resolvedHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardTapTarget(Text(volume.title), action: onOpen)
         .overlay(alignment: .topTrailing) {

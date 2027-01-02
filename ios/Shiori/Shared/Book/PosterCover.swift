@@ -10,7 +10,8 @@ struct PosterCover: View {
     let book: Book
     /// The line inside the foot: how long on the pile, "Tome 3".
     let caption: String
-    var width: CGFloat = 102
+    /// Explicit width; nil follows the device — 102 pt on a phone, 160 pt on an iPad.
+    var width: CGFloat? = nil
     /// The language and "Audio" tags in the corner. Off where the context
     /// already says them: a saga's volumes under one edition's own page.
     var showsEditionTags = true
@@ -45,6 +46,19 @@ struct PosterCover: View {
     /// "Audio" is not said there: the pill takes its corner.
     var clearsTopPill = false
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    /// The poster's width on a phone and on an iPad, where the last one in
+    /// view is cut at each of the three widths so the row reads as scrolling.
+    static let phoneWidth: CGFloat = 102
+    static let tabletWidth: CGFloat = 160
+
+    @MainActor static func railWidth(in sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        TabSelection.standAtTop(in: sizeClass) ? tabletWidth : phoneWidth
+    }
+
+    private var resolvedWidth: CGFloat { width ?? Self.railWidth(in: sizeClass) }
+
     /// The band the pill and the foot leave free, for the typeset stand-in.
     private var placeholderBand: EdgeInsets? {
         guard clearsTopPill else { return nil }
@@ -55,7 +69,7 @@ struct PosterCover: View {
     }
 
     /// The poster's height: its 2:3 shape, or the card's when taller.
-    private var drawnHeight: CGFloat { max(width * 1.5, height ?? 0) }
+    private var drawnHeight: CGFloat { max(resolvedWidth * 1.5, height ?? 0) }
 
     static let cornerRadius: CGFloat = 8
     /// Where the corner's tags start under a pill, which would cover them:
@@ -117,8 +131,8 @@ struct PosterCover: View {
             }
             .overlay(alignment: .topLeading) {
                 if marksReading {
-                    BookmarkRibbon(width: width < 110 ? 12 : 14)
-                        .padding(.leading, width < 110 ? 10 : 12)
+                    BookmarkRibbon(width: resolvedWidth < 110 ? 12 : 14)
+                        .padding(.leading, resolvedWidth < 110 ? 10 : 12)
                 }
             }
             .overlay(alignment: .bottom) {
@@ -131,7 +145,7 @@ struct PosterCover: View {
                         Text(caption)
                             .lineLimit(captionLines)
                             .multilineTextAlignment(.center)
-                            .minimumScaleFactor(captionLines > 1 && width >= 100 ? 0.85 : 0.7)
+                            .minimumScaleFactor(captionLines > 1 && resolvedWidth >= 100 ? 0.85 : 0.7)
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(captionColor)
                     }
@@ -157,7 +171,7 @@ struct PosterCover: View {
     init(
         book: Book,
         label: PosterLabel,
-        width: CGFloat = 102,
+        width: CGFloat? = nil,
         showsEditionTags: Bool = true,
         corner: CGFloat = PosterCover.cornerRadius,
         height: CGFloat? = nil,
@@ -183,7 +197,7 @@ struct PosterCover: View {
     init(
         book: Book,
         caption: String,
-        width: CGFloat = 102,
+        width: CGFloat? = nil,
         showsEditionTags: Bool = true,
         captionColor: Color = .white,
         dimming: Double = 0.12,
@@ -204,7 +218,7 @@ struct PosterCover: View {
     private var cover: some View {
         BookCover(
             book: book,
-            width: width,
+            width: resolvedWidth,
             showsAudioTag: false,
             minHeight: height,
             cornerRadius: corner,
@@ -226,7 +240,7 @@ struct PosterCover: View {
             CoverEffectImage(
                 url: url,
                 effect: .melt(
-                    width: Int(width),
+                    width: Int(resolvedWidth),
                     height: Int(drawnHeight),
                     blur: 20,
                     fadeStart: 0.4,
@@ -236,7 +250,7 @@ struct PosterCover: View {
             ) {
                 standInBlur
             }
-            .frame(width: width, height: drawnHeight)
+            .frame(width: resolvedWidth, height: drawnHeight)
             .saturation(isGreyed ? 0 : 1)
             .clipShape(.rect(cornerRadius: corner, style: .continuous))
             .allowsHitTesting(false)

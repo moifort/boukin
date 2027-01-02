@@ -78,6 +78,11 @@ struct NewsSeriesRail: View {
     let items: [NewsShelfItem]
     let onAction: (NewsAction) async -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+    private var cardSize: CGSize { isLarge ? SeriesCardRail.largeCardSize : SeriesCardRail.cardSize }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             NewsShelfHeader(title: "Séries suivies") { Task { await onAction(.openLibrary(.seriesShelf(.all))) } }
@@ -87,7 +92,8 @@ struct NewsSeriesRail: View {
                         SeriesShowCard(series: Self.series(item), tag: item.word, isCompact: true, releaseDate: item.day) {
                             Task { await onAction(.open(item.card)) }
                         }
-                        .frame(width: 200, height: 128)
+                        .largerText(isOn: isLarge)
+                        .frame(width: cardSize.width, height: cardSize.height)
                     }
                 }
                 .scrollTargetLayout()
@@ -123,11 +129,16 @@ struct NewsSeriesRail: View {
 /// corner. Nothing under the cover, and no language or "Audio" tag on it.
 struct NewsPersonTile: View {
     let item: NewsShelfItem
-    var width: CGFloat = 102
+    /// Explicit width; nil follows the device — 102 pt on a phone, 160 pt on an iPad.
+    var width: CGFloat? = nil
     /// The day in a small leaf on the top trailing corner, as the large
     /// cards carry it.
     var datesInBox = false
     let onOpen: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var resolvedWidth: CGFloat { width ?? PosterCover.railWidth(in: sizeClass) }
 
     var body: some View {
         Button(action: onOpen) {
@@ -135,13 +146,13 @@ struct NewsPersonTile: View {
                 book: item.card.cover,
                 // A discovery's reason is a whole title: two lines, never cut.
                 label: PosterLabel(caption: item.caption, rating: item.rating, captionLines: item.card.isSuggestion ? 2 : 1),
-                width: width,
+                width: resolvedWidth,
                 showsEditionTags: false,
                 clearsTopPill: item.pillName != nil
             )
                 .overlay(alignment: .topLeading) {
                     if item.pillName != nil {
-                        NewsPersonPill(item: item, maxWidth: width - 12).padding(6)
+                        NewsPersonPill(item: item, maxWidth: resolvedWidth - 12).padding(6)
                     }
                 }
                 .overlay(alignment: .topTrailing) {

@@ -65,4 +65,38 @@ struct RailCardsFitTests {
         let slot = Self.railSlot(onPhone: phoneWidth)
         #expect(width(of: card, in: slot, size: size) <= slot)
     }
+
+    @Test(arguments: sizes)
+    func largeTabletRailCardsStayInsideTheirSlot(size: DynamicTypeSize) {
+        let slot = ReadingFeatureCard.largeWidth(in: 704, count: 2)
+        let shelves = NewsShelves(
+            released: NewsFeedLayout.released(
+                releases: UpcomingRelease.releasedPreviews, narrator: [.preview], format: nil
+            ),
+            moves: NewsFeedLayout.friendSections(events: FeedEvent.previews).flatMap(\.moves),
+            liked: FeedEvent.likedPreviews,
+            upcoming: UpcomingRelease.previews,
+            today: .now,
+            calendar: .current
+        )
+        for item in shelves.liked + shelves.series {
+            #expect(width(of: NewsLargeCard(item: item, isLarge: true) { _ in }, in: slot, size: size) <= slot)
+        }
+        let releaseCard = SeriesReleaseCard(
+            volume: DiscoveredVolume(
+                number: 12,
+                title: "Sabrana dela Ive Andrića u šesnaest knjiga",
+                date: Calendar.current.date(byAdding: .day, value: 10, to: .now)!
+                    .formatted(.iso8601.year().month().day()),
+                isbn13: "9782017227311",
+                coverURL: nil
+            ),
+            author: "Ivo Andrić",
+            isAudio: false,
+            language: .ru,
+            isAwaited: true,
+            isLarge: true
+        ) {}
+        #expect(width(of: releaseCard, in: slot, size: size) <= slot)
+    }
 }

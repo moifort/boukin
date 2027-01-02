@@ -663,6 +663,10 @@ struct SeriesPage: View {
 private struct BlankPoster: View {
     let caption: String
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var width: CGFloat { PosterCover.railWidth(in: sizeClass) }
+
     var body: some View {
         RoundedRectangle(cornerRadius: PosterCover.cornerRadius, style: .continuous)
             .fill(LinearGradient(
@@ -670,7 +674,7 @@ private struct BlankPoster: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             ))
-            .frame(width: 102, height: 153)
+            .frame(width: width, height: width * 1.5)
             // The foot darker, where a cover would melt into its blur.
             .overlay {
                 LinearGradient(

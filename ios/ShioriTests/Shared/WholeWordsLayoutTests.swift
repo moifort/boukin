@@ -22,7 +22,7 @@ struct WholeWordsLayoutTests {
     ]
 
     /// Every width the app draws a cover at.
-    nonisolated static let coverWidths: [CGFloat] = [30, 32, 34, 40, 44, 52, 56, 70, 77, 96, 102, 108, 116, 120, 130, 140]
+    nonisolated static let coverWidths: [CGFloat] = [30, 32, 34, 40, 44, 52, 56, 70, 77, 96, 102, 108, 116, 120, 130, 140, 160, 200]
 
     /// The cover's print never splits a word: either the cover carries the
     /// initial alone, or every line of the title ends on a word's edge.

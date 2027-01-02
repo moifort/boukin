@@ -95,6 +95,7 @@ struct BookPage: View {
     @State private var commentRequest = CommentRequest(anchor: Self.noteAnchor)
     /// How many times the book was just given five stars: each one a burst of hearts.
     @State private var lovedBursts = 0
+    @Environment(\.horizontalSizeClass) private var sizeClass
     private static let noteAnchor = "book-note-anchor"
     private static let recommendationAnchor = "book-recommendation-anchor"
     private static let giftAnchor = "book-gift-anchor"
@@ -218,16 +219,18 @@ struct BookPage: View {
             onOpenProgress: onOpenProgress,
             isDownloaded: isDownloaded
         ) {
-            // Sideways past the width, from edge to edge, rather than a
-            // label cut or an icon dropped.
+            // Sideways past the width, from edge to edge on a phone, rather than
+            // a label cut or an icon dropped. On an iPad the buttons stand beside
+            // the cover and stay inside their column.
+            let bleed: CGFloat = TabSelection.standAtTop(in: sizeClass) ? 0 : 20
             ScrollView(.horizontal) {
                 heroButtons
                     .refusalShake(trigger: refusals)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, bleed)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            .padding(.horizontal, -20)
+            .padding(.horizontal, -bleed)
         }
         .sensoryFeedback(.success, trigger: book.status)
     }

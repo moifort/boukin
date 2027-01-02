@@ -193,15 +193,26 @@ struct NewsAgendaLead: View {
     let card: NewsCard
     let isWished: Bool
     var wishes: NewsWishes = []
-    var coverWidth: CGFloat = NewsLargeCard.coverWidth
+    /// Explicit cover width; nil follows the device — 96 pt on a phone, 140 pt on an iPad.
+    var coverWidth: CGFloat? = nil
+    /// Larger cover and text on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
     /// An acclaimed book's genre on its cover's foot. Off on the genre's own
     /// page, which is titled by it.
     var namesGenre = true
     let onAction: (NewsAction) async -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var resolvedCoverWidth: CGFloat {
+        coverWidth ?? (resolvedLarge ? NewsLargeCard.largeCoverWidth : NewsLargeCard.coverWidth)
+    }
+    private var resolvedHeight: CGFloat { resolvedLarge ? NewsLargeCard.largeHeight : NewsLargeCard.height }
+
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
-            NewsAgendaCover(book: card.cover, width: coverWidth, caption: coverCaption)
+            NewsAgendaCover(book: card.cover, width: resolvedCoverWidth, height: resolvedHeight, caption: coverCaption)
             VStack(alignment: .leading, spacing: 0) {
                 NewsCardEmblem(card: card)
                 // As the "En cours" card: who wrote it over the title, the
@@ -226,6 +237,7 @@ struct NewsAgendaLead: View {
                 Spacer(minLength: 8)
                 NewsCardButtons(card: card, isWished: isWished, wishes: wishes, onAction: onAction)
             }
+            .largerText(isOn: resolvedLarge)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, card.isAcclaimed ? 8 : 14)
@@ -234,7 +246,7 @@ struct NewsAgendaLead: View {
         }
         // Every large card of the page stands at one height, whatever its
         // title or its prizes say.
-        .frame(height: NewsLargeCard.height)
+        .frame(height: resolvedHeight)
         .modifier(NewsAgendaCard(card: card, onAction: onAction))
         // Turned down from its eye: black and white until it leaves.
         .saturation(wishes.isTurnedDown(card) ? 0 : 1)
@@ -253,6 +265,7 @@ struct NewsAgendaLead: View {
 private struct NewsAgendaCover: View {
     let book: Book
     let width: CGFloat
+    let height: CGFloat
     /// A line on the cover's foot, over its blur, as the "En cours" card
     /// says how long a book has waited.
     var caption: String?
@@ -267,10 +280,10 @@ private struct NewsAgendaCover: View {
                 if let caption {
                     PosterCover(
                         book: book, label: PosterLabel(caption: caption), width: width,
-                        showsEditionTags: false, corner: 0, height: NewsLargeCard.height
+                        showsEditionTags: false, corner: 0, height: height
                     )
                 } else {
-                    BookCover(book: book, width: width, showsAudioTag: false, minHeight: NewsLargeCard.height, cornerRadius: 0)
+                    BookCover(book: book, width: width, showsAudioTag: false, minHeight: height, cornerRadius: 0)
                 }
             }
             .clipped()
@@ -333,6 +346,10 @@ struct NewsPrizesSlider: View {
     var wished: NewsWishes = []
     let onAction: (NewsAction) async -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             NewsShelfHeader(title: title)
@@ -341,10 +358,12 @@ struct NewsPrizesSlider: View {
                     ForEach(cards) { card in
                         NewsAgendaLead(
                             card: card, isWished: wished.contains(card.key), wishes: wished,
-                            coverWidth: NewsLargeCard.coverWidth, onAction: onAction
+                            isLarge: isLarge, onAction: onAction
                         )
                             .containerRelativeFrame(.horizontal) { width, _ in
-                                SeriesReleaseCard.railWidth(width, count: cards.count)
+                                isLarge
+                                    ? ReadingFeatureCard.largeWidth(in: width, count: cards.count)
+                                    : SeriesReleaseCard.railWidth(width, count: cards.count)
                             }
                             .transition(.scale(scale: 0.9).combined(with: .opacity))
                     }

@@ -23,9 +23,14 @@ struct SeriesHero<Actions: View>: View {
     /// Set aside by the reader: the covers and their colours turn black and
     /// white, as the saga's card does on the shelf.
     var isSetAside = false
+    /// Larger covers and text on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
     @ViewBuilder var actions: Actions
 
-    private static var coverWidth: CGFloat { 156 }
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var coverWidth: CGFloat { resolvedLarge ? BookHero<EmptyView>.tabletCoverWidth : 156 }
     private static var fadeHeight: CGFloat { 320 }
     private static var fadeOverhang: CGFloat { 170 }
 
@@ -34,9 +39,10 @@ struct SeriesHero<Actions: View>: View {
             covers
                 .saturation(isSetAside ? 0 : 1)
                 .animation(.setAside, value: isSetAside)
-                .padding(.top, 8)
-                .padding(.bottom, 22)
+                .padding(.top, resolvedLarge ? 14 : 8)
+                .padding(.bottom, resolvedLarge ? 38 : 22)
             identity
+                .largerText(isOn: resolvedLarge)
             actions
                 .padding(.top, 16)
         }
@@ -58,18 +64,19 @@ struct SeriesHero<Actions: View>: View {
     /// The first volume upright, the ones after it tilted behind it
     /// and darker, as a hand holds three books.
     private var covers: some View {
-        ZStack {
+        let spread = coverWidth / 2
+        return ZStack {
             if let leading = fan.leading {
-                tilted(leading, angle: -10, x: -78, darkness: 0.6)
+                tilted(leading, angle: -10, x: -spread, darkness: 0.6)
             }
             if let trailing = fan.trailing {
-                tilted(trailing, angle: 10, x: 78, darkness: 0.75)
+                tilted(trailing, angle: 10, x: spread, darkness: 0.75)
             }
             if let middle = fan.middle {
                 cover(middle)
             }
         }
-        .frame(height: Self.coverWidth * 1.5)
+        .frame(height: coverWidth * 1.5)
         .accessibilityHidden(true)
     }
 
@@ -77,12 +84,12 @@ struct SeriesHero<Actions: View>: View {
         cover(book)
             .colorMultiply(Color(white: darkness))
             .scaleEffect(0.9)
-            .offset(x: x, y: 14)
+            .offset(x: x, y: resolvedLarge ? 18 : 14)
             .rotationEffect(.degrees(angle))
     }
 
     private func cover(_ book: Book) -> some View {
-        BookCover(book: book, width: Self.coverWidth, showsAudioTag: false)
+        BookCover(book: book, width: coverWidth, showsAudioTag: false)
             .shadow(color: .black.opacity(0.6), radius: 16, y: 18)
     }
 

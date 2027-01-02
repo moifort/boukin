@@ -37,7 +37,10 @@ struct BookHero<Actions: View>: View {
     /// Opens a narrator's page from the "Lu par" line, as the author line
     /// opens an author's, nil included.
     var onOpenNarrator: ((NarratorDestination) -> Void)? = nil
-    var coverWidth: CGFloat = 108
+    /// Explicit cover width; nil follows the device — 108 pt on a phone, 200 pt on an iPad.
+    var coverWidth: CGFloat? = nil
+    /// Larger cover and text, with actions beside the cover on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
     /// The day a book to come is out, or one just out came out, as a calendar leaf on glass in the
     /// corner level with the cover's top, as the saga's release card pins it.
     var releaseDate: String? = nil
@@ -70,9 +73,26 @@ struct BookHero<Actions: View>: View {
     @Environment(\.communityRatingSource) private var communityRatingSource
     /// Set by the screen of a book the reader does not hold.
     @Environment(\.openBookPerson) private var openBookPerson
+    @Environment(\.horizontalSizeClass) private var sizeClass
     /// What the source answered for a book its record does not rate yet.
     @State private var lookedUpRating: CommunityRating?
     @State private var coverHeight: CGFloat = 0
+    /// The page's width, to decide whether `aside` stands beside or under the hero.
+    @State private var heroWidth: CGFloat = 0
+
+    static var phoneCoverWidth: CGFloat { 108 }
+    static var tabletCoverWidth: CGFloat { 200 }
+
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var resolvedCoverWidth: CGFloat {
+        coverWidth ?? (resolvedLarge ? Self.tabletCoverWidth : Self.phoneCoverWidth)
+    }
+    /// Side by side once a wide screen leaves enough room for the enlarged cover,
+    /// its text and the reason card; narrower upright iPads stack the card below.
+    private var asideStandsBeside: Bool {
+        guard aside != nil else { return false }
+        return !resolvedLarge || heroWidth == 0 || heroWidth >= 840
+    }
 
     /// The calendar leaf's side and the gap the text keeps from it.
     private static var leafRoom: CGFloat { 48 + 10 }
@@ -87,15 +107,23 @@ struct BookHero<Actions: View>: View {
     var body: some View {
         Group {
             if let aside {
-                HStack(alignment: .top, spacing: 24) {
-                    column.frame(maxWidth: .infinity, alignment: .leading)
-                    aside.frame(maxWidth: .infinity)
+                if asideStandsBeside {
+                    HStack(alignment: .top, spacing: 24) {
+                        column.frame(maxWidth: .infinity, alignment: .leading)
+                        aside.frame(maxWidth: resolvedLarge ? 420 : .infinity)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 20) {
+                        column
+                        aside
+                    }
                 }
             } else {
                 column
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { heroWidth = $0 }
         .padding(.horizontal, 20)
         .padding(.top, 12)
         .padding(.bottom, 28)
@@ -110,29 +138,57 @@ struct BookHero<Actions: View>: View {
         }
     }
 
-    private var column: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .bottom, spacing: 16) {
-                // No format badge: the outlined tags over the saga say it.
-                BookCover(book: book, width: coverWidth, showsAudioTag: false)
-                    .saturation(isSetAside ? 0 : 1)
-                    .animation(.setAside, value: isSetAside)
-                    .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
-                    .accessibilityHidden(true)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { coverHeight = $0 }
-                identity
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { identityHeight = $0 }
+    @ViewBuilder private var column: some View {
+        if resolvedLarge {
+            HStack(alignment: .top, spacing: 28) {
+                cover
+                VStack(alignment: .leading, spacing: 0) {
+                    identity
+                        .largerText()
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { identityHeight = $0 }
+                    if Actions.self != EmptyView.self {
+                        Spacer(minLength: 18)
+                        actions
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            // In the corner over the text, level with the cover's top: the
-            // day a book to come is out.
+            // As tall as its tallest side, so the column fills the cover's height.
+            .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .topTrailing) {
                 if let releaseDate {
                     ReleaseDateBadge(date: releaseDate, onGlass: true)
                         .font(.body)
                 }
             }
-            actions
+        } else {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .bottom, spacing: 16) {
+                    cover
+                    identity
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { identityHeight = $0 }
+                }
+                // In the corner over the text, level with the cover's top: the
+                // day a book to come is out.
+                .overlay(alignment: .topTrailing) {
+                    if let releaseDate {
+                        ReleaseDateBadge(date: releaseDate, onGlass: true)
+                            .font(.body)
+                    }
+                }
+                actions
+            }
         }
+    }
+
+    private var cover: some View {
+        // No format badge: the outlined tags over the saga say it.
+        BookCover(book: book, width: resolvedCoverWidth, showsAudioTag: false)
+            .saturation(isSetAside ? 0 : 1)
+            .animation(.setAside, value: isSetAside)
+            .shadow(color: .black.opacity(0.45), radius: 16, y: 10)
+            .accessibilityHidden(true)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { coverHeight = $0 }
     }
 
     private var identity: some View {
@@ -187,10 +243,12 @@ struct BookHero<Actions: View>: View {
 
     /// Room kept for the calendar leaf beside the saga line and the title,
     /// once the text runs taller than the cover leaves under the leaf: it
-    /// climbs beside it rather than under it.
+    /// climbs beside it rather than under it. On an iPad the text starts at
+    /// the cover's top, level with the leaf.
     private var besideLeaf: CGFloat {
-        guard releaseDate != nil, identityHeight > coverHeight - Self.leafRoom else { return 0 }
-        return Self.leafRoom
+        guard releaseDate != nil else { return 0 }
+        if resolvedLarge { return Self.leafRoom }
+        return identityHeight > coverHeight - Self.leafRoom ? Self.leafRoom : 0
     }
 
     /// What readers make of the book, under who wrote and who reads it: the
@@ -305,7 +363,7 @@ struct BookHero<Actions: View>: View {
 }
 
 extension BookHero where Actions == EmptyView {
-    init(book: Book, state: BookState? = nil, isAwaited: Bool = false, coverWidth: CGFloat = 108) {
+    init(book: Book, state: BookState? = nil, isAwaited: Bool = false, coverWidth: CGFloat? = nil) {
         self.init(book: book, state: state, isAwaited: isAwaited, coverWidth: coverWidth) { EmptyView() }
     }
 }

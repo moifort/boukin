@@ -16,8 +16,10 @@ struct SeriesCardRail: View {
     /// The page's own margin, inside the rail so the cards scroll to the
     /// edge; zero where the page already pads its rows, as the home does.
     var inset: CGFloat = 20
-    /// Larger cards, for an iPad's home.
-    var isLarge = false
+    /// Larger cards on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     static let cardSize = CGSize(width: 200, height: 128)
     /// The same shape, so the cover melts at the same place under the name.
@@ -25,9 +27,10 @@ struct SeriesCardRail: View {
     /// Fewer and a second row would stand half empty.
     static let twoRowsFrom = 4
 
-    private var size: CGSize { isLarge ? Self.largeCardSize : Self.cardSize }
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var size: CGSize { resolvedLarge ? Self.largeCardSize : Self.cardSize }
 
-    init(cards: [Card], inset: CGFloat = 20, isLarge: Bool = false) {
+    init(cards: [Card], inset: CGFloat = 20, isLarge: Bool? = nil) {
         self.cards = cards
         self.inset = inset
         self.isLarge = isLarge
@@ -48,7 +51,7 @@ struct SeriesCardRail: View {
             ) {
                 ForEach(cards) { card in
                     SeriesShowCard(series: card.progress, tag: card.tag, isCompact: true, onOpen: card.open)
-                        .largerText(isOn: isLarge)
+                        .largerText(isOn: resolvedLarge)
                         .frame(width: size.width, height: size.height)
                         .transition(.homeCard)
                 }

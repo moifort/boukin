@@ -97,6 +97,7 @@ struct ScanReviewPage: View {
     /// The format the book is being added in, while its day is asked: the
     /// scanned one, or its recording taken from « Livre audio ».
     @State private var askedFormat: BookFormat?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     init(
         draft: BookDraft,
@@ -305,23 +306,29 @@ struct ScanReviewPage: View {
     }
 
     var body: some View {
+        let isTablet = TabSelection.standAtTop(in: sizeClass)
+        let bleed: CGFloat = isTablet ? 0 : 20
         ScrollView {
             VStack(spacing: 0) {
                 BookHero(book: book) {
                     VStack(alignment: .leading, spacing: 18) {
-                        if !held.isEmpty { heldCards }
+                        if !isTablet, !held.isEmpty { heldCards }
                         // Sideways past the width rather than a label cut.
                         ScrollView(.horizontal) {
                             heroButtons
-                                .padding(.horizontal, 20)
+                                .padding(.horizontal, bleed)
                         }
                         .scrollIndicators(.hidden)
                         .scrollClipDisabled()
-                        .padding(.horizontal, -20)
+                        .padding(.horizontal, -bleed)
                     }
                     .animation(.smooth, value: held)
                 }
                 VStack(alignment: .leading, spacing: 28) {
+                    if isTablet, !held.isEmpty {
+                        heldCards
+                            .animation(.smooth, value: held)
+                    }
                     if let synopsis = draft.synopsis {
                         BookSynopsisBlock(synopsis: synopsis)
                     }

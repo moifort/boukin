@@ -222,6 +222,9 @@ private struct SeriesReleaseRail: View {
     /// Several cards at once say by themselves where the rail stands: the dots
     /// are for a rail that shows one.
     @State private var showsOne = true
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -232,7 +235,8 @@ private struct SeriesReleaseRail: View {
                             volume: entry.volume,
                             author: entry.series.author ?? entry.series.name,
                             isAudio: entry.series.isAudio,
-                            language: entry.series.language
+                            language: entry.series.language,
+                            isLarge: isLarge
                         ) {
                             // The volume's page, as the card says: its saga is
                             // a tap away from there.
@@ -245,7 +249,9 @@ private struct SeriesReleaseRail: View {
                             ))
                         }
                         .containerRelativeFrame(.horizontal) { width, _ in
-                            SeriesReleaseCard.railWidth(width, count: releases.count)
+                            isLarge
+                                ? ReadingFeatureCard.largeWidth(in: width, count: releases.count)
+                                : SeriesReleaseCard.railWidth(width, count: releases.count)
                         }
                         .id(entry.series.id)
                     }

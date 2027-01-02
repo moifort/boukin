@@ -11,7 +11,15 @@ struct GenrePosters: View {
     /// posters are shown, not tapped.
     let onOpen: (() -> Void)?
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
     static let width: CGFloat = 132
+
+    @MainActor static func posterWidth(in sizeClass: UserInterfaceSizeClass?) -> CGFloat {
+        TabSelection.standAtTop(in: sizeClass) ? PosterCover.tabletWidth : width
+    }
+
+    private var resolvedWidth: CGFloat { Self.posterWidth(in: sizeClass) }
 
     var body: some View {
         let covers = coversByGenre()
@@ -44,7 +52,7 @@ struct GenrePosters: View {
         PosterCover(
             book: book,
             caption: "",
-            width: Self.width,
+            width: resolvedWidth,
             showsEditionTags: false,
             meltsFoot: true
         )
@@ -98,6 +106,10 @@ struct GenrePosters: View {
 
 /// The rail's place for a reader who has finished nothing yet.
 struct GenrePostersPlaceholder: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var width: CGFloat { GenrePosters.posterWidth(in: sizeClass) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             ScrollView(.horizontal) {
@@ -105,7 +117,7 @@ struct GenrePostersPlaceholder: View {
                     ForEach(0..<3, id: \.self) { _ in
                         RoundedRectangle(cornerRadius: PosterCover.cornerRadius, style: .continuous)
                             .fill(.white.opacity(0.08))
-                            .frame(width: GenrePosters.width, height: GenrePosters.width * 1.5)
+                            .frame(width: width, height: width * 1.5)
                             .overlay {
                                 Image(systemName: "book.pages")
                                     .font(.title2)

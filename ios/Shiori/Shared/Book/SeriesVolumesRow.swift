@@ -159,7 +159,10 @@ private struct WaitingCover: View {
     let isAnnounced: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var isDim = false
+
+    private var width: CGFloat { PosterCover.railWidth(in: sizeClass) }
 
     var body: some View {
         RoundedRectangle(cornerRadius: PosterCover.cornerRadius, style: .continuous)
@@ -174,7 +177,7 @@ private struct WaitingCover: View {
                 RoundedRectangle(cornerRadius: PosterCover.cornerRadius, style: .continuous)
                     .strokeBorder(.white.opacity(0.18), lineWidth: 1)
             }
-            .frame(width: 102, height: 153)
+            .frame(width: width, height: width * 1.5)
             .opacity(isDim ? 0.5 : 1)
             .onAppear {
                 guard !reduceMotion else { return }

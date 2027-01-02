@@ -4,10 +4,16 @@ import SwiftUI
 /// three glass covers fanned out, a star on the front one, beside what will
 /// show there. As tall as the cards it stands for.
 struct PendingChartCard: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+    private var coverWidth: CGFloat { isLarge ? NewsLargeCard.largeCoverWidth : NewsLargeCard.coverWidth }
+    private var cardHeight: CGFloat { isLarge ? NewsLargeCard.largeHeight : NewsLargeCard.height }
+
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             fan
-                .frame(width: NewsLargeCard.coverWidth)
+                .frame(width: coverWidth)
                 .frame(maxHeight: .infinity)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Pas encore de classement")
@@ -16,12 +22,13 @@ struct PendingChartCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            .largerText(isOn: isLarge)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 16)
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: NewsLargeCard.height)
+        .frame(minHeight: cardHeight)
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
         .accessibilityElement(children: .combine)
     }

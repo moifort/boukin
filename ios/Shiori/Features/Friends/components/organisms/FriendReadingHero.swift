@@ -9,23 +9,31 @@ struct FriendReadingHero: View {
     let onTurn: (String) -> Void
     let onOpen: (FriendsShelfEntry) -> Void
     let onProfile: (Friend) -> Void
+    /// Larger cover and text on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @ScaledMetric(relativeTo: .body) private var textHeight: CGFloat = 120
     @State private var drag: CGFloat = 0
 
-    private var height: CGFloat { max(162, textHeight + 48) }
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var coverWidth: CGFloat {
+        resolvedLarge ? BookHero<EmptyView>.tabletCoverWidth : BookHero<EmptyView>.phoneCoverWidth
+    }
+    private var profileRoom: CGFloat { resolvedLarge ? 56 : 48 }
+    private var height: CGFloat { max(coverWidth * 1.5, textHeight + profileRoom) }
     private var hasPrevious: Bool { index > 0 }
     private var hasNext: Bool { index + 1 < entries.count }
 
     var body: some View {
         if entries.indices.contains(index) {
-            HStack(alignment: .top, spacing: 16) {
+            HStack(alignment: .top, spacing: resolvedLarge ? 28 : 16) {
                 Button { onOpen(entries[index]) } label: {
                     pages(height: height) { entry, _ in
-                        BookCover(book: entry.book.book, width: 108, showsAudioTag: false, isBound: true)
+                        BookCover(book: entry.book.book, width: coverWidth, showsAudioTag: false, isBound: true)
                     }
-                    .frame(width: 108)
+                    .frame(width: coverWidth)
                     .contentShape(.rect)
                     .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
                 }
@@ -34,8 +42,9 @@ struct FriendReadingHero: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Button { onOpen(entries[index]) } label: {
-                        pages(height: height - 48) { entry, position in
+                        pages(height: height - profileRoom) { entry, position in
                             details(entry.book.book, position: position)
+                                .largerText(isOn: resolvedLarge)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)

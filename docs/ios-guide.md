@@ -205,11 +205,15 @@ phone's layout once the width is compact.
 
 - **A page is the phone's page, wider**: a detail is pushed over it, never set beside it, which stays
   the Duo's.
-- **The home takes the phone's components, larger** (`HomePage(isCompact: true, isTablet: true)`): the
-  carousel, « En cours », the posters with their line in the cover, the series cards, each through its
-  `isLarge` or its `coverWidth`, and `largerText()` for the words beside a grown cover. The hero
-  opens the page, the figures at its foot, and its colours fade out past them. The two columns are
-  the Duo's alone.
+- **The home and every other view take the phone's components, larger** on an iPad
+  (`TabSelection.standAtTop(in: sizeClass)`): the hero covers (`200 pt` in `HomeHeroCarousel`,
+  `BookHero`, `SeriesHero`, `FriendReadingHero`, `FriendLastReadHero`, with buttons beside the cover
+  in book heroes), the poster rails (`160 pt` in `PosterCover`, `PosterRow`, `NewsPersonTile`,
+  `GenrePosters`, `ShareListTile`), the series card rails (`275 × 176 pt` in `SeriesCardRail` and
+  `NewsSeriesRail`), and the large rail cards (`140 pt` cover, `210 pt` tall, `ReadingFeatureCard.largeWidth`
+  in `ReadingFeatureCard`, `NewsLargeCard`, `NewsAgendaLead`, `SeriesReleaseCard`), with `largerText()`
+  for the words beside a grown cover. On the home, the hero opens the page, the figures sit at its
+  foot, and its colours fade out past them. The two columns are the Duo's alone.
 - **What repeats gains columns, what is read or pressed keeps its size.** A wide screen is
   `horizontalSizeClass == .regular`, the unfolded Duo included:
   - covers: `gridSize.gridItems(in:isWide:)`, and `footScale(isWide:)` for the mark at their foot;

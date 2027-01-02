@@ -36,7 +36,7 @@ struct ReadingFeatureCard: View {
 
     /// Its cover's width, which Actualité's large cards share.
     static let coverWidth: CGFloat = 96
-    private static let largeCoverWidth: CGFloat = 140
+    static let largeCoverWidth: CGFloat = 140
 
     /// Between two cards of the row.
     static let rowSpacing: CGFloat = 12

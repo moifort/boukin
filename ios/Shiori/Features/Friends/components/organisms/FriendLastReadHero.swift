@@ -10,20 +10,28 @@ struct FriendLastReadHero: View {
     let isOne: Bool
     let onOpen: () -> Void
     let onProfile: (Friend) -> Void
+    /// Larger cover and text on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @ScaledMetric(relativeTo: .body) private var textHeight: CGFloat = 120
 
     private var book: Book { entry.book.book }
-    private var height: CGFloat { max(162, textHeight + 48) }
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var coverWidth: CGFloat {
+        resolvedLarge ? BookHero<EmptyView>.tabletCoverWidth : BookHero<EmptyView>.phoneCoverWidth
+    }
+    private var profileRoom: CGFloat { resolvedLarge ? 56 : 48 }
+    private var height: CGFloat { max(coverWidth * 1.5, textHeight + profileRoom) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
+        HStack(alignment: .top, spacing: resolvedLarge ? 28 : 16) {
             Button(action: onOpen) {
-                BookCover(book: book, width: 108, showsAudioTag: false, isBound: true)
+                BookCover(book: book, width: coverWidth, showsAudioTag: false, isBound: true)
                     .saturation(0.75)
                     .brightness(-0.08)
                     .shadow(color: .black.opacity(0.35), radius: 12, y: 7)
-                    .frame(width: 108, height: height, alignment: .top)
+                    .frame(width: coverWidth, height: height, alignment: .top)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -32,7 +40,12 @@ struct FriendLastReadHero: View {
             VStack(alignment: .leading, spacing: 4) {
                 Button(action: onOpen) {
                     details
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .largerText(isOn: resolvedLarge)
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: resolvedLarge ? height - profileRoom : nil,
+                            alignment: .topLeading
+                        )
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)

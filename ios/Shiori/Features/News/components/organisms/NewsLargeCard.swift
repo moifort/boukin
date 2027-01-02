@@ -35,16 +35,23 @@ struct NewsCardRow: View {
     var wished: NewsWishes = []
     let onAction: (NewsAction) async -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+
     var body: some View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(items) { item in
                     NewsLargeCard(
                         item: item, isWished: wished.isWished(item), wishes: wished,
-                        height: NewsLargeCard.height(for: items), onAction: onAction
+                        height: NewsLargeCard.height(for: items, isLarge: isLarge), isLarge: isLarge,
+                        onAction: onAction
                     )
                         .containerRelativeFrame(.horizontal) { width, _ in
-                            SeriesReleaseCard.railWidth(width, count: items.count)
+                            isLarge
+                                ? ReadingFeatureCard.largeWidth(in: width, count: items.count)
+                                : SeriesReleaseCard.railWidth(width, count: items.count)
                         }
                 }
             }
@@ -74,27 +81,39 @@ struct NewsLargeCard: View {
     /// down, drawn black and white.
     var wishes: NewsWishes = []
     /// The row's height: every card of a row stands as tall as the others.
-    var height: CGFloat = NewsLargeCard.height
+    var height: CGFloat? = nil
+    /// Larger cover and text on an iPad; nil follows the device.
+    var isLarge: Bool? = nil
     let onAction: (NewsAction) async -> Void
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// The home's "En cours" card's height (ReadingFeatureCard), which every
     /// large card of Actualité stands at, whatever its title or its tags say.
     static let height: CGFloat = 149
+    static let largeHeight: CGFloat = 210
     /// What a person's pill adds over the text: its height and the gap under
     /// it, less what it rises into the top margin, so the title keeps its two
     /// lines.
     static let pillRoom: CGFloat = 18
+    static let largePillRoom: CGFloat = 22
 
     /// A row's height: taller by the pill's room when one of its cards
     /// carries a pill, so the cards stay the same height side by side.
-    static func height(for items: [NewsShelfItem]) -> CGFloat {
-        items.contains { $0.pillName != nil } ? height + pillRoom : height
+    static func height(for items: [NewsShelfItem], isLarge: Bool = false) -> CGFloat {
+        let base = isLarge ? largeHeight : height
+        let pill = isLarge ? largePillRoom : pillRoom
+        return items.contains { $0.pillName != nil } ? base + pill : base
     }
     /// The "En cours" card's cover width.
     static let coverWidth: CGFloat = ReadingFeatureCard.coverWidth
+    static let largeCoverWidth: CGFloat = ReadingFeatureCard.largeCoverWidth
     /// The calendar leaf's width and its margin, kept clear by the text.
     private static let leafRoom: CGFloat = 58
 
+    private var resolvedLarge: Bool { isLarge ?? TabSelection.standAtTop(in: sizeClass) }
+    private var resolvedHeight: CGFloat { height ?? (resolvedLarge ? Self.largeHeight : Self.height) }
+    private var resolvedCoverWidth: CGFloat { resolvedLarge ? Self.largeCoverWidth : Self.coverWidth }
     private var card: NewsCard { item.card }
 
     var body: some View {
@@ -104,12 +123,12 @@ struct NewsLargeCard: View {
             PosterCover(
                 book: card.cover,
                 label: PosterLabel(caption: item.word, rating: item.rating),
-                width: Self.coverWidth,
+                width: resolvedCoverWidth,
                 showsEditionTags: false,
                 // Edge to edge over the card's whole height, no rim, as the
                 // "En cours" card: its own corners round it.
                 corner: 0,
-                height: height
+                height: resolvedHeight
             )
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
@@ -147,12 +166,13 @@ struct NewsLargeCard: View {
                 Spacer(minLength: 0)
                 NewsCardButtons(card: card, isWished: isWished, wishes: wishes, onAction: onAction)
             }
+            .largerText(isOn: resolvedLarge)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 14)
             .padding(.trailing, 14)
         }
-        .frame(height: height)
+        .frame(height: resolvedHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if let day {

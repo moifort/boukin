@@ -100,7 +100,7 @@ struct GenrePage: View {
                 if books.isEmpty {
                     PendingChartCard()
                 } else {
-                    CardGrid(spacing: 12, phoneColumns: 1, minimumWidth: 340) {
+                    CardGrid(spacing: 12, phoneColumns: 1, minimumWidth: 400) {
                         ForEach(books) { book in
                             let card = NewsCard.acclaimed(book)
                             NewsAgendaLead(
