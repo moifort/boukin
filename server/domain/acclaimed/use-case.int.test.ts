@@ -188,7 +188,7 @@ describe('the monthly chart pass', () => {
       ...charted(undefined, title, 'Somebody', 4.8, count),
       source: 'audible',
     })
-    const readers = (source: 'goodreads' | 'amazon', count: number, stars = 4.2) => ({
+    const readers = (source: 'goodreads' | 'amazon', count: number, stars = 4.3) => ({
       stars,
       count,
       source,
@@ -220,7 +220,7 @@ describe('the monthly chart pass', () => {
       ['Peu lu, écouté', 4.8, 100, 'audible'],
       ['Chez Amazon', 4.6, 6414, 'amazon'],
       ['Lu et écouté', 4.4, 90_000, 'goodreads'],
-      ['Un de plus', 4.2, 501, 'goodreads'],
+      ['Un de plus', 4.3, 501, 'goodreads'],
     ])
     expect(books.every((book) => !('listeners' in book))).toBe(true)
   })

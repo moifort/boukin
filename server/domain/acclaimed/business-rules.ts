@@ -191,6 +191,10 @@ export const STORE_CHARTS: readonly StoreChart[] = [
 const READERS_ABOVE = 500
 const MIN_LISTENERS = 100
 
+/** The least those readers may rate it, out of five: many votes make a book
+ *  known, not liked. */
+const MIN_READERS_STARS = 4.3
+
 /** Per-source acclaim floors, which choose the books whose votes are asked: Apple Books quantizes averages to 0.5 stars and
  *  carries ~10x fewer French ratings than US, while Audible reports 0.1-star
  *  precision with deep rating counts in both markets. */
@@ -362,16 +366,20 @@ export const acclaimedOf = (
 
 /** The book as its readers rate it, as its page does: by Goodreads' readers or
  *  Amazon's customers when more than 500 voted, else by Audible's listeners from
- *  100 on. Undefined when too few voted anywhere: it is not popular. */
+ *  100 on. Undefined when too few voted anywhere, or when those readers rate it
+ *  under 4.3: the listeners never make up for what more readers think. */
 export const ratedByReaders = (
   { listeners, ...book }: AcclaimedCandidate,
   readers: PublicRating | undefined,
 ): AcclaimedBook | undefined => {
-  if (readers?.source && readers.source !== 'audible' && readers.count > READERS_ABOVE)
-    return { ...book, stars: readers.stars, count: readers.count, source: readers.source }
-  if (listeners && listeners.count >= MIN_LISTENERS)
-    return { ...book, ...listeners, source: 'audible' }
-  return undefined
+  const rated = ((): AcclaimedBook | undefined => {
+    if (readers?.source && readers.source !== 'audible' && readers.count > READERS_ABOVE)
+      return { ...book, stars: readers.stars, count: readers.count, source: readers.source }
+    if (listeners && listeners.count >= MIN_LISTENERS)
+      return { ...book, ...listeners, source: 'audible' }
+    return undefined
+  })()
+  return rated && rated.stars >= MIN_READERS_STARS ? rated : undefined
 }
 
 type ReadBook = Pick<Book, 'genre' | 'status' | 'rating' | 'finishedAt' | 'statusChangedAt'>

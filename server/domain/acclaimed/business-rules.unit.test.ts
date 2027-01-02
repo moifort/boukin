@@ -36,7 +36,7 @@ describe('the votes a popular book stands on', () => {
   ])
   if (!onApple || !onAudible) throw new Error('both are acclaimed')
   const readers = (count: number, source?: 'goodreads' | 'amazon' | 'audible') => ({
-    stars: 4.2,
+    stars: 4.3,
     count,
     ...(source ? { source } : {}),
   })
@@ -44,7 +44,7 @@ describe('the votes a popular book stands on', () => {
   test('are more than 500 of Goodreads or Amazon', () => {
     expect(ratedByReaders(onApple, readers(500, 'goodreads'))).toBeUndefined()
     expect(ratedByReaders(onApple, readers(501, 'goodreads'))).toMatchObject({
-      stars: 4.2,
+      stars: 4.3,
       count: 501,
       source: 'goodreads',
     })
@@ -61,6 +61,12 @@ describe('the votes a popular book stands on', () => {
     })
     const fewer = { ...onAudible, listeners: { stars: 4.8, count: 99 } }
     expect(ratedByReaders(fewer, undefined)).toBeUndefined()
+  })
+
+  test('rate it 4.3 at least, whatever Audible’s listeners think of it', () => {
+    const disliked = { stars: 4.2, count: 90_000, source: 'goodreads' as const }
+    expect(ratedByReaders(onApple, disliked)).toBeUndefined()
+    expect(ratedByReaders(onAudible, disliked)).toBeUndefined()
   })
 
   test('keep the listeners of a book Apple Books rates higher', () => {

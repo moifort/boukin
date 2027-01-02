@@ -9,7 +9,7 @@ builder.queryFields((t) => ({
     type: [AcclaimedBookType],
     description:
       'Découvrir’s « Populaires »: the books the store charts of the genres the reader reads ' +
-      'most acclaim — voted for by more than 500 readers of Goodreads or Amazon, or else 100 ' +
+      'most acclaim — rated 4.3 stars or more by more than 500 readers of Goodreads or Amazon, or else 100 ' +
       'of Audible’s listeners, the book itself, no later ' +
       'volume — in the app’s language, that the reader neither keeps nor turned down, one ' +
       'genre after the other, ten at most. Empty when the reader reads no genre enough.\n\n' +
