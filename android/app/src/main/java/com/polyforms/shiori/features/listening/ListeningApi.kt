@@ -9,6 +9,7 @@ import com.polyforms.shiori.graphql.OrderListeningMutation
 import com.polyforms.shiori.shared.Book
 import com.polyforms.shiori.shared.ReadingStatus
 import com.polyforms.shiori.shared.Showcase
+import com.polyforms.shiori.shared.asDomain
 import java.time.ZoneId
 import com.polyforms.shiori.graphql.SaveAudiblePositionMutation
 import com.polyforms.shiori.graphql.StartAudibleWidevinePlaybackMutation
@@ -68,15 +69,16 @@ object ListeningApi {
         GraphQLClient.perform(OrderListeningMutation(bookIds))
     }
 
-    /** "En cours" in the order the reader listens in, then the pile, the last one shelved first. */
+    /** Every audiobook under way or on the pile, in one listening order. */
     suspend fun queue(): List<Book> {
         if (Showcase.isOn) {
             val dashboard = com.polyforms.shiori.DebugFixtures.dashboard
             return dashboard.reading + dashboard.toRead
         }
         val dashboard = GraphQLClient.fetch(ListeningQueueQuery(ZoneId.systemDefault().id)).dashboard
-        return dashboard.listening.map { it.dashboardBookCard.asBook(ReadingStatus.READING) } +
-            dashboard.toRead.map { it.dashboardBookCard.asBook(ReadingStatus.TO_READ) }
+        return dashboard.listeningQueue.map {
+            it.dashboardBookCard.asBook(it.status?.asDomain ?: ReadingStatus.TO_READ)
+        }
     }
 }
 
