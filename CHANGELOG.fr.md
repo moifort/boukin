@@ -2,6 +2,15 @@
 
 Traduction française de `CHANGELOG.md`, qui fait foi. Les deux fichiers avancent ensemble.
 
+## 1.7 (2027.01.02)
+
+- **Langues** : l'app parle maintenant allemand, espagnol, italien et portugais du Brésil, en plus du français et de l'anglais.
+- **Amis** : les invitations reçues s'affichent en haut de l'onglet Amis. Vous pouvez les accepter, les refuser ou bloquer la personne.
+- **Découvrir** : les livres populaires sont maintenant ceux que leurs lecteurs notent le mieux. Un livre déjà lu, ou une histoire déjà vue à l'écran, se signale d'un geste et n'est plus proposé.
+- **Livre ou audio** : la fiche d'un livre mène à sa version audio sur Audible, et celle d'un livre audio à sa version papier sur Amazon.
+- **Livres audio** : la file « À suivre » se lit exactement dans l'ordre affiché.
+- **iPad** : des couvertures et des cartes plus grandes sur toutes les pages.
+
 ## 1.6 (2026.12.31)
 
 - **iPad** : l'app est maintenant compatible avec l'iPad, en portrait comme en paysage. Vos rayons s'ouvrent à gauche et les couvertures prennent toute la largeur.

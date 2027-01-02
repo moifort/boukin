@@ -49,6 +49,10 @@ export const serverBuildKey = (root: string): string => {
   files.push(
     'CHANGELOG.md',
     'CHANGELOG.fr.md',
+    'CHANGELOG.de.md',
+    'CHANGELOG.es.md',
+    'CHANGELOG.it.md',
+    'CHANGELOG.pt.md',
     'nitro.config.ts',
     'package.json',
     'bun.lock',

@@ -1,11 +1,20 @@
 # Changelog
 
 English is the source of truth. Every served language has its own file, kept in lockstep:
-`CHANGELOG.fr.md`. Only consequential changes are logged — a renamed label or a reworded
+`CHANGELOG.fr.md`, and from 1.7 `CHANGELOG.de.md`, `.es`, `.it` and `.pt`. Only consequential changes are logged — a renamed label or a reworded
 subtitle has no impact on anyone and stays out.
 
 Each version heading carries the App Store version and its release date: `## 1.0 (2026.10.01)`.
 Entries are written when an App Store release is cut, never ahead of it.
+
+## 1.7 (2027.01.02)
+
+- **Languages**: the app now speaks German, Spanish, Italian and Brazilian Portuguese, as well as English and French.
+- **Friends**: the invitations you receive show at the top of the Friends tab. You can accept them, decline them or block the person.
+- **Discover**: popular books are now the ones their readers rate best. A book already read, or a story already seen on screen, is marked in one tap and no longer suggested.
+- **Book or audio**: a book's page leads to its audio edition on Audible, and an audiobook's page to its print edition on Amazon.
+- **Audiobooks**: the Up Next queue plays in exactly the order shown.
+- **iPad**: larger covers and cards on every page.
 
 ## 1.6 (2026.12.31)
 

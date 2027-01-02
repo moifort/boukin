@@ -10,6 +10,10 @@ const target = resolve(root, 'server/system/changelog-content.ts')
 const files: Record<string, string> = {
   en: 'CHANGELOG.md',
   fr: 'CHANGELOG.fr.md',
+  de: 'CHANGELOG.de.md',
+  es: 'CHANGELOG.es.md',
+  it: 'CHANGELOG.it.md',
+  pt: 'CHANGELOG.pt.md',
 }
 
 const byLanguage: Record<string, string> = {}

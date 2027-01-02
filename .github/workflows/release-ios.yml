@@ -171,7 +171,12 @@ jobs:
           # 4000 chars, so keep whole bullets until ~3900 and drop the rest.
           for pair in \
             "fr-FR:CHANGELOG.fr.md" \
-            "en-US:CHANGELOG.md"
+            "en-US:CHANGELOG.md" \
+            "de-DE:CHANGELOG.de.md" \
+            "es-ES:CHANGELOG.es.md" \
+            "es-MX:CHANGELOG.es.md" \
+            "it:CHANGELOG.it.md" \
+            "pt-BR:CHANGELOG.pt.md"
           do
             locale="${pair%%:*}"
             source="${pair#*:}"

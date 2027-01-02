@@ -57,8 +57,8 @@ the fallback for every other iPhone language. What the server writes for a reade
 texts) is in the same languages, `SUPPORTED_LANGUAGES` in `server/domain/shared/language.ts`.
 Never mix languages in a commit message or a comment.
 
-`CHANGELOG.md` is the English source of truth, `CHANGELOG.fr.md` its translation, kept in
-lockstep. Version headings carry the App Store version and its release date
+`CHANGELOG.md` is the English source of truth, `CHANGELOG.fr.md` its translation, and from 1.7
+`CHANGELOG.de.md`, `.es`, `.it` and `.pt`, kept in lockstep. Version headings carry the App Store version and its release date
 (`## 1.0 (2026.10.01)`). Only consequential changes are logged.
 
 **The changelog is written at release time, never during development.** A feature, a fix or a
