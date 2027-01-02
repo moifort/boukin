@@ -160,11 +160,73 @@ struct ListeningQueueOrderTests {
         let next = try await player.upNext()
         #expect(next.map(\.id) == ["VOIE", "FIREMANE"])
     }
+
+    @MainActor
+    @Test("the front's order wins and is promoted to the server when the server disagrees")
+    func frontOrderPromotedToServerOnMismatch() async throws {
+        let suite = UserDefaults(suiteName: "queue-promote-\(UUID().uuidString)")!
+        let order = ListeningQueueOrder(defaults: suite)
+        let current = entry("CURRENT", underWay: true)
+        let voie = entry("VOIE", underWay: false)
+        let champs = entry("CHAMPS", underWay: true)
+        let route = entry("ROUTE", underWay: false)
+        // Front already holds the reader's order, with no pending flag (e.g.
+        // from before the server ranked pile books, or after an offline queueNext).
+        order.save([voie, champs, route])
+
+        let sent = SentOrder()
+        let serverOrder = [champs, voie, route]
+        let client = ListeningClient(
+            start: { _ in throw URLError(.notConnectedToInternet) },
+            contentKey: { _, _ in Data() },
+            savePosition: { _, _, _ in },
+            queue: { after in ([current] + serverOrder).filter { $0.id != after } },
+            order: { ids in sent.record(ids) }
+        )
+        let player = AudiblePlayer(client: client, defaults: suite)
+        defer { player.stop() }
+
+        player.play(current.title)
+        let loaded = try await player.upNext()
+
+        #expect(loaded.map(\.id) == ["VOIE", "CHAMPS", "ROUTE"])
+        #expect(sent.calls == [["book-VOIE", "book-CHAMPS", "book-ROUTE"]])
+        #expect(order.pending == nil)
+    }
+
+    @MainActor
+    @Test("no order mutation is sent when the server already matches the front")
+    func noRedundantSyncWhenServerMatches() async throws {
+        let suite = UserDefaults(suiteName: "queue-match-\(UUID().uuidString)")!
+        let order = ListeningQueueOrder(defaults: suite)
+        let current = entry("CURRENT", underWay: true)
+        let voie = entry("VOIE", underWay: false)
+        let champs = entry("CHAMPS", underWay: true)
+        order.save([voie, champs])
+
+        let sent = SentOrder()
+        let client = ListeningClient(
+            start: { _ in throw URLError(.notConnectedToInternet) },
+            contentKey: { _, _ in Data() },
+            savePosition: { _, _, _ in },
+            queue: { after in [current, voie, champs].filter { $0.id != after } },
+            order: { ids in sent.record(ids) }
+        )
+        let player = AudiblePlayer(client: client, defaults: suite)
+        defer { player.stop() }
+
+        player.play(current.title)
+        let loaded = try await player.upNext()
+
+        #expect(loaded.map(\.id) == ["VOIE", "CHAMPS"])
+        #expect(sent.calls.isEmpty)
+    }
 }
 
 private final class SentOrder: @unchecked Sendable {
     private let lock = NSLock()
-    private var stored: [String] = []
-    var last: [String] { lock.withLock { stored } }
-    func record(_ ids: [String]) { lock.withLock { stored = ids } }
+    private var stored: [[String]] = []
+    var last: [String] { lock.withLock { stored.last ?? [] } }
+    var calls: [[String]] { lock.withLock { stored } }
+    func record(_ ids: [String]) { lock.withLock { stored.append(ids) } }
 }

@@ -585,14 +585,26 @@ final class AudiblePlayer {
         }
     }
 
-    /// The queue the server answers, in the order the reader gave it on this
-    /// iPhone; an order the server has not taken yet is sent again first.
+    /// The queue in the front's authoritative order: any pending local order is
+    /// sent first, and whenever the server answers a different order from the
+    /// one kept on this iPhone (for instance after an upgrade or an offline
+    /// "À la suite"), the front's order wins and is promoted to the server.
     private func queue(after asin: String) async throws -> [ListeningQueueEntry] {
         if let pending = queueOrder.pending, (try? await client.order(pending)) != nil {
             queueOrder.setPending(nil)
         }
         let entries = try await client.queue(asin).filter { !justFinished.contains($0.id) }
-        return queueOrder.applied(to: entries)
+        let ordered = queueOrder.applied(to: entries)
+        if ordered.map(\.id) != entries.map(\.id) {
+            let bookIDs = ordered.compactMap(\.title.bookID)
+            if bookIDs.count == ordered.count, !bookIDs.isEmpty {
+                queueOrder.setPending(bookIDs)
+                if (try? await client.order(bookIDs)) != nil {
+                    queueOrder.setPending(nil)
+                }
+            }
+        }
+        return ordered
     }
 
     /// The queue as the reader dragged it: updated on screen and on the iPhone
