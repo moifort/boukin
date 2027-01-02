@@ -18,6 +18,7 @@
  *
  *   bun scripts/appstore-panels.ts                   # docs/screenshots/appstore/fr/
  *   bun scripts/appstore-panels.ts --language en
+ *   ios-queue run -- bun scripts/appstore-panels.ts --simulator   # captured on the iPhone simulator
  *   bun scripts/appstore-panels.ts --compose-only    # lay out the last captures again
  *   bun scripts/appstore-panels.ts --ipad            # docs/screenshots/appstore/ipad/fr/
  *
@@ -28,13 +29,21 @@
 import { mkdir, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { $ } from 'bun'
-import { type Panel, PANELS_OF } from './appstore-panel-list'
+import {
+  isPanelLanguage,
+  launchArgumentsOf,
+  type Panel,
+  PANEL_LANGUAGES,
+  PANELS_OF,
+} from './appstore-panel-list'
 
 const argv = process.argv.slice(2)
 const LANGUAGE = argv.includes('--language') ? argv[argv.indexOf('--language') + 1] : 'fr'
-if (LANGUAGE !== 'fr' && LANGUAGE !== 'en') throw new Error(`No panels in ${LANGUAGE}: fr or en`)
+if (!isPanelLanguage(LANGUAGE))
+  throw new Error(`No panels in ${LANGUAGE}: ${Object.keys(PANEL_LANGUAGES).join(', ')}`)
 const IS_IPAD = argv.includes('--ipad')
 const COMPOSE_ONLY = argv.includes('--compose-only') || IS_IPAD
+const ON_SIMULATOR = argv.includes('--simulator')
 const PANELS = PANELS_OF(LANGUAGE)
 
 const repoRoot = join(import.meta.dir, '..')
@@ -60,6 +69,7 @@ const PHONE_WIDTH = 1048
 const BEZEL = 28
 const SCREEN_WIDTH = PHONE_WIDTH - 2 * BEZEL
 const CAPTURE_WIDTH = 1179
+const APP_ID = 'com.polyforms.shiori.app'
 const CALLOUT_MARGIN = 56
 
 const escapeHtml = (text: string) =>
@@ -117,7 +127,7 @@ function page(panel: Panel, shot: string) {
     html, body { margin: 0; width: ${WIDTH}px; height: ${HEIGHT}px; overflow: hidden; }
     body { background: radial-gradient(120% 70% at 50% 0%, #22307a 0%, ${MIDNIGHT} 55%, #0c1433 100%);
       font-family: -apple-system, 'SF Pro Display', system-ui, sans-serif; color: #fff; position: relative; }
-    .headline { position: absolute; top: 176px; left: 88px; right: 88px; text-align: center; }
+    .headline { position: absolute; top: 176px; left: 88px; right: 88px; text-align: center; text-wrap: balance; }
     .headline b { display: block; font-size: ${panel.title.length > 34 ? 112 : 124}px; line-height: 1.06; font-weight: 800; letter-spacing: -2px; }
     .headline span { display: block; margin-top: 40px; font-size: 58px; line-height: 1.25; color: #b9c0e6; font-weight: 500; }
     .services { display: flex; justify-content: center; gap: 40px; margin-top: 56px; }
@@ -171,9 +181,9 @@ await mkdir(headerDir, { recursive: true })
 
 const launch = [
   '-AppleLanguages',
-  `(${LANGUAGE})`,
+  `(${PANEL_LANGUAGES[LANGUAGE].app})`,
   '-AppleLocale',
-  LANGUAGE === 'en' ? 'en_US' : 'fr_FR',
+  PANEL_LANGUAGES[LANGUAGE].locale,
   // The phone's own clock and notifications stay out: the panel draws 9:41.
   '-showcase-no-status-bar',
 ]
@@ -212,9 +222,32 @@ const renderPng = async (
   console.log(`  ${output}`)
 }
 
+/** The screen on the booted simulator, holding the app of the last `ios-build.sh sim`, brought
+ *  to the iPhone's width: the callouts are measured on it. */
+const captureOnSimulator = async (panel: Panel, shot: string) => {
+  const launched = Object.entries(launchArgumentsOf(panel, LANGUAGE)).flatMap(([name, value]) =>
+    name === '-showcase' ? [name] : [name, value],
+  )
+  await $`xcrun simctl launch --terminate-running-process booted ${APP_ID} ${launched} -showcase-no-status-bar`.quiet()
+  await Bun.sleep((panel.settle ?? 5) * 1000)
+  const raw = `${shot}.raw.png`
+  // A slow launch leaves the screen black: drawn, a screen never weighs so little.
+  for (let attempt = 0; attempt === 0 || Bun.file(raw).size < 600_000; attempt++) {
+    if (attempt === 10) throw new Error(`${panel.file} in ${LANGUAGE} stays black`)
+    if (attempt > 0) await Bun.sleep(3000)
+    await $`xcrun simctl io booted screenshot ${raw}`.quiet()
+  }
+  // Drawn a moment ago, its covers may still be arriving.
+  await Bun.sleep(2000)
+  await $`xcrun simctl io booted screenshot ${raw}`.quiet()
+  await $`ffmpeg -loglevel error -y -i ${raw} -vf scale=${CAPTURE_WIDTH}:-1 ${shot}`
+  await rm(raw)
+}
+
 for (const panel of PANELS) {
   const shot = join(captures, `${panel.file}.png`)
-  if (!COMPOSE_ONLY)
+  if (!COMPOSE_ONLY && ON_SIMULATOR) await captureOnSimulator(panel, shot)
+  else if (!COMPOSE_ONLY)
     await $`${capture} ${panel.screen} dark ${shot} -- ${[...launch, ...(panel.arguments ?? [])]}`
       .env({ ...process.env, SETTLE: String(panel.settle ?? 5) })
       .quiet()
@@ -227,8 +260,8 @@ for (const panel of PANELS) {
   )
 }
 
-// The product page has one header, the iPhone's.
-if (IS_IPAD) process.exit(0)
+// The product page has one header, the iPhone's, drawn in French and English: it says nothing.
+if (IS_IPAD || (LANGUAGE !== 'fr' && LANGUAGE !== 'en')) process.exit(0)
 
 // The header (16:9, 5244x2950; Apple crops it to 21:9 and 3:2): the player,
 // a series, the year's figures, no text: three full-colour screens. The panels' phone,

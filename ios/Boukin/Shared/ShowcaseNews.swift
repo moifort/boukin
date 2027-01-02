@@ -192,7 +192,6 @@ extension Showcase {
 
     /// The year's prizes, crowned this year so the section shows.
     private static var newsAwards: [AwardSection] {
-        let year = calendar.component(.year, from: .now)
         return AwardSection.previews.map { section in
             AwardSection(genre: section.genre, winners: section.winners.map { winner in
                 AwardWinner(

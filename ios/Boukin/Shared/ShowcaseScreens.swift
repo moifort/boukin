@@ -226,7 +226,7 @@ extension Showcase {
             strip: SeriesStripItem.strip(
                 owned: volumes,
                 spine: spine,
-                currentYear: calendar.component(.year, from: .now),
+                currentYear: year,
                 language: language
             ),
             isCatalogued: true,
@@ -497,7 +497,6 @@ extension Showcase {
     /// The home screen's figures, counted off the shelf above the way the
     /// server counts them.
     static var dashboard: Dashboard {
-        let year = calendar.component(.year, from: .now)
         // A shelf just begun (`-showcase-few-books`): two read, one open, four
         // on the pile, no saga.
         let shelf = Self.books
@@ -507,7 +506,6 @@ extension Showcase {
         let books: [Book] = hasFewBooks ? first(2, .read) + first(1, .reading) + first(4, .toRead) : shelf
         let sagas: [Saga] = hasFewBooks ? [] : Self.sagas
         let read = books.filter { $0.status == .read }
-        func finishedYear(_ book: Book) -> Int? { book.finishedAt.map { calendar.component(.year, from: $0) } }
         let thisYear = read.filter { finishedYear($0) == year }
         let pile = books.filter { $0.status == .toRead }
         let genres = Dictionary(grouping: read, by: \.genre).mapValues(\.count)
@@ -568,7 +566,7 @@ extension Showcase {
     static var readingYears: [ReadingYear] {
         let read = books.filter { $0.status == .read && $0.finishedAt != nil }
             .sorted { $0.finishedAt! > $1.finishedAt! }
-        let byYear = Dictionary(grouping: read) { calendar.component(.year, from: $0.finishedAt!) }
+        let byYear = Dictionary(grouping: read) { finishedYear($0)! }
         return byYear.keys.sorted(by: >).map { year in
             let books = byYear[year] ?? []
             return ReadingYear(year: year, count: books.count, books: books)

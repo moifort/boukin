@@ -225,7 +225,6 @@ extension Showcase {
         let reading = books.filter { $0.status == .reading }
             .sorted { ($0.startedAt ?? .distantPast) > ($1.startedAt ?? .distantPast) }
         let read = shelved.filter { $0.status == .read }
-        let year = calendar.component(.year, from: .now)
         return FriendProfile(
             userId: "me",
             firstName: firstName,
@@ -237,7 +236,7 @@ extension Showcase {
             lastAdded: shelved.first.map { friendBook($0, activity: 1) },
             bookCount: books.count,
             readThisYear: read.filter {
-                $0.finishedAt.map { calendar.component(.year, from: $0) } == year
+                finishedYear($0) == year
             }.count
         )
     }

@@ -54,8 +54,22 @@ enum Showcase {
         isEnglish ? english : french
     }
 
-    /// The language every book of the shelf is in.
-    static let language: BookLanguage = local(.fr, .en)
+    /// A text, in the app's own language when the App Store panels show it there
+    /// (`ShowcaseTranslations`), else in the edition's.
+    static func local(_ french: String, _ english: String) -> String {
+        guard isEnglish else { return french }
+        return ShowcaseTranslations.text(english, in: Bundle.main.preferredLocalizations.first) ?? english
+    }
+
+    /// The language every book of the shelf is in: the app's own, so that none is tagged foreign.
+    static let language: BookLanguage = switch Bundle.main.preferredLocalizations.first {
+    case "fr": .fr
+    case "de": .de
+    case "es": .es
+    case "it": .it
+    case "pt-BR": .pt
+    default: .en
+    }
 
     /// The reader the captures belong to.
     static let firstName = local("Thibaut", "Alex")
@@ -84,6 +98,15 @@ enum Showcase {
     // MARK: - Dates
 
     static let calendar = Calendar.current
+
+    /// The year the shelf counts its reading in: last year's through January, whose own
+    /// would show a single book read.
+    static let year = calendar.component(.year, from: .now.addingTimeInterval(-31 * 86400))
+
+    /// The year a book was finished in, a January one counted with the shelf's.
+    static func finishedYear(_ book: Book) -> Int? {
+        book.finishedAt.map { min(calendar.component(.year, from: $0), year) }
+    }
 
     static func daysAgo(_ days: Double) -> Date {
         .now.addingTimeInterval(-days * 86400)

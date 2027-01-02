@@ -3,7 +3,7 @@
  * The iPad's captures, taken by Maestro on the Mac's 13" simulator from the showcase
  * fixtures: no iPad, no account, no server.
  *
- *   ios-queue run -- bun scripts/ipad-captures.ts          # French and English
+ *   ios-queue run -- bun scripts/ipad-captures.ts          # every language
  *   ios-queue run -- bun scripts/ipad-captures.ts fr
  *
  * Writes docs/screenshots/captures/<lang>/panels-ipad/NN-name.png, held upright, which
@@ -19,7 +19,14 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { $ } from 'bun'
-import { launchArgumentsOf, onIpad, PANELS_OF } from './appstore-panel-list'
+import {
+  isPanelLanguage,
+  type Language,
+  launchArgumentsOf,
+  onIpad,
+  PANEL_LANGUAGES,
+  PANELS_OF,
+} from './appstore-panel-list'
 
 const APP_ID = 'com.polyforms.shiori.app'
 const DEVICE = 'iPad-Pro-13-inch'
@@ -28,10 +35,9 @@ const repoRoot = join(import.meta.dir, '..')
 const app = join(repoRoot, 'build/dd/Build/Products/Debug-iphonesimulator/Boukin.app')
 
 const asked = process.argv.slice(2)
-const languages = (['fr', 'en'] as const).filter(
-  (language) => asked.length === 0 || asked.includes(language),
-)
-if (languages.length === 0) throw new Error('No captures in that language: fr or en')
+const every = Object.keys(PANEL_LANGUAGES).filter(isPanelLanguage)
+const languages = every.filter((language) => asked.length === 0 || asked.includes(language))
+if (languages.length === 0) throw new Error(`No captures in that language: ${every.join(', ')}`)
 if (!(await Bun.file(join(app, 'Info.plist')).exists()))
   throw new Error(`No build at ${app}: run scripts/ios-build.sh sim`)
 
@@ -75,7 +81,7 @@ const launch = (launchArguments: Record<string, string>) =>
     .map(([name, value]) => `      ${JSON.stringify(name)}: ${JSON.stringify(value)}`)
     .join('\n')}`
 
-const capture = async (language: 'fr' | 'en') => {
+const capture = async (language: Language) => {
   const panels = PANELS_OF(language).map(onIpad)
   const output = join(repoRoot, 'docs/screenshots/captures', language, 'panels-ipad')
   await mkdir(output, { recursive: true })
@@ -105,6 +111,8 @@ const capture = async (language: 'fr' | 'en') => {
   for await (const shot of shots.scan(join(work, 'out'))) {
     const name = shot.split('/').at(-1) as string
     const from = join(work, 'out', shot)
+    // The landing page speaks French and English alone.
+    if (name === 'home-wide.png' && language !== 'fr' && language !== 'en') continue
     if (name === 'home-wide.png')
       await $`ffmpeg -loglevel error -y -i ${from} -vf scale=1600:-2 -q:v 4 ${join(repoRoot, 'site/screens', `${language}-ipad.jpg`)}`
     else await Bun.write(join(output, name), Bun.file(from))
@@ -119,11 +127,15 @@ await boot()
 const before = { languages: await languagesOf(), locale: await localeOf() }
 try {
   for (const language of languages) {
-    await speak(language === 'fr' ? ['fr-FR'] : ['en-US'], language === 'fr' ? 'fr_FR' : 'en_US')
+    await speak([PANEL_LANGUAGES[language].system], PANEL_LANGUAGES[language].locale)
     await off()
     await boot()
     await $`xcrun simctl status_bar ${udid} override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3`.quiet()
     await $`xcrun simctl install ${udid} ${app}`.quiet()
+    // The build knows no path of this Mac: the covers are read from the app's caches, as on an iPhone.
+    const data = (await $`xcrun simctl get_app_container ${udid} ${APP_ID} data`.text()).trim()
+    await $`mkdir -p ${data}/Library/Caches/showcase-covers`
+    await $`cp -R ${join(repoRoot, 'docs/screenshots/covers')}/. ${data}/Library/Caches/showcase-covers/`
     await $`xcrun simctl privacy ${udid} grant notifications ${APP_ID}`.quiet().nothrow()
     await capture(language)
   }

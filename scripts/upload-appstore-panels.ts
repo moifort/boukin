@@ -39,8 +39,17 @@ const FAMILIES: Family[] = [
   { name: 'iPad', displayType: 'APP_IPAD_PRO_3GEN_129', folder: 'ipad', width: 2064, height: 2752 },
 ]
 
-/** The App Store locales the listing is written in, by capture language. */
-const LOCALES: Record<string, string> = { fr: 'fr-FR', en: 'en-US' }
+/** The App Store locales the listing is written in, each with the language of its captures:
+ *  Spain and Latin America are two listings of the one Spanish. */
+const LOCALES: Record<string, string> = {
+  'fr-FR': 'fr',
+  'en-US': 'en',
+  'de-DE': 'de',
+  'es-ES': 'es',
+  'es-MX': 'es',
+  it: 'it',
+  'pt-BR': 'pt',
+}
 
 type Screenshot = {
   fileName: string
@@ -139,7 +148,7 @@ const processed = async (setId: string) => {
 // the version as it was.
 const batches: { family: Family; locale: string; panels: string[] }[] = []
 for (const family of FAMILIES)
-  for (const [language, locale] of Object.entries(LOCALES))
+  for (const [locale, language] of Object.entries(LOCALES))
     batches.push({ family, locale, panels: await panelsOf(family, language) })
 
 const checkOnly = process.argv.includes('--check')
@@ -150,7 +159,7 @@ const localizations = await api<Collection<{ locale: string }>>(
   `/v1/appStoreVersions/${version.id}/appStoreVersionLocalizations?limit=50`,
 )
 
-for (const locale of Object.values(LOCALES))
+for (const locale of Object.keys(LOCALES))
   if (!localizations.data.some((l) => l.attributes.locale === locale))
     throw new Error(`The version has no ${locale} localization`)
 

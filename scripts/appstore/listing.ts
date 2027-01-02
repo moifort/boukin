@@ -15,9 +15,9 @@ import { api, type Collection, patch, post, type Single } from './connect'
 
 const metadata = join(import.meta.dir, '../../infra/fastlane/metadata')
 
-/** The App Store locales the listing is written in: a folder each, as `fr-FR`. */
+/** The App Store locales the listing is written in: a folder each, as `fr-FR` or `it`. */
 const listingLocales = async () =>
-  (await readdir(metadata)).filter((entry) => /^[a-z]{2}-[A-Z]{2}$/.test(entry)).sort()
+  (await readdir(metadata)).filter((entry) => /^[a-z]{2}(-[A-Z]{2})?$/.test(entry)).sort()
 
 export const listingText = async (path: string) =>
   (await readFile(join(metadata, path), 'utf8')).trim()
@@ -33,6 +33,26 @@ const SUBSCRIPTION_TEXT: Record<string, Record<string, { name: string; descripti
       name: 'Premium Yearly',
       description: 'Kindle, Audible, alerts and AI import, a year',
     },
+    'de-DE': {
+      name: 'Premium jährlich',
+      description: 'Kindle, Audible, Mitteilungen und KI-Import, 1 Jahr',
+    },
+    'es-ES': {
+      name: 'Premium anual',
+      description: 'Kindle, Audible, avisos e importación con IA, un año',
+    },
+    'es-MX': {
+      name: 'Premium anual',
+      description: 'Kindle, Audible, avisos e importación con IA, un año',
+    },
+    it: {
+      name: 'Premium annuale',
+      description: 'Kindle, Audible, avvisi e importazione IA, un anno',
+    },
+    'pt-BR': {
+      name: 'Premium anual',
+      description: 'Kindle, Audible, avisos e importação com IA, um ano',
+    },
   },
   'com.polyforms.shiori.app.premium.monthly': {
     'fr-FR': {
@@ -42,6 +62,26 @@ const SUBSCRIPTION_TEXT: Record<string, Record<string, { name: string; descripti
     'en-US': {
       name: 'Premium Monthly',
       description: 'Kindle, Audible, alerts and AI import, a month',
+    },
+    'de-DE': {
+      name: 'Premium monatlich',
+      description: 'Kindle, Audible, Mitteilungen und KI-Import, 1 Monat',
+    },
+    'es-ES': {
+      name: 'Premium mensual',
+      description: 'Kindle, Audible, avisos e importación con IA, un mes',
+    },
+    'es-MX': {
+      name: 'Premium mensual',
+      description: 'Kindle, Audible, avisos e importación con IA, un mes',
+    },
+    it: {
+      name: 'Premium mensile',
+      description: 'Kindle, Audible, avvisi e importazione IA, un mese',
+    },
+    'pt-BR': {
+      name: 'Premium mensal',
+      description: 'Kindle, Audible, avisos e importação com IA, um mês',
     },
   },
 }
