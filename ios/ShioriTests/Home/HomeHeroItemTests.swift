@@ -187,6 +187,16 @@ struct HomeHeroItemTests {
         #expect(!HeroLine(pages: ["a", "release"], shown: nil).shifts(from: HeroLine(pages: ["release"])))
     }
 
+    /// A popular book taken brings another one in beside it: neither that one
+    /// nor the one it replaces may slide over the page the reader stays on.
+    @Test func onlyThePageShownSlidesOut() {
+        let pages = AcclaimedBook.previews.prefix(2).map(HomeHeroItem.popular)
+        #expect(pages[0].slidesOut(shown: pages[0].id))
+        #expect(!pages[1].slidesOut(shown: pages[0].id))
+        let wait = HomeHeroItem.arriving("2026-10")
+        #expect(!wait.slidesOut(shown: wait.id))
+    }
+
     @Test func onlyTheWaitHasNoButtons() {
         #expect(!HomeHeroItem.arriving("2026-10").hasButtons)
         #expect(HomeHeroItem.prompt(.kindle).hasButtons)

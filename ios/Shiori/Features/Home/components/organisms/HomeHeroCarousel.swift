@@ -82,16 +82,20 @@ enum HomeHeroItem: Identifiable {
         if case .arriving = self { false } else { true }
     }
 
-    /// A page that leaves slides out as the next one comes in. The wait on the
-    /// selection and the discoveries that follow it melt into one another where
-    /// they stand: the books appear, no page turns.
-    fileprivate var transition: AnyTransition {
-        let sliding = AnyTransition.move(edge: .leading).combined(with: .opacity)
-        return switch self {
-        case .arriving: .opacity
-        case .discovery: .asymmetric(insertion: .opacity, removal: sliding)
-        default: sliding
-        }
+    /// Whether the page slides out as it leaves, the next one coming into its
+    /// place: the page shown alone. One that leaves or comes in beside it —
+    /// a popular book taken, the server lists another after it — would slide
+    /// over the page the reader stays on. Nor the wait on the selection, which
+    /// melts into the discoveries where they stand: no page turns.
+    func slidesOut(shown: ID?) -> Bool {
+        if case .arriving = self { false } else { id == shown }
+    }
+
+    fileprivate func transition(shown: ID?) -> AnyTransition {
+        .asymmetric(
+            insertion: .opacity,
+            removal: slidesOut(shown: shown) ? .move(edge: .leading).combined(with: .opacity) : .opacity
+        )
     }
 
     /// How far ahead a release leads the carousel: six days, so the day it
@@ -432,7 +436,7 @@ struct HomeHeroCarousel: View {
                     // As tall as the carousel, which follows the page shown.
                     .containerRelativeFrame(.horizontal)
                     .frame(height: height)
-                    .transition(item.transition)
+                    .transition(item.transition(shown: shownID))
                 }
             }
             .scrollTargetLayout()
