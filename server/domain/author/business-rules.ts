@@ -308,9 +308,14 @@ export const sagasNotHeldOf = (
       )
     )
   }
+  const seen = new Set<SagaKey>()
   return catalogue.series
     .map((saga) => ({ ...saga, saga: seriesKeyOf(saga.name, catalogue.name, format) }))
-    .filter((saga) => !isHeld(saga))
+    .filter((saga) => {
+      if (isHeld(saga) || seen.has(saga.saga)) return false
+      seen.add(saga.saga)
+      return true
+    })
 }
 
 /** The format the reader takes an author in: heard when most of their books of
@@ -350,11 +355,18 @@ export const worksNotHeldOf = (
 ): AuthorWork[] => {
   const titles = new Set(held.flatMap(titlesKeptOf).map(titleKeyOf))
   const isbns = new Set(held.flatMap((book) => (book.isbn13 ? [book.isbn13] : [])))
-  return bibliography.books.filter(
-    (work) =>
-      !(work.isbn13 && isbns.has(work.isbn13)) &&
-      ![work.title, work.originalTitle].some((title) => title && titles.has(titleKeyOf(title))),
-  )
+  const seen = new Set<string>()
+  return bibliography.books.filter((work) => {
+    const key = titleKeyOf(work.title)
+    if (
+      (work.isbn13 && isbns.has(work.isbn13)) ||
+      [work.title, work.originalTitle].some((title) => title && titles.has(titleKeyOf(title))) ||
+      seen.has(key)
+    )
+      return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** An author's bibliography for readers of a language, if it was asked for. */

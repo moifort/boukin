@@ -66,9 +66,12 @@ const valueOf = (
   if (schema.type === 'array')
     return [0, 1, 2].map((item) => {
       // A list names other books than the one asked about, its first apart.
-      if (item === 0) return valueOf('', schema.items ?? {}, asked, item, today)
       const other = SHELF.filter(({ title }) => title !== asked.title)[item]?.title
-      const about = { title: other, author: asked.author, series: asked.series }
+      // Each simulated saga in an author's bibliography gets its own name so its
+      // catalogue key stays unique.
+      const series = name === 'series' ? `Série simulée ${item + 1}` : asked.series
+      const about =
+        item === 0 ? { ...asked, series } : { title: other, author: asked.author, series }
       return valueOf('', schema.items ?? {}, about, item, today)
     })
   if (schema.type === 'boolean') return true

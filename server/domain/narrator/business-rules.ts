@@ -94,8 +94,14 @@ export const recordingsNotHeldOf = (
       (title) => title !== undefined && titles.has(titleKeyOf(title)),
     ) ||
     (recording.series !== undefined && sagas.has(titleKeyOf(recording.series.name)))
+  const seen = new Set<string>()
   return recordings
-    .filter((recording) => !isHeld(recording))
+    .filter((recording) => {
+      const key = titleKeyOf(recording.title)
+      if (isHeld(recording) || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
     .map(({ series, ...recording }) =>
       series
         ? {

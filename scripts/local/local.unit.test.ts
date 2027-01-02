@@ -109,7 +109,12 @@ describe('the simulated models', () => {
   test('read the shape a web search is given in its prompt', () => {
     const prompt = `Auteur : Ada Vance\n\n${answerShape(AUTHOR_SCHEMA)}`
     expect(schemaIn(prompt)).toEqual(JSON.parse(JSON.stringify(AUTHOR_SCHEMA)))
-    expect(answerTo(prompt, schemaIn(prompt), today)).toMatchObject({ name: 'Ada Vance' })
+    const answer = answerTo(prompt, schemaIn(prompt), today) as {
+      name: string
+      series: { name: string }[]
+    }
+    expect(answer).toMatchObject({ name: 'Ada Vance' })
+    expect(new Set(answer.series.map(({ name }) => name)).size).toBe(3)
   })
 
   test('answer Découvrir’s discoveries as its parser reads them', () => {

@@ -333,6 +333,23 @@ describe('the author page', () => {
     ).toBe(1)
   })
 
+  test('deduplicates sagas that fold to the same catalogue key', () => {
+    const duplicated = {
+      name: AuthorName('Brandon Sanderson'),
+      series: [
+        { name: SeriesName('Skyward') },
+        { name: SeriesName('skyward') },
+        { name: SeriesName('Elantris') },
+      ],
+      books: [],
+    }
+
+    expect(sagasNotHeldOf(duplicated, [], 'book').map((saga) => saga.name)).toEqual([
+      SeriesName('Skyward'),
+      SeriesName('Elantris'),
+    ])
+  })
+
   test('offers the books the reader does not hold, matched on the folded title', () => {
     expect(worksNotHeldOf(catalogue, [{ title: 'ÉLANTRIS' }])).toEqual([
       { title: BookTitle('Warbreaker') },
