@@ -39,6 +39,9 @@ final class AudiblePlayer {
 
     /// What is being listened to. Nil when nothing is: the accessory is gone.
     private(set) var title: ListeningTitle?
+    /// What follows the title playing — the one list drawn in "À suivre" and
+    /// played from its head when the current title ends. Nil until loaded.
+    private(set) var queue: [ListeningQueueEntry]?
     private(set) var phase: Phase = .loading
     /// Sound is coming out: the player plays, not merely asked to.
     private(set) var isPlaying = false
@@ -262,6 +265,9 @@ final class AudiblePlayer {
     /// accessory shows it at once, with a loader, while the licence is asked.
     func play(_ title: ListeningTitle, fromStart: Bool = false) {
         justFinished.remove(title.asin)
+        if let current = queue {
+            queue = current.filter { $0.id != title.asin }
+        }
         if title.asin == self.title?.asin, phase != .loading, !isFailed {
             if fromStart { seek(to: 0) }
             resume()
@@ -558,7 +564,25 @@ final class AudiblePlayer {
     /// the queue the full-screen player lists.
     func upNext() async throws -> [ListeningQueueEntry] {
         guard let asin = title?.asin else { return [] }
-        return try await queue(after: asin)
+        let loaded = try await queue(after: asin)
+        if title?.asin == asin { queue = loaded }
+        return loaded
+    }
+
+    /// Refreshes `queue` for the title playing. Over rows already shown, a
+    /// failure leaves them in place; over nothing, shows the empty queue.
+    func loadQueue() async {
+        guard let asin = title?.asin else {
+            queue = []
+            return
+        }
+        do {
+            let loaded = try await queue(after: asin)
+            if title?.asin == asin { queue = loaded }
+        } catch is CancellationError {
+        } catch {
+            if queue == nil { queue = [] }
+        }
     }
 
     /// The queue the server answers, in the order the reader gave it on this
@@ -571,16 +595,14 @@ final class AudiblePlayer {
         return queueOrder.applied(to: entries)
     }
 
-    /// The queue as the reader dragged it: kept on the iPhone at once, so it
-    /// holds offline and across launches, and "En cours" on the server, the
-    /// title playing first, then the queue's titles under way; a title of the
-    /// pile keeps its status. Sent again at the next look at the queue if it fails.
+    /// The queue as the reader dragged it: updated on screen and on the iPhone
+    /// at once, and sent whole to the server — whether under way or on the
+    /// pile, without moving any book's status. Sent again at the next look at
+    /// the queue if it fails.
     func reorder(_ entries: [ListeningQueueEntry]) async {
+        queue = entries
         queueOrder.save(entries)
-        // The title playing leads "En cours": the queue is what comes after it,
-        // and a book the order leaves out falls to the end.
-        let queued = ListeningQueueOrder.readingPart(of: entries).compactMap(\.title.bookID)
-        let bookIDs = (title?.bookID).map { playing in [playing] + queued.filter { $0 != playing } } ?? queued
+        let bookIDs = entries.compactMap(\.title.bookID)
         queueOrder.setPending(bookIDs)
         do {
             try await client.order(bookIDs)
@@ -590,9 +612,15 @@ final class AudiblePlayer {
         }
     }
 
-    /// A title played next, from its book's page: first in the queue here too.
+    /// A title played next, from its book's page: first in "À suivre" here too.
     func queuedNext(_ asin: String) {
         queueOrder.putFirst(asin)
+        if let current = queue, let index = current.firstIndex(where: { $0.id == asin }) {
+            var updated = current
+            let entry = updated.remove(at: index)
+            updated.insert(entry, at: 0)
+            queue = updated
+        }
     }
 
     /// Pause in `minutes`, or turn the timer off when that choice is the one
@@ -693,6 +721,7 @@ final class AudiblePlayer {
         player.volume = 1
         teardownStream()
         title = nil
+        queue = nil
         widgetSkip = 0
         lastTitle.value = nil
         WidgetPublisher.publishAudio(self)
@@ -898,10 +927,11 @@ final class AudiblePlayer {
         saveNow()
         // Listened to the end: the download has done its work.
         downloads.remove(playback.asin)
+        let fallback = queue?.filter { $0.id != playback.asin && !justFinished.contains($0.id) }.first?.title
         Task { [weak self] in
-            let next = try? await self?.queue(after: playback.asin).first?.title
+            let refreshed = try? await self?.queue(after: playback.asin).first?.title
             guard let self, self.playback?.asin == playback.asin else { return }
-            if let next { self.play(next) }
+            if let next = refreshed ?? fallback { self.play(next) }
         }
     }
 

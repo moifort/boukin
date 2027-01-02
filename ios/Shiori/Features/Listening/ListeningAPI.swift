@@ -69,8 +69,8 @@ enum ListeningAPI {
 }
 
 extension ListeningAPI {
-    /// "En cours" in the order the reader dragged it in the player; a book of
-    /// the pile among them keeps its status.
+    /// The listening queue in the order the reader dragged it in the player,
+    /// whether under way or on the pile; no book's status moves.
     static func order(bookIDs: [String]) async throws {
         _ = try await GraphQLHelpers.perform(
             GraphQLClient.shared.apollo,
@@ -80,8 +80,8 @@ extension ListeningAPI {
 }
 
 extension ListeningAPI {
-    /// "En cours" in the order the reader listens in, then the pile, the last
-    /// one shelved first.
+    /// Every audiobook under way or on the pile, in the single order the
+    /// player shows in "À suivre" and plays next.
     static func queue() async throws -> [Book] {
         #if DEBUG
         if Showcase.isOn {
@@ -93,8 +93,9 @@ extension ListeningAPI {
             GraphQLClient.shared.apollo,
             query: ShioriGraphQL.ListeningQueueQuery(timeZone: TimeZone.current.identifier)
         )
-        return data.dashboard.listening.map { $0.fragments.dashboardBookCard.asBook(status: .reading) }
-            + data.dashboard.toRead.map { $0.fragments.dashboardBookCard.asBook(status: .toRead) }
+        return data.dashboard.listeningQueue.map {
+            $0.fragments.dashboardBookCard.asBook(status: $0.status?.asDomain ?? .toRead)
+        }
     }
 }
 

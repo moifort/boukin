@@ -9,6 +9,7 @@ import type {
   ListeningMinutes,
   NarratorName,
   PageCount,
+  ReadingStatus,
   SeriesMembership,
   StarRating,
   Subgenre,
@@ -38,6 +39,9 @@ export type BookCard = {
   narrators?: NarratorName[]
   /** A recording's cover carries the "Audio" tag, on the dashboard as anywhere. */
   format: BookFormat
+  /** The book's reading status, so a mixed list such as `listeningQueue` knows
+   *  which titles are under way and which sit on the pile. */
+  status?: ReadingStatus
   coverPath?: ObjectPath
   publishedCoverUrl?: CoverUrl
   rating?: StarRating
@@ -129,8 +133,8 @@ export type AnalyticsView = {
   finishes: Finish[]
   /** The book last read or listened to first, as the Library tab shelves them. */
   reading: BookCard[]
-  /** The books of `reading`, by id, in the order the reader listens in: what
-   *  the player's "À suivre" follows. */
+  /** The books of `reading` and the audiobooks of `toRead`, by id, in the order
+   *  the reader listens in: what the player's "À suivre" follows. */
   listeningOrder: BookId[]
   toRead: BookCard[]
   recentFinishes?: BookCard[]
@@ -308,8 +312,12 @@ export type Dashboard<Card = DashboardBook, Saga = DashboardSeries> = {
   pagesPerMonth: MonthPages[]
   hoursPerMonth: MonthHours[]
   reading: Card[]
-  /** "En cours" in the order the reader listens in, ten at most. */
+  /** "En cours" audiobooks in the order the reader listens in (deprecated in
+   *  favour of `listeningQueue`). */
   listening: Card[]
+  /** Every audiobook under way or on the pile, in the single order the player
+   *  shows and plays. */
+  listeningQueue: Card[]
   /** The pile, the book shelved last first, twelve at most. */
   toRead: Card[]
   lastFinished?: Card

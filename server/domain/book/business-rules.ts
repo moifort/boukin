@@ -620,10 +620,15 @@ type ShelvedBook = { title: string } & Pick<
   'addedAt' | 'startedAt' | 'finishedAt' | 'listenedAt' | 'currentPageAt'
 >
 
-/** "En cours" in the order the reader listens in: the books ordered by hand
- *  first, by their rank, then those never ordered — taken up since — the
- *  latest first, as the Library tab shelves them. What the player's "À suivre"
- *  follows. */
+/** Whether a book can sit in the player's listening queue: either under way or
+ *  still on the pile. Finished and dropped books have left the queue. */
+export const isInListeningQueue = (book: Pick<Book, 'status'>): boolean =>
+  book.status === 'reading' || book.status === 'to-read'
+
+/** Books in the order the reader listens in, whether under way or still on the
+ *  pile: the ones ordered by hand first, by their rank, then those never
+ *  ordered — under way first (last active first), then the pile (last shelved
+ *  first). What the player's "À suivre" follows. */
 export const listeningOrderOf = <T extends Book>(books: readonly T[]): T[] => [
   ...books
     .filter((book) => book.listeningRank !== undefined)
@@ -631,7 +636,16 @@ export const listeningOrderOf = <T extends Book>(books: readonly T[]): T[] => [
       (left, right) =>
         (left.listeningRank ?? 0) - (right.listeningRank ?? 0) || shelfOrder(left, right),
     ),
-  ...shelvedOf(books.filter((book) => book.listeningRank === undefined)),
+  ...shelvedOf(
+    books.filter((book) => book.listeningRank === undefined && book.status === 'reading'),
+  ),
+  ...books
+    .filter((book) => book.listeningRank === undefined && book.status !== 'reading')
+    .sort(
+      (left, right) =>
+        right.addedAt.getTime() - left.addedAt.getTime() ||
+        shelfTitleOrder(left.title, right.title),
+    ),
 ]
 
 /** Which of two books the Library tab shelves first: the newest on its shelf

@@ -281,11 +281,17 @@ const withCovers = async (dashboard: Dashboard<BookCard, SeriesProgress>): Promi
     dashboard.lastFinished ? withCover(dashboard.lastFinished) : undefined,
     Promise.all(dashboard.series.map(withCover)),
   ])
-  const signed = new Map(reading.map((card) => [card.id, card]))
-  const listening = await Promise.all(
-    dashboard.listening.map((card) => signed.get(card.id) ?? withCover(card)),
+  const signed = new Map([...reading, ...toRead].map((card) => [card.id, card]))
+  const listeningQueue = await Promise.all(
+    dashboard.listeningQueue.map((card) => signed.get(card.id) ?? withCover(card)),
   )
-  return { ...dashboard, reading, listening, toRead, lastFinished, series }
+  const signedQueue = new Map(listeningQueue.map((card) => [card.id, card]))
+  const listening = await Promise.all(
+    dashboard.listening.map(
+      (card) => signedQueue.get(card.id) ?? signed.get(card.id) ?? withCover(card),
+    ),
+  )
+  return { ...dashboard, reading, listening, listeningQueue, toRead, lastFinished, series }
 }
 
 // The reader's own photo wins over the publisher's cover, as on the book itself.

@@ -636,6 +636,68 @@ describe('building the view', () => {
       'ranked-audio',
       'unranked-audio',
     ])
+    expect(dashboard.listeningQueue.map(({ id }) => String(id))).toEqual([
+      'ranked-audio',
+      'unranked-audio',
+    ])
+  })
+
+  test('orders listeningQueue across in-progress and to-read audiobooks in one list', () => {
+    const paperPile = Array.from({ length: 14 }, (_, index) =>
+      book(`paper-pile-${index}`, {
+        status: 'to-read',
+        format: 'book',
+        addedAt: new Date(`2026-12-${String(10 + index).padStart(2, '0')}T10:00:00.000Z`),
+      }),
+    )
+    const view = analyticsViewOf({
+      userId: reader,
+      timeZone: paris,
+      now: new Date('2026-12-25T10:00:00.000Z'),
+      catalogues: [],
+      books: [
+        ...paperPile,
+        book('voie-des-rois', {
+          status: 'to-read',
+          format: 'audiobook',
+          addedAt: new Date('2026-01-01'),
+          listeningRank: 0,
+        }),
+        book('champs', {
+          status: 'reading',
+          format: 'audiobook',
+          startedAt: new Date('2026-11-01'),
+          listeningRank: 1,
+        }),
+        book('route', {
+          status: 'to-read',
+          format: 'audiobook',
+          addedAt: new Date('2026-02-01'),
+          listeningRank: 2,
+        }),
+        book('firemane', {
+          status: 'reading',
+          format: 'audiobook',
+          startedAt: new Date('2026-12-20'),
+        }),
+        book('unranked-pile-audio', {
+          status: 'to-read',
+          format: 'audiobook',
+          addedAt: new Date('2026-03-01'),
+        }),
+      ],
+    })
+    const dashboard = dashboardOf(view, day('2026-12-25'))
+
+    expect(dashboard.listeningQueue.map(({ id, status }) => [String(id), status])).toEqual([
+      ['voie-des-rois', 'to-read'],
+      ['champs', 'reading'],
+      ['route', 'to-read'],
+      ['firemane', 'reading'],
+      ['unranked-pile-audio', 'to-read'],
+    ])
+    // Deprecated `listening` stays reading-only for older installed builds.
+    expect(dashboard.listening.map(({ id }) => String(id))).toEqual(['champs', 'firemane'])
   })
 
   // The "En cours" card heads the book as the TV app heads an episode: its

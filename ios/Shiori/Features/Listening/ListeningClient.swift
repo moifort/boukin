@@ -7,13 +7,11 @@ struct ListeningClient: Sendable {
     /// A content key the iPhone may keep.
     var contentKey: @Sendable (_ asin: String, _ spc: Data) async throws -> Data
     var savePosition: @Sendable (_ asin: String, _ contentReference: String, _ position: TimeInterval) async throws -> Void
-    /// The audiobooks to play once this one ends, in order: the Audible titles
-    /// under way, in the order the reader set by hand, then the pile, the last
-    /// one shelved first, this one aside. The player plays the first; the queue
-    /// shows them all, so what it lists is what follows.
+    /// The audiobooks to show in "À suivre" and play once this one ends, in
+    /// one order (whether under way or on the pile), this one aside.
     var queue: @Sendable (_ after: String) async throws -> [ListeningQueueEntry]
-    /// "En cours" as the reader dragged it, by book; a book of the pile named
-    /// among them keeps its status.
+    /// The listening queue as the reader dragged it, by book, whether under
+    /// way or on the pile; no book's status moves.
     var order: @Sendable (_ bookIDs: [String]) async throws -> Void = { _ in }
 }
 

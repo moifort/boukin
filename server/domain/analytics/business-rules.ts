@@ -67,7 +67,7 @@ const TOP_GENRES = 4
 /** Bumped whenever the view gains a figure or a rule changes, so a view stored
  *  by an older bundle is rebuilt on its next read instead of answering with a
  *  field it never computed. */
-export const VIEW_VERSION = 29
+export const VIEW_VERSION = 30
 
 // MARK: - Calendar
 
@@ -135,6 +135,7 @@ export const analyticsViewOf = (input: {
     authors: book.authors,
     ...(book.narrators.length > 0 ? { narrators: book.narrators } : {}),
     format: book.format,
+    status: book.status,
     ...coverSourcesOf(book),
     rating: ratingOf(book),
     listeningProgress: listeningProgressOf(book),
@@ -165,10 +166,16 @@ export const analyticsViewOf = (input: {
   })
 
   // The book last read or listened to first, as the Library tab shelves them;
-  // the player's queue follows the order the reader set by hand.
+  // the player's queue holds every audiobook under way or on the pile in one
+  // order, set by hand or by default (under way then pile).
   const underWay = books.filter((book) => book.status === 'reading')
   const reading = shelvedOf(underWay).map(cardOf)
-  const listeningOrder = listeningOrderOf(underWay).map((book) => book.id)
+  const listeningOrder = listeningOrderOf(
+    books.filter(
+      (book) =>
+        book.status === 'reading' || (book.status === 'to-read' && book.format === 'audiobook'),
+    ),
+  ).map((book) => book.id)
 
   const toRead = books
     .filter((book) => book.status === 'to-read')
@@ -396,12 +403,16 @@ const compareSeriesProgress = (left: SeriesProgress, right: SeriesProgress): num
 
 // MARK: - Reading the view against today
 
-/** "En cours" in the order the reader listens in; the shelf's order should a
- *  card be missing from it. */
-const listeningOf = (view: AnalyticsView): BookCard[] => {
-  const cards = new Map(view.reading.map((card) => [card.id, card]))
+/** Every audiobook under way or on the pile in the reader's listening order;
+ *  falls back to under way then pile should a card be missing from `listeningOrder`. */
+const listeningQueueOf = (view: AnalyticsView): BookCard[] => {
+  const audiobooks = [
+    ...view.reading.filter((card) => card.format === 'audiobook'),
+    ...view.toRead.filter((card) => card.format === 'audiobook'),
+  ]
+  const cards = new Map(audiobooks.map((card) => [card.id, card]))
   const ordered = view.listeningOrder.flatMap((id) => cards.get(id) ?? [])
-  return ordered.length === view.reading.length ? ordered : view.reading
+  return ordered.length === audiobooks.length ? ordered : audiobooks
 }
 
 export const dashboardOf = (
@@ -418,6 +429,8 @@ export const dashboardOf = (
     const index = Number(finishedOn.slice(5, 7)) - 1
     booksPerMonth[index] = (booksPerMonth[index] ?? 0) + 1
   }
+  const readingIds = new Set(view.reading.map((card) => card.id))
+  const listeningQueue = listeningQueueOf(view)
 
   return {
     currentYear,
@@ -427,7 +440,8 @@ export const dashboardOf = (
     pagesPerMonth: pagesPerMonthOf(finishes, currentYear),
     hoursPerMonth: hoursPerMonthOf(finishes, currentYear),
     reading: view.reading.slice(0, READING_SHOWN),
-    listening: listeningOf(view).filter((card) => card.format === 'audiobook'),
+    listening: listeningQueue.filter((card) => readingIds.has(card.id)),
+    listeningQueue,
     toRead: view.toRead.slice(0, TO_READ_SHOWN),
     lastFinished: view.lastFinished,
     booksRead: booksReadTrendOf(finishes, today),

@@ -119,8 +119,8 @@ export const datesOnArrival = (
 
 /** Everything a move to `next` writes on the book: the status, the reading
  *  dates it implies and, for a real move, the stamp that lifts its saga. A
- *  book that leaves "En cours" leaves the listening order with it: back
- *  under way one day, it comes in first, as any book taken up does. */
+ *  book that leaves the listening queue (read or dropped) leaves its rank with
+ *  it; moving between the pile and "En cours" keeps its place in the queue. */
 export const statusMoveOf = (
   book: Pick<Book, 'status' | 'startedAt' | 'finishedAt'>,
   next: ReadingStatus,
@@ -135,5 +135,5 @@ export const statusMoveOf = (
   status: next,
   ...datesAfterStatusChange(book, next, now),
   ...statusStampAfterChange(book, next, now),
-  ...(next === 'reading' ? {} : { listeningRank: undefined }),
+  ...(next === 'reading' || next === 'to-read' ? {} : { listeningRank: undefined }),
 })

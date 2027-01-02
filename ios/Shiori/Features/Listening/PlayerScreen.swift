@@ -6,11 +6,9 @@ struct PlayerScreen: View {
     @Environment(\.closePlayer) private var closePlayer
     /// The book of the title playing, once the player has closed.
     let onOpenBook: (String) -> Void
-    /// What follows the title playing, asked again whenever it changes.
-    @State private var queue: [ListeningQueueEntry]?
 
     var body: some View {
-        if let item = PlayerPage.Item(player: player, queue: queue) {
+        if let item = PlayerPage.Item(player: player, queue: player.queue) {
             PlayerPage(item: item) { action in
                 switch action {
                 case .togglePlay: player.togglePlayPause()
@@ -25,22 +23,13 @@ struct PlayerScreen: View {
                     closePlayer?()
                 case let .play(title): player.play(title)
                 case let .reorder(entries):
-                    queue = entries
                     Task { await player.reorder(entries) }
                 }
             }
             .onAppear { player.setFullPlayerVisible(true) }
             .onDisappear { player.setFullPlayerVisible(false) }
             .task(id: player.title?.asin) {
-                queue = nil
-                do {
-                    queue = try await player.upNext()
-                } catch is CancellationError {
-                } catch {
-                    // The queue is a convenience: it stays empty rather than
-                    // getting in the way of what plays.
-                    queue = []
-                }
+                await player.loadQueue()
             }
         } else {
             // Stopped from the lock screen while open: nothing left to show.

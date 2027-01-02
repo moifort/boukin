@@ -1288,9 +1288,9 @@ describe('the listening order', () => {
   const readingOrder = async () =>
     (await BookCommand.orderListening(reader, [], LATER)).map((book) => book.title as string)
 
-  test('leaves a book of the pile on the pile, its status unmoved', async () => {
-    await add('Hypérion', 'reading')
-    await add('Endymion', 'reading')
+  test('ranks a book of the pile first without moving its status', async () => {
+    const first = await add('Hypérion', 'reading')
+    const second = await add('Endymion', 'reading')
     const pile = await add('Seul sur Mars')
 
     const queued = await BookCommand.queueNext(reader, pile.id, LATER)
@@ -1299,7 +1299,10 @@ describe('the listening order', () => {
     expect(queued.status).toBe('to-read')
     expect(fake.data('books', pile.id)?.status).toBe('to-read')
     expect(fake.data('books', pile.id)?.startedAt).toBeUndefined()
-    expect(fake.data('books', pile.id)?.listeningRank).toBeUndefined()
+    expect(fake.data('books', pile.id)?.listeningRank).toBe(0)
+    expect(fake.data('books', first.id)?.listeningRank).toBeGreaterThan(0)
+    expect(fake.data('books', second.id)?.listeningRank).toBeGreaterThan(0)
+    expect((await readingOrder())[0]).toBe('Seul sur Mars')
   })
 
   test('puts a book under way first in "En cours"', async () => {
@@ -1346,15 +1349,16 @@ describe('the listening order', () => {
     expect(fake.data('books', book.id)?.listeningRank).toBeUndefined()
   })
 
-  test('leaves a book of the pile dragged among those under way on the pile', async () => {
+  test('ranks a book of the pile ahead of those under way without moving its status', async () => {
     const reading = await add('Hypérion', 'reading')
     const pile = await add('Dune')
 
     await BookCommand.orderListening(reader, [pile.id, reading.id], LATER)
 
     expect(fake.data('books', pile.id)?.status).toBe('to-read')
-    expect(fake.data('books', pile.id)?.listeningRank).toBeUndefined()
-    expect(fake.data('books', reading.id)?.listeningRank).toBe(0)
+    expect(fake.data('books', pile.id)?.listeningRank).toBe(0)
+    expect(fake.data('books', reading.id)?.listeningRank).toBe(1)
+    expect(await readingOrder()).toEqual(['Dune', 'Hypérion'])
   })
 
   test('says so for a book that is not there', async () => {

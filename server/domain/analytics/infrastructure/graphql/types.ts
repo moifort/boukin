@@ -21,6 +21,7 @@ import {
   BookFormatEnum,
   BookLanguageEnum,
   GenreEnum,
+  ReadingStatusEnum,
 } from '~/domain/book/infrastructure/graphql/enums'
 import { SeriesMembershipType } from '~/domain/book/infrastructure/graphql/types'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
@@ -52,6 +53,13 @@ const DashboardBookType = builder.objectRef<DashboardBook>('DashboardBook').impl
       resolve: (book) => (book.narrators ?? []).map(narratorKeyOf),
     }),
     format: t.field({ type: BookFormatEnum, resolve: (book) => book.format }),
+    status: t.field({
+      type: ReadingStatusEnum,
+      nullable: true,
+      description:
+        'The reading status of the book, used by mixed shelves such as `listeningQueue`.',
+      resolve: (book) => book.status ?? null,
+    }),
     genre: t.field({
       type: GenreEnum,
       nullable: true,
@@ -304,7 +312,17 @@ export const DashboardType = builder.objectRef<Dashboard>('Dashboard').implement
       description:
         'The audiobooks under way in the order the reader listens in: the ones ordered by hand ' +
         'first, then those never ordered, the last listened to first.',
+      deprecationReason:
+        'Use listeningQueue, which holds both in-progress and to-read audiobooks in one listening order.',
       resolve: (dashboard) => dashboard.listening,
+    }),
+    listeningQueue: t.field({
+      type: [DashboardBookType],
+      description:
+        'Every audiobook under way or on the pile, in the single order the player shows and ' +
+        'plays: the ones ordered by hand first (regardless of status), then those never ordered ' +
+        '(under way first, then the pile).',
+      resolve: (dashboard) => dashboard.listeningQueue,
     }),
     toRead: t.field({
       type: [DashboardBookType],

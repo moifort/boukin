@@ -31,16 +31,19 @@ struct ListeningQueueOrderTests {
         #expect(order.applied(to: answered).map(\.id) == ["C", "A", "B"])
     }
 
-    @Test("unseen titles follow the ordered list, those under way before those of the pile")
+    @Test("unseen titles follow the ordered list in the server's exact order, regardless of status")
     func newcomers() {
         let order = store()
         order.save([entry("A", underWay: true), entry("B", underWay: false)])
 
         let answered = [
-            entry("N", underWay: true), entry("A", underWay: true),
-            entry("B", underWay: false), entry("P", underWay: false),
+            entry("P_RANKED", underWay: false),
+            entry("N", underWay: true),
+            entry("A", underWay: true),
+            entry("B", underWay: false),
+            entry("P", underWay: false),
         ]
-        #expect(order.applied(to: answered).map(\.id) == ["A", "B", "N", "P"])
+        #expect(order.applied(to: answered).map(\.id) == ["A", "B", "P_RANKED", "N", "P"])
     }
 
     @Test("a pile book put first stays ahead of titles under way that were never ordered")
@@ -83,16 +86,6 @@ struct ListeningQueueOrderTests {
         #expect(order.saved == ["B", "A"])
     }
 
-    @Test("En cours is sent alone, the pile's titles left out")
-    func readingPart() {
-        let entries = [
-            entry("A", underWay: true), entry("P", underWay: false),
-            entry("B", underWay: true), entry("Q", underWay: false),
-        ]
-        #expect(ListeningQueueOrder.readingPart(of: entries).map(\.id) == ["A", "B"])
-        #expect(ListeningQueueOrder.readingPart(of: [entry("Q", underWay: false)]).isEmpty)
-    }
-
     @Test("an order the server has not taken waits to be sent")
     func pending() {
         let order = store()
@@ -103,18 +96,20 @@ struct ListeningQueueOrderTests {
     }
 
     @MainActor
-    @Test("upNext keeps the dragged next book ahead of a title that was playing during the drag")
-    func playerUpNextKeepsDraggedOrder() async throws {
+    @Test("reorder sends both pile and in-progress books to the server and updates player.queue immediately")
+    func playerReorderSendsWholeList() async throws {
         let firemane = entry("FIREMANE", underWay: true)
         let current = entry("CURRENT", underWay: true)
         let voie = entry("VOIE", underWay: false)
         let champs = entry("CHAMPS", underWay: true)
         let all = [firemane, current, champs, voie]
+        let sent = SentOrder()
         let client = ListeningClient(
             start: { _ in throw URLError(.notConnectedToInternet) },
             contentKey: { _, _ in Data() },
             savePosition: { _, _, _ in },
-            queue: { after in all.filter { $0.id != after } }
+            queue: { after in all.filter { $0.id != after } },
+            order: { ids in sent.record(ids) }
         )
         let player = AudiblePlayer(
             client: client,
@@ -123,15 +118,21 @@ struct ListeningQueueOrderTests {
         defer { player.stop() }
 
         player.play(firemane.title)
-        await player.reorder([current, voie, champs])
+        await player.reorder([voie, current, champs])
+
+        #expect(player.queue?.map(\.id) == ["VOIE", "CURRENT", "CHAMPS"])
+        #expect(sent.last == ["book-VOIE", "book-CURRENT", "book-CHAMPS"])
+
         player.play(current.title)
+        #expect(player.queue?.map(\.id) == ["VOIE", "CHAMPS"])
 
         let next = try await player.upNext()
         #expect(next.map(\.id) == ["VOIE", "CHAMPS", "FIREMANE"])
+        #expect(player.queue?.map(\.id) == ["VOIE", "CHAMPS", "FIREMANE"])
     }
 
     @MainActor
-    @Test("queuedNext puts a pile book first even when the queue was never dragged")
+    @Test("queuedNext puts a pile book first in both player.queue and upNext")
     func playerQueuedNextBeatsUnderWay() async throws {
         let firemane = entry("FIREMANE", underWay: true)
         let current = entry("CURRENT", underWay: true)
@@ -150,9 +151,20 @@ struct ListeningQueueOrderTests {
         defer { player.stop() }
 
         player.play(current.title)
+        await player.loadQueue()
+        #expect(player.queue?.map(\.id) == ["FIREMANE", "VOIE"])
+
         player.queuedNext(voie.id)
+        #expect(player.queue?.map(\.id) == ["VOIE", "FIREMANE"])
 
         let next = try await player.upNext()
         #expect(next.map(\.id) == ["VOIE", "FIREMANE"])
     }
+}
+
+private final class SentOrder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String] = []
+    var last: [String] { lock.withLock { stored } }
+    func record(_ ids: [String]) { lock.withLock { stored = ids } }
 }

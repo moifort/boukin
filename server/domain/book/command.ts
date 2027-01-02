@@ -6,6 +6,7 @@ import {
   completedRecommendation,
   datesAfterCorrection,
   datesAfterStatusChange,
+  isInListeningQueue,
   kindleLinkUnder,
   kindleMoveOf,
   listeningOrderOf,
@@ -313,8 +314,11 @@ const advisedByFriend = async (userId: UserId, book: Book): Promise<Book> => {
 
 /** Rank books in the order given, each under way: a book already at its
  *  place is not written again. */
-/** A book "En cours": the only ones the listening order ranks. */
-const isUnderWay = (book: Book): boolean => book.status === 'reading'
+/** Books that already belong to the ranked slice: every book under way and
+ *  every pile book the reader previously placed in the queue. Untouched pile
+ *  books keep `listeningRank: undefined` so ranking stays bounded in writes. */
+const alreadyInRankedQueue = (book: Book): boolean =>
+  book.status === 'reading' || (book.status === 'to-read' && book.listeningRank !== undefined)
 
 const rankListening = async (
   ordered: readonly Book[],
@@ -322,7 +326,7 @@ const rankListening = async (
   batch: WriteBatch | undefined,
 ): Promise<Book[]> => {
   const ranked: Book[] = []
-  for (const [listeningRank, book] of ordered.filter(isUnderWay).entries()) {
+  for (const [listeningRank, book] of ordered.filter(isInListeningQueue).entries()) {
     if (book.listeningRank === listeningRank) {
       ranked.push(book)
       continue
@@ -623,11 +627,10 @@ export namespace BookCommand {
       }
     })
 
-  /** Put a book first in the reader's listening order. Its status never
-   *  moves: a book under way leads "En cours", every other one under way
-   *  ranked behind it in the order it stood, so it stays first until the
-   *  reader moves it; any other book is left as it is, the player keeping its
-   *  place in the queue on the iPhone. */
+  /** Put a book first in the reader's listening order, whether under way or
+   *  still on the pile. Its status never moves: it takes rank 0, every other
+   *  book in the ranked queue behind it in the order it stood, while finished
+   *  or dropped books are left unchanged. */
   export const queueNext = async (
     userId: UserId,
     bookId: BookId,
@@ -637,18 +640,18 @@ export namespace BookCommand {
     const library = await repository.findAllByUser(userId)
     const book = library.find((candidate) => candidate.id === bookId)
     if (!book) return 'not-found'
+    if (!isInListeningQueue(book)) return book
     const others = library.filter(
-      (candidate) => candidate.status === 'reading' && candidate.id !== bookId,
+      (candidate) => candidate.id !== bookId && alreadyInRankedQueue(candidate),
     )
-    if (!isUnderWay(book)) return book
     const [queued] = await rankListening([book, ...listeningOrderOf(others)], now, batch)
     return queued ?? book
   }
 
-  /** Order "En cours" as the reader dragged it in the player: the books
-   *  under way named first, in that order — a book of the pile named among
-   *  them keeps its status and its place out of "En cours" — then those
-   *  under way the reader did not name, read on paper, in the order they
+  /** Order the player's listening queue as the reader dragged it, whether the
+   *  books are under way or still on the pile — no book's status ever moves.
+   *  The named queueable books take ranks 0…k-1 in that order, followed by the
+   *  other books under way and previously ranked pile books in the order they
    *  stood. Returns the books as ranked. */
   export const orderListening = async (
     userId: UserId,
@@ -657,9 +660,12 @@ export namespace BookCommand {
     batch?: WriteBatch,
   ): Promise<Book[]> => {
     const library = await repository.findAllByUser(userId)
-    const named = bookIds.flatMap((id) => library.filter((book) => book.id === id))
+    const named = bookIds.flatMap((id) =>
+      library.filter((book) => book.id === id && isInListeningQueue(book)),
+    )
+    const namedIds = new Set(named.map((book) => book.id))
     const rest = listeningOrderOf(
-      library.filter((book) => book.status === 'reading' && !bookIds.includes(book.id)),
+      library.filter((book) => !namedIds.has(book.id) && alreadyInRankedQueue(book)),
     )
     return rankListening([...named, ...rest], now, batch)
   }

@@ -29,15 +29,13 @@ mutation OrderListening($ids: [BookId!]!) {
   orderListening(ids: $ids)
 }
 
-# What the player plays once a title ends: "En cours" in the order the reader
-# listens in, then the pile.
+# What the player shows in "À suivre" and plays once a title ends: every
+# audiobook under way or on the pile, in one listening order.
 query ListeningQueue($timeZone: TimeZone!) {
   dashboard(timeZone: $timeZone) {
-    listening {
+    listeningQueue {
       ...DashboardBookCard
-    }
-    toRead {
-      ...DashboardBookCard
+      status
     }
   }
 }

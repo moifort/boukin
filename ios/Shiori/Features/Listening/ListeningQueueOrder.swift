@@ -1,10 +1,9 @@
 import Foundation
 
 /// The order the reader gave the player's "À suivre", kept on the iPhone so it
-/// holds across launches and restarts, offline included. The server keeps the
-/// order of "En cours" too (`orderListening`); this copy also keeps the pile's
-/// part of the list, which the server orders by date, and an order the server
-/// has not taken yet, sent again at the next look at the queue.
+/// holds offline and across launches while an order waits to reach the server
+/// (`orderListening`), which stores the same order for both in-progress and
+/// to-read books.
 struct ListeningQueueOrder {
     private let defaults: UserDefaults
 
@@ -18,7 +17,7 @@ struct ListeningQueueOrder {
     /// The titles as the reader last ordered them, by ASIN.
     var saved: [String] { defaults.stringArray(forKey: Self.savedKey) ?? [] }
 
-    /// "En cours" as dragged, by book, while the server has not taken it.
+    /// The queue as dragged, by book, while the server has not taken it.
     var pending: [String]? { defaults.stringArray(forKey: Self.pendingKey) }
 
     /// The queue as the reader dragged it.
@@ -36,8 +35,8 @@ struct ListeningQueueOrder {
     }
 
     /// The queue the server answered, in the reader's order: the titles they
-    /// ordered first, in that order; any title not yet ordered behind them,
-    /// those under way before those of the pile, in the server's order.
+    /// ordered first, in that exact order, then any title not yet ordered in
+    /// the server's order — never reshuffled by status.
     func applied(to entries: [ListeningQueueEntry]) -> [ListeningQueueEntry] {
         Self.ordered(entries, by: saved)
     }
@@ -47,13 +46,6 @@ struct ListeningQueueOrder {
         let rank = Dictionary(saved.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         let known = entries.filter { rank[$0.id] != nil }.sorted { rank[$0.id]! < rank[$1.id]! }
         let new = entries.filter { rank[$0.id] == nil }
-        return known + new.filter { $0.isUnderWay } + new.filter { !$0.isUnderWay }
-    }
-
-    /// The books to send as "En cours": the titles under way, in the queue's
-    /// order. A title of the pile keeps its status wherever it is dragged:
-    /// its place is kept on the iPhone alone.
-    static func readingPart(of entries: [ListeningQueueEntry]) -> [ListeningQueueEntry] {
-        entries.filter(\.isUnderWay)
+        return known + new
     }
 }
