@@ -169,6 +169,7 @@ struct ContentView: View {
     var body: some View {
         root
             .environment(pages)
+            .environment(\.coverWash, TabSelection.standAtTop(in: sizeClass) ? .vividCoverWash : .paleCoverWash)
             .modifier(LightBarEdge(placement: pillPlacement))
             .sheet(isPresented: addSheetPresented, onDismiss: actOnPendingSource) {
                 addSheet(onClosePanel: nil)

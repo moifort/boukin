@@ -107,7 +107,7 @@ struct SeriesHero<Actions: View>: View {
             if let language, language.isForeign {
                 Text(language.label)
                     .font(.caption)
-                    .foregroundStyle(Color.primary.opacity(0.75))
+                    .foregroundStyle(.heroInk(0.75))
                     .accessibilityIdentifier("series-language")
             }
         }

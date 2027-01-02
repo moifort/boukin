@@ -207,7 +207,7 @@ struct BookHero<Actions: View>: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(Color.primary.opacity(0.8))
+                .foregroundStyle(.heroInk(0.8))
                 .lineLimit(1)
                 .padding(.trailing, besideLeaf)
                 .accessibilityElement(children: .combine)
@@ -323,7 +323,7 @@ struct BookHero<Actions: View>: View {
                 if !line.isEmpty {
                     Text(line)
                         .font(.caption)
-                        .foregroundStyle(Color.primary.opacity(0.75))
+                        .foregroundStyle(.heroInk(0.75))
                         .lineLimit(2)
                         .accessibilityIdentifier("book-state")
                 }

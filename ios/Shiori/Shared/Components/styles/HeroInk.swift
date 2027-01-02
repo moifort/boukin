@@ -11,7 +11,7 @@ struct HeroInk: ShapeStyle {
     var opacity: Double?
 
     static let lightFloor = 0.7
-    static let vividFloor = 0.8
+    static let vividFloor = 0.85
 
     func resolve(in environment: EnvironmentValues) -> some ShapeStyle {
         if environment.colorScheme == .light {

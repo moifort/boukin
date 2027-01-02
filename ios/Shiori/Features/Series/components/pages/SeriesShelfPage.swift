@@ -41,6 +41,10 @@ struct SeriesShelfPage: View {
     var selectedFormat: BookFormat?
     let onAction: (SeriesShelfAction) -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+    private var cardSize: CGSize { isLarge ? SeriesCardRail.largeCardSize : SeriesCardRail.cardSize }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 30) {
@@ -169,7 +173,7 @@ struct SeriesShelfPage: View {
                         .transition(.opacity)
                     }
                 }
-                CardGrid {
+                CardGrid(minimumWidth: isLarge ? cardSize.width : 220) {
                     ForEach(series) { saga in
                         SeriesShowCard(
                             series: saga.progress,
@@ -179,8 +183,9 @@ struct SeriesShelfPage: View {
                         ) {
                             onAction(.openSeries(saga))
                         }
+                        .largerText(isOn: isLarge)
                         .accessibilityIdentifier("series-card")
-                        .frame(height: 128)
+                        .frame(height: cardSize.height)
                         .contextMenu {
                             if saga.isSetAside {
                                 Button("Suivre à nouveau", systemImage: "bell") { onAction(.follow(saga)) }

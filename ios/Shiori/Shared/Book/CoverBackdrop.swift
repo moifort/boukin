@@ -45,7 +45,7 @@ struct CoverBackdrop: View {
                 if washes {
                     // A wash of the page over the cover: its hue stays, its
                     // depth goes, so dark text reads over any cover.
-                    Color(.systemBackground).opacity(url != nil || tint == nil ? coverWash : 0.7)
+                    Color(.systemBackground).opacity(url != nil || tint == nil ? coverWash : min(coverWash + 0.1, 0.7))
                 } else if url != nil || tint == nil {
                     LinearGradient(
                         colors: [.black.opacity(0.45), .black.opacity(0.25), .black.opacity(0.4)],
@@ -86,9 +86,9 @@ extension EnvironmentValues {
 
 extension Double {
     static let paleCoverWash = 0.62
-    /// The wash of an iPad's home, whose hero is the size of a picture: the
-    /// lightest that keeps the page's ink at 4.5:1 over a black cover.
-    static let vividCoverWash = 0.45
+    /// The wash of an iPad's heroes, whose artwork is the size of a picture:
+    /// lets the cover's colours show through while keeping `HeroInk` readable.
+    static let vividCoverWash = 0.35
 }
 
 #Preview {

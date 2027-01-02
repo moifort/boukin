@@ -209,8 +209,9 @@ phone's layout once the width is compact.
   (`TabSelection.standAtTop(in: sizeClass)`): the hero covers (`200 pt` in `HomeHeroCarousel`,
   `BookHero`, `SeriesHero`, `FriendReadingHero`, `FriendLastReadHero`, with buttons beside the cover
   in book heroes), the poster rails (`160 pt` in `PosterCover`, `PosterRow`, `NewsPersonTile`,
-  `GenrePosters`, `ShareListTile`), the series card rails (`275 × 176 pt` in `SeriesCardRail` and
-  `NewsSeriesRail`), and the large rail cards (`140 pt` cover, `210 pt` tall, `ReadingFeatureCard.largeWidth`
+  `GenrePosters`, `ShareListTile`), the series cards (`275 × 176 pt` in `SeriesCardRail`,
+  `NewsSeriesRail`, `SeriesShelfPage`, `PileSeriesPage`, `WishlistSeriesPage`, and
+  `SetAsideSeriesPage`), and the large rail cards (`140 pt` cover, `210 pt` tall, `ReadingFeatureCard.largeWidth`
   in `ReadingFeatureCard`, `NewsLargeCard`, `NewsAgendaLead`, `SeriesReleaseCard`), with `largerText()`
   for the words beside a grown cover. On the home, the hero opens the page, the figures sit at its
   foot, and its colours fade out past them. The two columns are the Duo's alone.
@@ -851,8 +852,8 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 
 - **Light mode is designed, not inherited** (most readers use it).
   A page's hero follows the scheme: `CoverBackdrop` is a pale wash of the cover in light (the
-  page's ground under the blurred cover, then 62 % of `systemBackground` over it, 45 % on an iPad's
-  home: `coverWash`, which `HeroInk` follows to keep 4.5:1) and a darkened
+  page's ground under the blurred cover, then 62 % of `systemBackground` over it, 35 % on an iPad:
+  `coverWash`, which `HeroInk` follows by raising its floor to 85 %) and a darkened
   ground in dark; its text uses `Color.primary`, never `.white`. A card's backdrop
   (`ground: .clear`) sits over the page like a cover and stays dark in both schemes, with
   white text. Restated for light:

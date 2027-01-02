@@ -22,6 +22,10 @@ struct WishlistSeriesPage: View {
     var isLoading = false
     let onAction: (WishlistSeriesAction) -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+    private var cardSize: CGSize { isLarge ? SeriesCardRail.largeCardSize : SeriesCardRail.cardSize }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -31,12 +35,13 @@ struct WishlistSeriesPage: View {
                         selected: selectedGenre?.rawValue
                     ) { onAction(.selectGenre($0.flatMap(BookGenre.init(rawValue:)))) }
                 }
-                CardGrid {
+                CardGrid(minimumWidth: isLarge ? cardSize.width : 220) {
                     ForEach(series) { saga in
                         SeriesShowCard(series: saga.progress, isCompact: true, note: saga.countLine) {
                             onAction(.open(saga))
                         }
-                        .frame(height: 128)
+                        .largerText(isOn: isLarge)
+                        .frame(height: cardSize.height)
                         .accessibilityIdentifier("wishlist-series-card")
                         .transition(.homeCard)
                     }

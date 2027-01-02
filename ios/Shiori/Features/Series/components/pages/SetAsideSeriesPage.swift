@@ -9,6 +9,10 @@ struct SetAsideSeriesPage: View {
     let onOpen: (FollowedSeries) -> Void
     let onFollow: (FollowedSeries) -> Void
 
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var isLarge: Bool { TabSelection.standAtTop(in: sizeClass) }
+    private var cardSize: CGSize { isLarge ? SeriesCardRail.largeCardSize : SeriesCardRail.cardSize }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -16,10 +20,11 @@ struct SetAsideSeriesPage: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 20)
-                CardGrid {
+                CardGrid(minimumWidth: isLarge ? cardSize.width : 220) {
                     ForEach(series) { saga in
                         SeriesShowCard(series: saga.progress, isCompact: true, isSetAside: true) { onOpen(saga) }
-                            .frame(height: 128)
+                            .largerText(isOn: isLarge)
+                            .frame(height: cardSize.height)
                             .contextMenu {
                                 Button("Suivre à nouveau", systemImage: "bell") { onFollow(saga) }
                             }

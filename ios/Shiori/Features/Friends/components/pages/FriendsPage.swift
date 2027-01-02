@@ -173,10 +173,15 @@ struct FriendsPage: View {
             .animation(.smooth, value: sharesNothing)
             .animation(.smooth, value: invitations)
             .background(alignment: .top) {
-                CoverBackdrop(url: backdropURL, fadeHeight: 160, ground: Color(.systemBackground))
+                CoverBackdrop(
+                    url: backdropBook?.coverURL,
+                    fadeHeight: 160,
+                    ground: Color(.systemBackground),
+                    tint: backdropBook?.coverGround
+                )
                     .frame(height: 760)
                     .offset(y: -300)
-                    .animation(reduceMotion ? nil : .smooth, value: backdropURL)
+                    .animation(reduceMotion ? nil : .smooth, value: backdropBook?.id)
             }
         }
         .scrollPosition($scroll)
@@ -228,10 +233,10 @@ struct FriendsPage: View {
     /// The colours under the avatars follow the book in view: the one being
     /// read, else the last one finished. Every friend shown: the latest
     /// reading of the friend active last.
-    private var backdropURL: URL? {
-        if !isOne, let latest = latestReadings.first { return latest.book.book.coverURL }
-        if isOne, !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book.coverURL }
-        return (shelf.finished.first ?? shelf.liked.first ?? shelf.pile.first)?.book.book.coverURL
+    private var backdropBook: Book? {
+        if !isOne, let latest = latestReadings.first { return latest.book.book }
+        if isOne, !shelf.reading.isEmpty { return shelf.reading[readingIndex].book.book }
+        return (shelf.finished.first ?? shelf.liked.first ?? shelf.pile.first)?.book.book
     }
 }
 
