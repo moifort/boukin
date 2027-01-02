@@ -59462,7 +59462,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ gelesenes Buch"
+            "value" : "Buch %@ gelesen"
           }
         },
         "en" : {
@@ -59582,7 +59582,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ gelesene Bücher"
+            "value" : "Bücher %@ gelesen"
           }
         },
         "en" : {
