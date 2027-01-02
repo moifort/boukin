@@ -380,7 +380,7 @@ final class ScanViewModel {
         }
         let title = draft.title
         let author = draft.authors.first
-        let effectiveLanguage = language ?? .fr
+        let effectiveLanguage = language ?? BookLanguage.app ?? .fr
         do {
             let rating = try await client.publicRating(title, author, effectiveLanguage, format)
             guard self.draft?.title == title else { return }

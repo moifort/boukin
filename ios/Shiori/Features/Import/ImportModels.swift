@@ -63,7 +63,7 @@ enum AmazonMarketplace: String, CaseIterable, Identifiable, Sendable {
     static var suggested: AmazonMarketplace {
         suggested(
             // The device's own first language, not the app's: the app speaks
-            // French only, so its language would say French for everyone.
+            // fewer languages than the stores, Japanese among the missing.
             language: Locale.preferredLanguages.first.map { Locale.Language(identifier: $0) },
             region: Locale.current.region?.identifier
         )

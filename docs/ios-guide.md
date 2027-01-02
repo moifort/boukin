@@ -896,8 +896,22 @@ Previews check how a view looks; unit tests check what the app decides. They do 
 Strings are written in French in Swift and are the catalogue keys (`sourceLanguage: fr`); the
 development language is English, the fallback for every other iPhone language. Every key needs
 an explicit `fr` unit, or a French iPhone falls back to English. After any on-screen text
-change: build, then `bun scripts/check-strings.ts <derived-data> --write`, fill the English,
-and commit the catalogue with the UI. CI runs the same check without `--write`.
+change: build, then `bun scripts/check-strings.ts <derived-data> --write`, fill the translations
+it lists, and commit the catalogue with the UI. CI runs the same check without `--write`.
+
+The app speaks French, English, German (`de`), Spanish (`es`), Italian (`it`) and Brazilian
+Portuguese (`pt-BR`, `pt` on the server):
+
+- **The reader is addressed informally**: « du », « tú », « tu », « você ». French keeps « vous ».
+- **A count agrees through plural variations**, never « (s) ».
+- **A text built around a date or a month reads with what it receives**: « octobre 2027 » and
+  « 2027 » go through the same key. Where a language has no preposition for both (German,
+  Italian), the translation leaves it out or uses a colon (« Uscita: %@ »).
+- **What names the app's language says the language** (« Bientôt en FR » is « Bald auf Deutsch »).
+- German runs about a third longer than French: a changed label is looked at in German too
+  (`scripts/local-app.sh --language de --no-build`).
+- The showcase, its covers and the store panels exist in French and English only; every other
+  language is shown the English ones.
 
 ## GraphQL
 

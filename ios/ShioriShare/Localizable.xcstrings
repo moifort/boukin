@@ -3,10 +3,22 @@
   "strings" : {
     "Gardé pour Boukin" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Boukin gespeichert"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved for Boukin"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado para Boukin"
           }
         },
         "fr" : {
@@ -14,15 +26,39 @@
             "state" : "translated",
             "value" : "Gardé pour Boukin"
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato per Boukin"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado para o Boukin"
+          }
         }
       }
     },
     "Ouvrez Boukin : le livre vous sera proposé, à vérifier avant d'être ajouté." : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne Boukin: Das Buch wird dir vorgeschlagen, zum Prüfen vor dem Hinzufügen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open Boukin: the book will be suggested to you, to check before it’s added."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Boukin: el libro se te propondrá, para revisarlo antes de añadirlo."
           }
         },
         "fr" : {
@@ -30,21 +66,57 @@
             "state" : "translated",
             "value" : "Ouvrez Boukin : le livre vous sera proposé, à vérifier avant d'être ajouté."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Boukin: il libro ti sarà proposto, da verificare prima di aggiungerlo."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o Boukin: o livro será sugerido, para conferir antes de adicionar."
+          }
         }
       }
     },
     "Terminé" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done"
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminé"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fine"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concluído"
           }
         }
       }

@@ -4,7 +4,7 @@
 #   scripts/local-app.sh                         # the real library (E2E-C; E2E-B where there is none)
 #   scripts/local-app.sh --account a             # a, b, c, d: see docs/local-server.md
 #   scripts/local-app.sh --appearance dark       # light or dark, in the app alone
-#   scripts/local-app.sh --language en           # fr by default
+#   scripts/local-app.sh --language en           # fr by default; en, de, es, it, pt-BR
 #   scripts/local-app.sh --no-build              # the app this checkout built last
 #   scripts/local-app.sh --no-launch             # all but the launch, whose arguments are printed
 #   scripts/local-app.sh --shot <out.png>        # what the simulator shows now, nothing else
@@ -37,7 +37,15 @@ while [ $# -gt 0 ]; do
 done
 case "$account" in "" | a | b | c | d) ;; *) usage ;; esac
 case "$appearance" in "" | light | dark) ;; *) usage ;; esac
-case "$language" in fr | en) ;; *) usage ;; esac
+case "$language" in
+  fr) region=fr_FR ;;
+  en) region=en_US ;;
+  de) region=de_DE ;;
+  es) region=es_ES ;;
+  it) region=it_IT ;;
+  pt-BR) region=pt_BR ;;
+  *) usage ;;
+esac
 case "$shot" in "" | /*) ;; *) shot="$PWD/$shot" ;; esac
 
 cd "$(dirname "$0")/.."
@@ -159,7 +167,6 @@ echo "$account" >"$last"
 # The release alerts' permission dialog would cover the first screen.
 xcrun simctl privacy "$udid" grant notifications "$BUNDLE_ID" 2>/dev/null || true
 
-region=$([ "$language" = en ] && echo en_US || echo fr_FR)
 arguments=(
   -serverURL "http://127.0.0.1:$server_port"
   -uiTestAuthEmulator "127.0.0.1:$auth_port"

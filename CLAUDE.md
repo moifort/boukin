@@ -50,8 +50,10 @@ Firestore, Sentry projects, Xcode targets and module names.
 Everything versioned and technical is written in **English**: commit messages, code, comments,
 documentation. The only non-English prose is user-facing copy: the served changelog
 translations (`CHANGELOG.fr.md`) and the iOS app's on-screen text (`Localizable.xcstrings`).
-The app's strings are written in French in the Swift code and translated into English in the
-catalogue; English is the development language, the fallback for every other iPhone language.
+The app's strings are written in French in the Swift code and translated in the catalogue into
+English, German, Spanish, Italian and Brazilian Portuguese; English is the development language,
+the fallback for every other iPhone language. What the server writes for a reader (alerts, AI
+texts) is in the same languages, `SUPPORTED_LANGUAGES` in `server/domain/shared/language.ts`.
 Never mix languages in a commit message or a comment.
 
 `CHANGELOG.md` is the English source of truth, `CHANGELOG.fr.md` its translation, kept in
@@ -76,7 +78,7 @@ cut, from the commits since the previous one, under that release's version and d
 | Push everything that waits on `main` | `scripts/push.sh`, on the user's « push » alone (the checks once, then the push of the commit that passed) |
 | Push-time checks | `scripts/pre-push.sh`, run by `push.sh` (every check, the iOS suite and the Release compile; one line of verdict, log in `build/pre-push.log`) |
 | iOS Release compile | `bun run ios:release-check` (run by `pre-push.sh`) |
-| iOS strings | `bun scripts/check-strings.ts <derived-data> --write` after a build (French entry filled, English listed if missing) |
+| iOS strings | `bun scripts/check-strings.ts <derived-data> --write` after a build (French entry filled, each missing translation listed) |
 | Android strings | `bun scripts/android-strings.ts` (the iOS catalogue → `android/…/assets/strings.json`) |
 | Android build | `cd android && ./gradlew :app:assembleDebug` (JDK 25: `JAVA_HOME=$(brew --prefix openjdk@25)/libexec/openjdk.jdk/Contents/Home`) |
 | Android tests | `cd android && ./gradlew :app:testDebugUnitTest` |

@@ -55,15 +55,17 @@ enum BookLanguage: String, Codable, CaseIterable, Identifiable, Sendable {
             .flatMap { BookLanguage(rawValue: $0.identifier) }
     }
 
-    /// The editions a scan is checked against: the app's language, French and
-    /// English. A reader's shelf holds the first, and the confusion a cover
-    /// makes is with English, whose titles a translation often keeps —
-    /// « Powerful » is printed on the French edition too.
+    /// The editions a scan is checked against: the app's language, English,
+    /// and French where the app is in one of the two. A reader's shelf holds the
+    /// first, and the confusion a cover makes is with English, whose titles a
+    /// translation often keeps — « Powerful » is printed on the French edition
+    /// too.
     static var reviewChoices: [BookLanguage] { reviewChoices(app: app) }
 
     static func reviewChoices(app: BookLanguage?) -> [BookLanguage] {
         var choices = app.map { [$0] } ?? []
-        for language in [BookLanguage.fr, .en] where !choices.contains(language) {
+        let others: [BookLanguage] = app == nil || app == .en || app == .fr ? [.fr, .en] : [.en]
+        for language in others where !choices.contains(language) {
             choices.append(language)
         }
         return choices
@@ -84,19 +86,26 @@ enum BookLanguage: String, Codable, CaseIterable, Identifiable, Sendable {
         app: BookLanguage? = BookLanguage.app
     ) -> BookLanguage? {
         guard let scanned else { return app }
-        guard reviewChoices(app: app).contains(scanned) else { return scanned }
+        guard [app, .fr, .en].contains(scanned) else { return scanned }
         return registered(isbn13: isbn13) ?? scanned
     }
 
-    /// The language an ISBN's registration group publishes in, for the two a
-    /// cover is confused between: 978-2 and 979-10 French, 978-0, 978-1 and
-    /// 979-8 English. The server's `ISBN_GROUPS` holds the same prefixes.
+    /// The language an ISBN's registration group publishes in, for those the app
+    /// speaks: 978-2 and 979-10 French, 978-0, 978-1 and 979-8 English, 978-3
+    /// German. The server's `ISBN_GROUPS` holds the same prefixes.
     static func registered(isbn13: String?) -> BookLanguage? {
         guard let isbn = isbn13?.filter(\.isNumber), isbn.count == 13 else { return nil }
-        if ["9782", "97910"].contains(where: isbn.hasPrefix) { return .fr }
-        if ["9780", "9781", "9798"].contains(where: isbn.hasPrefix) { return .en }
-        return nil
+        return isbnGroups.first { $0.prefixes.contains(where: isbn.hasPrefix) }?.language
     }
+
+    private static let isbnGroups: [(language: BookLanguage, prefixes: [String])] = [
+        (.fr, ["9782", "97910"]),
+        (.en, ["9780", "9781", "9798"]),
+        (.de, ["9783"]),
+        (.es, ["97884", "978950", "978987", "978607", "978968", "978970", "978958", "978956", "978612"]),
+        (.it, ["97888", "97912"]),
+        (.pt, ["97885", "97865", "978972", "978989"]),
+    ]
 
     /// Whether a language tag is worth drawing. A reader whose phone is in French
     /// owns a French library by default, and an "FR" on every row says nothing;

@@ -1,15 +1,15 @@
 #!/usr/bin/env bun
 /**
  * Keeps the iOS string catalogues whole: every string the app shows has its
- * French and its English.
+ * French and its translation in every language the app speaks.
  *
  * The strings are written in French in the Swift code, and the catalogues say
  * so (`sourceLanguage: fr`). English is the app's development language all the
  * same, so that a reader whose iPhone speaks neither gets English, as the
  * server answers them. The price of that: a string missing from the French
  * table falls back to the English one. So each string carries an explicit
- * French entry, copied from its key, which this script writes; a string with
- * no English is reported, and fails the run.
+ * French entry, copied from its key, which this script writes; a string one
+ * language lacks is reported, and fails the run.
  *
  * Reads what the compiler extracted from the last build (`.stringsdata`, under
  * the derived data given), so a string added to the code and absent from the
@@ -31,6 +31,10 @@ const CATALOGUES = [
   { path: join(ios, 'ShioriShare/Localizable.xcstrings'), product: 'ShioriShare.build' },
   { path: join(ios, 'ShioriWidgets/Localizable.xcstrings'), product: 'ShioriWidgets.build' },
 ]
+
+/** The languages the strings are translated into, the source's French apart.
+ *  iOS shows the French key itself where one is missing. */
+const TRANSLATIONS = ['en', 'de', 'es', 'it', 'pt-BR']
 
 type Unit = { stringUnit?: { state: string; value: string }; variations?: unknown }
 type Entry = {
@@ -124,7 +128,9 @@ for (const { path, product } of CATALOGUES) {
     entry.localizations ??= {}
     const localizations = entry.localizations
     localizations.fr ??= { stringUnit: { state: 'translated', value: key } }
-    if (!localizations.en) missing.push(`${basename(product, '.build')}: ${JSON.stringify(key)}`)
+    const lacking = TRANSLATIONS.filter((language) => !localizations[language])
+    if (lacking.length > 0)
+      missing.push(`${basename(product, '.build')}: ${JSON.stringify(key)} (${lacking.join(', ')})`)
   }
 
   const before = await readFile(path, 'utf8')
@@ -137,7 +143,7 @@ for (const { path, product } of CATALOGUES) {
 }
 
 if (missing.length > 0) {
-  console.error(`Strings without their English:\n${missing.map((line) => `  ${line}`).join('\n')}`)
+  console.error(`Strings without a translation:\n${missing.map((line) => `  ${line}`).join('\n')}`)
   process.exit(1)
 }
-console.log('Every string has its French and its English.')
+console.log('Every string is translated into every language.')

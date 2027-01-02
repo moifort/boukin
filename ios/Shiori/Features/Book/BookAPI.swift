@@ -64,7 +64,7 @@ enum BookAPI {
             query: ShioriGraphQL.PublicRatingQuery(
                 title: book.title,
                 author: GraphQLHelpers.graphQLNullable(book.authors.first),
-                language: LibraryAPI.graphQLLanguage(book.language ?? .fr),
+                language: LibraryAPI.graphQLLanguage(book.language ?? BookLanguage.app ?? .fr),
                 format: .some(LibraryAPI.graphQLFormat(book.format)),
                 releaseKey: GraphQLHelpers.graphQLNullable(book.releaseKey)
             )

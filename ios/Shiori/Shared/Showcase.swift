@@ -44,8 +44,10 @@ enum Showcase {
         return arguments[index + 1].split(separator: ",").compactMap { HomePrompt(rawValue: String($0)) }
     }
 
-    /// The language the app runs in, which the captures are taken in.
-    private static let isEnglish = Bundle.main.preferredLocalizations.first == "en"
+    /// The language the app runs in, which the captures are taken in. The
+    /// showcase has a French edition and an English one, which every other
+    /// language is shown.
+    private static let isEnglish = Bundle.main.preferredLocalizations.first != "fr"
 
     /// The French edition's text, or the English one's.
     static func local<T>(_ french: T, _ english: T) -> T {

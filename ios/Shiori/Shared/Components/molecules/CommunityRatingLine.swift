@@ -143,7 +143,7 @@ struct NamedCommunityRatingKey: Hashable, Sendable {
     init(book: Book) {
         title = book.title.trimmingCharacters(in: .whitespaces)
         author = book.authors.first
-        language = book.language ?? .fr
+        language = book.language ?? BookLanguage.app ?? .fr
         format = book.format
     }
 }

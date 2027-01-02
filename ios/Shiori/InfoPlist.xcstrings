@@ -3,10 +3,22 @@
   "strings" : {
     "NSCameraUsageDescription" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin braucht deine Kamera, um die Cover deiner Bücher zu scannen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boukin needs your camera to scan the covers of your books."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin necesita tu cámara para escanear la portada de tus libros."
           }
         },
         "fr" : {
@@ -14,21 +26,57 @@
             "state" : "translated",
             "value" : "Boukin a besoin de votre appareil photo pour scanner la couverture de vos livres."
           }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin ha bisogno della fotocamera per scansionare la copertina dei tuoi libri."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Boukin precisa da sua câmera para escanear a capa dos seus livros."
+          }
         }
       }
     },
     "NSPhotoLibraryUsageDescription" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin zeigt deine neuesten Fotos, um ein bereits aufgenommenes Cover zu scannen."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boukin shows your latest photos so you can scan a cover you already took."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin muestra tus últimas fotos para escanear una portada ya fotografiada."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Boukin montre vos dernières photos pour scanner une couverture déjà prise."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boukin mostra le tue ultime foto per scansionare una copertina già fotografata."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Boukin mostra suas últimas fotos para escanear uma capa já fotografada."
           }
         }
       }

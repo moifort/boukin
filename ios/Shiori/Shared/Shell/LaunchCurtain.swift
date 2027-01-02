@@ -76,7 +76,7 @@ struct LaunchCurtain: View {
     /// varied library. Nil outside the showcase or with no cover on disk.
     nonisolated private static func showcaseCovers() -> [CGImage]? {
         guard ProcessInfo.processInfo.arguments.contains("-showcase") else { return nil }
-        let english = Bundle.main.preferredLocalizations.first == "en"
+        let english = Bundle.main.preferredLocalizations.first != "fr"
         let repository = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // Shell/
             .deletingLastPathComponent() // Shared/

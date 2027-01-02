@@ -175,7 +175,7 @@ struct ScanReviewPage: View {
         return placed ? items : items + [current]
     }
 
-    /// The app's language, French and English, and the cover's own language
+    /// The editions a scan is checked against, and the cover's own language
     /// when it plainly said another.
     private var languageChoices: [BookLanguage] {
         let choices = BookLanguage.reviewChoices
