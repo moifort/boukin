@@ -80,9 +80,19 @@ export const booksNeededOf = (books: readonly unknown[]): number =>
 
 /** The alert the monthly pass sends once the month's discoveries are made. */
 export const discoveriesAlertOf = (language: Language): { title: string; body: string } =>
-  language === 'fr'
-    ? { title: 'Nouvelles découvertes', body: 'Voici les nouvelles découvertes de ce mois-ci.' }
-    : { title: 'New discoveries', body: "Here are this month's new discoveries." }
+  DISCOVERIES_ALERT[language]
+
+const DISCOVERIES_ALERT: Record<Language, { title: string; body: string }> = {
+  fr: { title: 'Nouvelles découvertes', body: 'Voici les nouvelles découvertes de ce mois-ci.' },
+  en: { title: 'New discoveries', body: "Here are this month's new discoveries." },
+  de: { title: 'Neue Entdeckungen', body: 'Hier sind die neuen Entdeckungen dieses Monats.' },
+  es: {
+    title: 'Nuevos descubrimientos',
+    body: 'Aquí están los nuevos descubrimientos de este mes.',
+  },
+  it: { title: 'Nuove scoperte', body: 'Ecco le nuove scoperte di questo mese.' },
+  pt: { title: 'Novas descobertas', body: 'Aqui estão as novas descobertas deste mês.' },
+}
 
 /** From which hour, in Paris, a reader may be told their discoveries are made:
  *  the pass makes them through the night and keeps the news for the morning. */

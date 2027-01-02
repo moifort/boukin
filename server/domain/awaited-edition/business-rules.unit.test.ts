@@ -329,6 +329,18 @@ describe('alerts', () => {
       title: 'Out in English',
       body: '"Vent et vérité" by Brandon Sanderson is out.',
     })
+    expect(alertOf({ ...out('2026-09-28'), format: 'book' }, 'de')).toEqual({
+      title: 'Auf Deutsch erschienen',
+      body: '„Vent et vérité“ von Brandon Sanderson ist erschienen.',
+    })
+    expect(alertOf(out('2026-09-28'), 'es')).toEqual({
+      title: 'Ya en audiolibro',
+      body: '«Vent et vérité» de Brandon Sanderson ya está disponible en audiolibro.',
+    })
+    expect(alertOf({ ...out('2026-09-28'), format: 'book' }, 'it').title).toBe('Uscito in italiano')
+    expect(alertOf(out('2026-09-28'), 'pt').body).toBe(
+      '“Vent et vérité” de Brandon Sanderson já saiu em audiolivro.',
+    )
   })
 })
 
@@ -398,6 +410,9 @@ describe('storeUrlOf', () => {
 
   test('offers no Audible link for a recording the store never confirmed', () => {
     expect(storeUrlOf('audiobook', 'fr', {})).toBeUndefined()
+    expect(storeUrlOf('audiobook', 'pt', { asin: 'B0CHGXPNFG' as never })).toBe(
+      'https://www.audible.com.br/pd/B0CHGXPNFG',
+    )
   })
 
   test('points a printed edition to Amazon by the ISBN-10 it is filed under', () => {

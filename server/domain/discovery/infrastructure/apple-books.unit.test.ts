@@ -75,6 +75,17 @@ describe('an edition on Apple Books', () => {
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
+  test('is asked of its own language’s store, then of the French and American ones alone', async () => {
+    const asked = storesSell({ de: [product('de')], fr: [], us: [product('us')] })
+    const sought = { author: 'Jenna Moreci', format: 'book', language: 'de', today } as const
+
+    expect((await soldOnAppleBooks(seven, sought))?.pages as object).toEqual({
+      de: 'https://books.apple.com/de/book/seven/id1',
+      en: 'https://books.apple.com/us/book/seven/id1',
+    })
+    expect(asked).toHaveBeenCalledTimes(3)
+  })
+
   test('is not a namesake, another title nor an edition out another year', async () => {
     const others = [
       product('us', { artistName: 'Jenna Morecini' }),

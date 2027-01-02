@@ -633,7 +633,7 @@ export const followingOnly = (
 export const likelyLanguageOf = (sagas: readonly WatchedSaga[]): Language => {
   const count = (language: Language) => sagas.filter((saga) => saga.language === language).length
   return [...SUPPORTED_LANGUAGES].sort(
-    (left, right) => count(right) - count(left) || (left === 'en' ? -1 : 1),
+    (left, right) => count(right) - count(left) || Number(right === 'en') - Number(left === 'en'),
   )[0]
 }
 
@@ -1178,14 +1178,39 @@ export const alertOf = (
   language: Language,
 ): { title: string; body: string } => {
   const audio = formatOf(watch.seriesId) === 'audiobook'
-  if (language === 'fr')
-    return {
-      title: 'Nouveau tome',
-      body: `« ${volume.title} », tome ${volume.number} de ${watch.name}, est sorti${audio ? ' en livre audio' : ''}.`,
-    }
-  return {
-    title: 'New volume',
-    body: `"${volume.title}", book ${volume.number} of ${watch.name}, is out${audio ? ' as an audiobook' : ''}.`,
+  const { title, number } = volume
+  const saga = watch.name
+  switch (language) {
+    case 'fr':
+      return {
+        title: 'Nouveau tome',
+        body: `« ${title} », tome ${number} de ${saga}, est sorti${audio ? ' en livre audio' : ''}.`,
+      }
+    case 'en':
+      return {
+        title: 'New volume',
+        body: `"${title}", book ${number} of ${saga}, is out${audio ? ' as an audiobook' : ''}.`,
+      }
+    case 'de':
+      return {
+        title: 'Neuer Band',
+        body: `„${title}“, Band ${number} von ${saga}, ist${audio ? ' als Hörbuch' : ''} erschienen.`,
+      }
+    case 'es':
+      return {
+        title: 'Nuevo volumen',
+        body: `«${title}», volumen ${number} de ${saga}, ya está disponible${audio ? ' en audiolibro' : ''}.`,
+      }
+    case 'it':
+      return {
+        title: 'Nuovo volume',
+        body: `«${title}», volume ${number} di ${saga}, è uscito${audio ? ' in audiolibro' : ''}.`,
+      }
+    case 'pt':
+      return {
+        title: 'Novo volume',
+        body: `“${title}”, volume ${number} de ${saga}, já saiu${audio ? ' em audiolivro' : ''}.`,
+      }
   }
 }
 
@@ -1306,15 +1331,40 @@ export const workAlertOf = (
 ): { title: string; body: string } => {
   const audio = release.format === 'audiobook'
   const { title } = release.work
-  if (language === 'fr') {
-    const by = release.by === 'author' ? ` de ${release.author}` : `, lu par ${release.narrator},`
-    return {
-      title: 'Nouvelle sortie',
-      body: `« ${title} »${by} est sorti${audio ? ' en livre audio' : ''}.`,
-    }
+  const by = (author: string, narrator: string) =>
+    release.by === 'author' ? ` ${author} ${release.author}` : `, ${narrator} ${release.narrator},`
+  switch (language) {
+    case 'fr':
+      return {
+        title: 'Nouvelle sortie',
+        body: `« ${title} »${by('de', 'lu par')} est sorti${audio ? ' en livre audio' : ''}.`,
+      }
+    case 'en':
+      return {
+        title: 'Out now',
+        body: `"${title}"${by('by', 'read by')} is out${audio ? ' as an audiobook' : ''}.`,
+      }
+    case 'de':
+      return {
+        title: 'Neuerscheinung',
+        body: `„${title}“${by('von', 'gelesen von')} ist${audio ? ' als Hörbuch' : ''} erschienen.`,
+      }
+    case 'es':
+      return {
+        title: 'Nuevo lanzamiento',
+        body: `«${title}»${by('de', 'narrado por')} ya está disponible${audio ? ' en audiolibro' : ''}.`,
+      }
+    case 'it':
+      return {
+        title: 'Nuova uscita',
+        body: `«${title}»${by('di', 'letto da')} è uscito${audio ? ' in audiolibro' : ''}.`,
+      }
+    case 'pt':
+      return {
+        title: 'Novo lançamento',
+        body: `“${title}”${by('de', 'narrado por')} já saiu${audio ? ' em audiolivro' : ''}.`,
+      }
   }
-  const by = release.by === 'author' ? ` by ${release.author}` : `, read by ${release.narrator},`
-  return { title: 'Out now', body: `"${title}"${by} is out${audio ? ' as an audiobook' : ''}.` }
 }
 
 // MARK: - The weekly digest
@@ -1392,22 +1442,110 @@ const MONTHS: Record<Language, readonly string[]> = {
     'November',
     'December',
   ],
+  de: [
+    'Januar',
+    'Februar',
+    'März',
+    'April',
+    'Mai',
+    'Juni',
+    'Juli',
+    'August',
+    'September',
+    'Oktober',
+    'November',
+    'Dezember',
+  ],
+  es: [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ],
+  it: [
+    'gennaio',
+    'febbraio',
+    'marzo',
+    'aprile',
+    'maggio',
+    'giugno',
+    'luglio',
+    'agosto',
+    'settembre',
+    'ottobre',
+    'novembre',
+    'dicembre',
+  ],
+  pt: [
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro',
+  ],
 }
 
 /** When a volume comes out, as precisely as it was announced, the year left
  *  out when it is this one: "le 8 octobre", "en novembre", "en 2027". */
 const whenOf = (date: ReleaseDate, language: Language, today: string): string => {
-  const [year, month, day] = date.split('-')
-  const thisYear = year === today.slice(0, 4)
-  const monthName = month ? MONTHS[language][Number(month) - 1] : undefined
-  if (language === 'fr') {
-    const suffix = thisYear ? '' : ` ${year}`
-    if (day) return `le ${Number(day) === 1 ? '1er' : Number(day)} ${monthName}${suffix}`
-    return monthName ? `en ${monthName}${suffix}` : `en ${year}`
-  }
-  const suffix = thisYear ? '' : `, ${year}`
-  if (day) return `on ${monthName} ${Number(day)}${suffix}`
-  return monthName ? `in ${monthName}${thisYear ? '' : ` ${year}`}` : `in ${year}`
+  const [year = '', month, day] = date.split('-')
+  const later = year === today.slice(0, 4) ? undefined : year
+  const monthName = month && MONTHS[language][Number(month) - 1]
+  return WHEN[language](year, later, monthName || undefined, day ? Number(day) : undefined)
+}
+
+/** The sentence of a date in each language: its year, that year again when it is
+ *  not this one, the month's name and the day, as far as they are known. */
+const WHEN: Record<
+  Language,
+  (year: string, later: string | undefined, month?: string, day?: number) => string
+> = {
+  fr: (year, later, month, day) => {
+    const suffix = later ? ` ${later}` : ''
+    if (day) return `le ${day === 1 ? '1er' : day} ${month}${suffix}`
+    return `en ${month ? `${month}${suffix}` : year}`
+  },
+  en: (year, later, month, day) => {
+    if (day) return `on ${month} ${day}${later ? `, ${later}` : ''}`
+    return `in ${month ? `${month}${later ? ` ${later}` : ''}` : year}`
+  },
+  de: (year, later, month, day) => {
+    const suffix = later ? ` ${later}` : ''
+    if (day) return `am ${day}. ${month}${suffix}`
+    return month ? `im ${month}${suffix}` : year
+  },
+  es: (year, later, month, day) => {
+    const suffix = later ? ` de ${later}` : ''
+    if (day) return `el ${day} de ${month}${suffix}`
+    return `en ${month ? `${month}${suffix}` : year}`
+  },
+  it: (year, later, month, day) => {
+    const suffix = later ? ` ${later}` : ''
+    // The article elides before a day that starts with a vowel: otto, undici.
+    if (day === 8 || day === 11) return `l’${day} ${month}${suffix}`
+    if (day) return `il ${day === 1 ? '1º' : day} ${month}${suffix}`
+    return month ? `a ${month}${suffix}` : `nel ${year}`
+  },
+  pt: (year, later, month, day) => {
+    const suffix = later ? ` de ${later}` : ''
+    if (day) return `em ${day === 1 ? '1º' : day} de ${month}${suffix}`
+    return `em ${month ? `${month}${suffix}` : year}`
+  },
 }
 
 /** The works newly announced for the weekly digest: dated — a day, a month
@@ -1435,12 +1573,55 @@ export const inAnnouncementOrder = (announcements: readonly Announcement[]): Ann
     lastDayOf(left.date).localeCompare(lastDayOf(right.date)),
   )
 
+/** The words of the weekly digest. */
+const DIGEST: Record<
+  Language,
+  { title: string; volume: string; readBy: string; more: (rest: number) => string }
+> = {
+  fr: {
+    title: 'Prochaines sorties',
+    volume: 'tome',
+    readBy: 'lu par',
+    more: (rest) => `et ${rest} autre${rest > 1 ? 's' : ''}`,
+  },
+  en: {
+    title: 'Coming soon',
+    volume: 'book',
+    readBy: 'read by',
+    more: (rest) => `and ${rest} more`,
+  },
+  de: {
+    title: 'Demnächst',
+    volume: 'Band',
+    readBy: 'gelesen von',
+    more: (rest) => `und ${rest} ${rest > 1 ? 'weitere' : 'weiterer'} Titel`,
+  },
+  es: {
+    title: 'Próximos lanzamientos',
+    volume: 'volumen',
+    readBy: 'narrado por',
+    more: (rest) => `y ${rest} más`,
+  },
+  it: {
+    title: 'Prossime uscite',
+    volume: 'volume',
+    readBy: 'letto da',
+    more: (rest) => (rest > 1 ? `e altri ${rest}` : 'e un altro'),
+  },
+  pt: {
+    title: 'Próximos lançamentos',
+    volume: 'volume',
+    readBy: 'narrado por',
+    more: (rest) => `e mais ${rest}`,
+  },
+}
+
 /** One digest line, without its date. */
 const announcedOf = (announcement: Announcement, language: Language): string => {
-  const fr = language === 'fr'
+  const { volume, readBy } = DIGEST[language]
   switch (announcement.kind) {
     case 'volume':
-      return `${announcement.watch.name}, ${fr ? 'tome' : 'book'} ${announcement.volume.number}`
+      return `${announcement.watch.name}, ${volume} ${announcement.volume.number}`
     case 'edition':
       return announcement.author
         ? `${announcement.title}, ${announcement.author}`
@@ -1448,7 +1629,7 @@ const announcedOf = (announcement: Announcement, language: Language): string => 
     case 'work': {
       const { release } = announcement
       if (release.by === 'author') return `${release.work.title}, ${release.author}`
-      return `${release.work.title}, ${fr ? 'lu par' : 'read by'} ${release.narrator}`
+      return `${release.work.title}, ${readBy} ${release.narrator}`
     }
   }
 }
@@ -1467,12 +1648,8 @@ export const digestOf = (
         `${announcedOf(announcement, language)}, ${whenOf(announcement.date, language, today)}`,
     )
   const rest = announcements.length - named.length
-  if (rest > 0)
-    named.push(language === 'fr' ? `et ${rest} autre${rest > 1 ? 's' : ''}` : `and ${rest} more`)
-  return {
-    title: language === 'fr' ? 'Prochaines sorties' : 'Coming soon',
-    body: named.join('\n'),
-  }
+  if (rest > 0) named.push(DIGEST[language].more(rest))
+  return { title: DIGEST[language].title, body: named.join('\n') }
 }
 
 // MARK: - A fresh look

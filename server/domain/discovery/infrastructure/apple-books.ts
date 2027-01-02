@@ -19,7 +19,19 @@ const logger = createLogger('discovery')
 const APPLE_BOOKS = SellerName('Apple Books')
 
 /** The store a reader of each language buys in. */
-const STORES: Record<Language, string> = { fr: 'fr', en: 'us' }
+const STORES: Record<Language, string> = {
+  fr: 'fr',
+  en: 'us',
+  de: 'de',
+  es: 'es',
+  it: 'it',
+  pt: 'br',
+}
+
+/** The languages whose store is asked for an edition of another one. Apple
+ *  answers some twenty searches a minute: asking all six would spend them on
+ *  a handful of editions. */
+const ASKED_ABROAD: readonly Language[] = ['fr', 'en']
 
 const LOOKUP_TIMEOUT_MS = 5000
 
@@ -36,9 +48,9 @@ type Product = {
 
 type SoughtEdition = Pick<FoundVolume, 'title' | 'date'>
 
-/** Where Apple Books sells an edition, on preorder or out, in the store of each
- *  language the app speaks: read off Apple's own search, free and without a
- *  key. The store of the edition's own language is asked first, and the others
+/** Where Apple Books sells an edition, on preorder or out, in the store of its
+ *  own language and in those of `ASKED_ABROAD`: read off Apple's own search, free and without a
+ *  key. Its own language's store is asked first, and the others
  *  only once it sells it: Apple answers some twenty searches a minute, and
  *  most editions sought are sold nowhere yet. A store that could not be asked
  *  keeps the page known of it. Undefined when no store sells it. */
@@ -57,7 +69,7 @@ export const soldOnAppleBooks = async (
   const atHome = await pageFor(home)
   if (!atHome) return undefined
   const abroad = await Promise.all(
-    SUPPORTED_LANGUAGES.filter((spoken) => spoken !== home).map(
+    ASKED_ABROAD.filter((spoken) => spoken !== home).map(
       async (spoken) => [spoken, await pageFor(spoken)] as const,
     ),
   )

@@ -1,6 +1,7 @@
 import { SellerPage } from '~/domain/discovery/primitives'
 import { mayBeSellerPage, sellerNameFrom, type SoughtBook } from '~/domain/discovery/seller-page'
 import type { NamedSeller, Seller } from '~/domain/discovery/types'
+import { SUPPORTED_LANGUAGES } from '~/domain/shared/language'
 import { createLogger } from '~/system/logger'
 import { bodyWithin, USER_AGENT } from '~/utils/fetch'
 import { optionally } from '~/utils/input'
@@ -41,7 +42,11 @@ export const sellerOf = async (
     }
     const html = (await bodyWithin(response, MAX_BYTES))?.toString('utf8')
     const name = html && sellerNameFrom(html, { ...named, page }, sought)
-    if (name) return { name, pages: { fr: page, en: page } }
+    if (name)
+      return {
+        name,
+        pages: Object.fromEntries(SUPPORTED_LANGUAGES.map((reader) => [reader, page])),
+      }
     logger.info('seller page not confirmed', { host, title: sought.title })
     return 'unknown'
   } catch (error) {

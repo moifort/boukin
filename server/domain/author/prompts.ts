@@ -1,6 +1,4 @@
-import type { Language } from '~/domain/shared/language'
-
-const languageNames = new Intl.DisplayNames(['fr'], { type: 'language' })
+import { type Language, languageInPrompt } from '~/domain/shared/language'
 
 /** What both calls ask of the bibliography: every work, titled for the
  *  editions a reader of `language` finds on the shelves. */
@@ -25,7 +23,7 @@ N'invente rien : un titre dont tu n'es pas sûr qu'il existe est omis. Un auteur
  *  French looks for the French editions of what they lack. Everything else is
  *  written in that language too. */
 export const authorPrompt = (name: string, language: Language) => {
-  const edition = languageNames.of(language) ?? language
+  const edition = languageInPrompt(language)
   return `Recherche sur le web cet auteur et renseigne sa fiche.
 
 Auteur : ${name}
@@ -45,7 +43,7 @@ En dehors des titres, toutes les valeurs textuelles doivent être en ${edition}.
 /** An author's bibliography for readers of another language than the ones it
  *  was already asked in: the works alone, the face and the facts being shared. */
 export const bibliographyPrompt = (name: string, language: Language) => {
-  const edition = languageNames.of(language) ?? language
+  const edition = languageInPrompt(language)
   return `Recherche sur le web la bibliographie de cet auteur, telle qu'un lecteur en ${edition} la trouve en librairie.
 
 Auteur : ${name}

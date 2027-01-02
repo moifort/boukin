@@ -298,7 +298,7 @@ describe('a recording an author’s release watch found, described for its page'
     expect(await opened()).toMatchObject({ state: 'announced', date: '2027-01-15' })
   })
 
-  // The app speaks French and English; a reader may hear a narrator in German.
+  // A French reader may hear a narrator in German.
   test('is found in the language the reader hears the narrator in', async () => {
     fake.seed('discovery-readers', reader, {
       userId: reader,

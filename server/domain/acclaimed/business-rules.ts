@@ -6,6 +6,7 @@ import type {
   AcclaimedChart,
   AcclaimedView,
   ChartedBook,
+  ChartLanguage,
   StoreChart,
 } from '~/domain/acclaimed/types'
 import { editionWatchKeyOf } from '~/domain/awaited-edition/business-rules'
@@ -214,7 +215,7 @@ const ACCLAIM_FLOORS = {
 /** Bayesian smoothing parameters so a 20-rating 5.0 never outranks a 1,200-
  *  rating 4.9 classic. */
 const PRIOR_STARS = 4.3
-const PRIOR_WEIGHT: Record<Language, number> = { fr: 50, en: 300 }
+const PRIOR_WEIGHT: Record<ChartLanguage, number> = { fr: 50, en: 300 }
 
 /** How many books a chart keeps, the best rated first. */
 export const BOOKS_PER_CHART = 20
@@ -239,7 +240,7 @@ export const MIN_CHART_TO_EXPLORE = 5
 /** Confidence-weighted acclaim score: balances high averages with rating depth. */
 export const acclaimScoreOf = (
   book: Pick<AcclaimedBook, 'stars' | 'count'>,
-  language: Language = 'fr',
+  language: ChartLanguage = 'fr',
 ): number => {
   const m = PRIOR_WEIGHT[language]
   return (book.count * book.stars + m * PRIOR_STARS) / (book.count + m)
@@ -250,7 +251,7 @@ export const acclaimScoreOf = (
 export const byAcclaim = (
   a: Pick<AcclaimedBook, 'stars' | 'count'>,
   b: Pick<AcclaimedBook, 'stars' | 'count'>,
-  language: Language = 'fr',
+  language: ChartLanguage = 'fr',
 ): number =>
   acclaimScoreOf(b, language) - acclaimScoreOf(a, language) ||
   b.stars - a.stars ||
@@ -265,14 +266,14 @@ const isRatedByListeners = (book: Pick<AcclaimedBook, 'source'>) => book.source 
 export const byReadersThenAcclaim = (
   a: Pick<AcclaimedBook, 'stars' | 'count' | 'source'>,
   b: Pick<AcclaimedBook, 'stars' | 'count' | 'source'>,
-  language: Language = 'fr',
+  language: ChartLanguage = 'fr',
 ): number =>
   Number(isRatedByListeners(a)) - Number(isRatedByListeners(b)) || byAcclaim(a, b, language)
 
 /** Whether a chart's book is acclaimed on its source and market. */
 export const isAcclaimed = (
   book: Pick<ChartedBook, 'source' | 'stars' | 'count'>,
-  language: Language,
+  language: ChartLanguage,
 ): boolean => {
   const floor = ACCLAIM_FLOORS[book.source][language]
   return book.count >= floor.minRatings && book.stars >= floor.minStars
@@ -310,7 +311,7 @@ export const bookTitleOf = (title: string): string => {
  *  local store are excluded. */
 export const languageOfChartedBook = (
   book: Pick<ChartedBook, 'language' | 'isbn13'>,
-  chartLanguage: Language,
+  chartLanguage: ChartLanguage,
 ): BookLanguage | undefined => {
   if (book.language) return book.language === chartLanguage ? book.language : undefined
   if (book.isbn13 && /^97[89]\d{10}$/.test(book.isbn13)) {

@@ -122,6 +122,8 @@ describe('Subgenre', () => {
     expect(String(Subgenre('roman De gare'))).toBe('Roman de Gare')
     expect(String(Subgenre('science et magie'))).toBe('Science et Magie')
     expect(String(Subgenre('le cycle'))).toBe('Le Cycle')
+    expect(String(Subgenre('espada y brujería'))).toBe('Espada y Brujería')
+    expect(String(Subgenre('romance de formação'))).toBe('Romance de Formação')
     expect(String(Subgenre('roman d’aventure'))).toBe('Roman d’Aventure')
     expect(String(Subgenre("l'épée et la magie"))).toBe("L'Épée et la Magie")
   })

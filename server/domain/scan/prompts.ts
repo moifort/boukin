@@ -2,16 +2,12 @@ import type { BookFormat, BookLanguage } from '~/domain/book/types'
 import type { EditionHints, LibraryEdition, ScanLanguage, ScanResult } from '~/domain/scan/types'
 import { VOLUME_KINDS, type VolumeKind } from '~/domain/series/types'
 import { AUDIBLE_STORES } from '~/domain/shared/audible-stores'
+import { languageInPrompt } from '~/domain/shared/language'
 
-/** The language name is written into the prompt so Gemini emits every free-text
- *  value in the caller's language — a French reader gets a French synopsis of an
- *  English novel, not the publisher's blurb. */
-const LANGUAGE_NAMES: Record<ScanLanguage, string> = {
-  fr: 'français',
-  en: 'anglais',
-}
-
-/** Step 1 — what the camera can see. Deliberately narrow: it asks only for what
+/** Step 1 — what the camera can see. The language name is written into every
+ *  prompt so Gemini emits each free-text value in the caller's language — a
+ *  French reader gets a French synopsis of an English novel, not the
+ *  publisher's blurb. Deliberately narrow: it asks only for what
  *  is printed on the cover, and forbids inference. Everything the cover does not
  *  say is step 2's job, where the model can actually look it up instead of
  *  guessing, and where a wrong guess is correctable against a source. */
@@ -38,7 +34,7 @@ export const visionPrompt = (language: ScanLanguage) =>
 
 ÉTAPE 6 — Détermine postedOn, le réseau de la capture, d'après son interface (icônes, disposition, logo) : 'tiktok', 'instagram', 'youtube', 'x', 'threads', 'bluesky', 'facebook', sinon 'other'. Réponds même quand postedBy est null parce que le compte n'est pas lisible. Mets null pour une simple photo de couverture.
 
-N'INVENTE RIEN. Si une information n'est pas visible sur l'image, mets null. Le titre, les auteurs, l'éditeur, la série et postedBy sont recopiés tels qu'imprimés, jamais traduits ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`
+N'INVENTE RIEN. Si une information n'est pas visible sur l'image, mets null. Le titre, les auteurs, l'éditeur, la série et postedBy sont recopiés tels qu'imprimés, jamais traduits ; toute autre valeur textuelle est en ${languageInPrompt(language)}.`
 
 /** What step 1 read off the cover that step 2 needs to name the edition, not
  *  merely the work: the reader owns one object, and its ISBN is that object's.
@@ -49,18 +45,16 @@ type EditionSeen = Pick<
   'title' | 'authors' | 'publisher' | 'language' | 'format' | 'series'
 >
 
-const languageNames = new Intl.DisplayNames(['fr'], { type: 'language' })
-
 /** The edition the reader holds, as precisely as the cover said. A typed title
  *  has no publisher, so it falls back to an edition in the reader's language.
  *  A cover whose language the model could not name is never given the reader's:
  *  told « en anglais », the search swapped a Serbian « Država i sloboda » for
  *  Cambridge's English « Statism and Anarchy » (2026-12-11). */
 const editionOf = (publisher: string | undefined, language: string | undefined) =>
-  `Édition : ${publisher ? `éditeur « ${publisher} », ` : ''}${language ? `en ${languageNames.of(language)}` : "dans la langue où son titre est imprimé, qui n'est pas forcément celle du lecteur"}. C'est de CETTE édition que parlent pageCount et isbn13.`
+  `Édition : ${publisher ? `éditeur « ${publisher} », ` : ''}${language ? `en ${languageInPrompt(language)}` : "dans la langue où son titre est imprimé, qui n'est pas forcément celle du lecteur"}. C'est de CETTE édition que parlent pageCount et isbn13.`
 
 const subgenreLanguageOf = (language: string | undefined) =>
-  language ? `en ${languageNames.of(language)}` : 'dans la langue où le titre est imprimé'
+  language ? `en ${languageInPrompt(language)}` : 'dans la langue où le titre est imprimé'
 
 /** What the object is, said to the model when it is not a plain book: a comic
  *  and the novel it was drawn from share a title, never an ISBN. */
@@ -155,7 +149,7 @@ Renseigne :
 
 Si la recherche ne trouve aucun livre qui corresponde, réponds quand même par l'objet JSON, jamais par une explication : title et authors tels qu'ils sont donnés ci-dessus, subgenres vide, et tous les autres champs à null.
 
-En dehors de title, authors et seriesName, qui restent dans la langue de cette édition, toutes les valeurs textuelles doivent être en ${LANGUAGE_NAMES[language]}.`
+En dehors de title, authors et seriesName, qui restent dans la langue de cette édition, toutes les valeurs textuelles doivent être en ${languageInPrompt(language)}.`
 
 /** One edition as the model is shown it, by its index in the list. */
 const editionLineOf = (edition: LibraryEdition, index: number) =>
@@ -189,7 +183,7 @@ export const editionsPrompt = (
   return `Voici un livre, et les éditions que le catalogue de la Bibliothèque nationale de France en recense. Renseigne sa fiche à partir de ces sources.
 
 Livre : « ${title} »${authors.length > 0 ? ` de ${authors.join(', ')}` : ''}
-${sagaLineOf(series)}${formatLineOf(format)}${hintLinesOf(hints)}Édition : ${publisher ? `éditeur « ${publisher} », ` : ''}en ${languageNames.of(editionLanguage ?? language)}.
+${sagaLineOf(series)}${formatLineOf(format)}${hintLinesOf(hints)}Édition : ${publisher ? `éditeur « ${publisher} », ` : ''}en ${languageInPrompt(editionLanguage ?? language)}.
 
 Éditions recensées :
 ${editions.map(editionLineOf).join('\n')}
@@ -205,9 +199,9 @@ Renseigne :
 - synopsis : un résumé de 3 à 5 phrases, SANS révéler le dénouement, écrit UNIQUEMENT à partir des résumés trouvés ci-dessus. S'il n'y en a aucun, ou s'ils ne décrivent pas ce livre, mets null : n'écris jamais un résumé de mémoire.
 - firstPublishedIn : l'année où l'ŒUVRE a paru pour la première fois, dans sa langue d'origine. Ce n'est ni l'année de cette édition ni celle d'une traduction : les années des éditions ci-dessus ne la donnent que pour une œuvre écrite en français. Mets null si tu ne la connais pas avec certitude.
 - genre : UN SEUL genre, choisi dans la liste imposée par le schéma : le plus précis qui convienne au contenu. Le format de l'objet (manga, BD) et le public visé (jeunesse, young adult) ne sont pas des genres. Mets other si aucun ne convient.
-- subgenres : de 0 à 3 sous-genres libres qui précisent le genre (« dark fantasy », « space opera », « shōnen », « jeunesse »), écrits en ${languageNames.of(editionLanguage ?? language)}, la langue de cette édition — ce champ fait exception à la règle de langue ci-dessous. Classe-les du plus représentatif au moins représentatif. Ne répète pas le genre, et n'y mets pas la nationalité.
+- subgenres : de 0 à 3 sous-genres libres qui précisent le genre (« dark fantasy », « space opera », « shōnen », « jeunesse »), écrits en ${languageInPrompt(editionLanguage ?? language)}, la langue de cette édition — ce champ fait exception à la règle de langue ci-dessous. Classe-les du plus représentatif au moins représentatif. Ne répète pas le genre, et n'y mets pas la nationalité.
 
-Toutes les valeurs textuelles doivent être en ${LANGUAGE_NAMES[language]}.`
+Toutes les valeurs textuelles doivent être en ${languageInPrompt(language)}.`
 }
 
 /** A title the reader typed is not a title read off a cover: it can be
@@ -235,7 +229,7 @@ Le texte peut être approximatif, partiel ou mal orthographié, et peut contenir
 - Si le texte désigne sans ambiguïté un seul livre, ne renvoie que celui-là.
 - Deux éditions ou traductions d'une même œuvre sont UN SEUL livre : ne les liste pas séparément.
 - Des tomes différents d'une même série sont des livres distincts.
-- title : le titre exact, dans l'édition en ${LANGUAGE_NAMES[language]} si elle existe, sans le nom de la série ni le numéro du tome.
+- title : le titre exact, dans l'édition en ${languageInPrompt(language)} si elle existe, sans le nom de la série ni le numéro du tome.
 - seriesName et volumeNumber : la série et le numéro de tome, sinon null.
 - Si aucun livre ne correspond, renvoie une liste vide.`
 
@@ -260,7 +254,7 @@ export const cataloguePrompt = (
   language: ScanLanguage,
   editionLanguage?: BookLanguage,
 ) => {
-  const edition = languageNames.of(editionLanguage ?? language)
+  const edition = languageInPrompt(editionLanguage ?? language)
   return `Recherche sur le web la liste COMPLÈTE des volumes de cette série et renseigne son catalogue.
 
 Série : « ${seriesName} » de ${author}
@@ -277,7 +271,7 @@ Renseigne :
 
 N'invente pas de volumes pour compléter une série : si tu n'en connais que quatre, n'en liste que quatre. Une série inexistante, introuvable ou sans aucun volume paru en ${edition} doit revenir avec un tableau volumes vide.
 
-En dehors des titres, toutes les valeurs textuelles doivent être en ${LANGUAGE_NAMES[language]}.`
+En dehors des titres, toutes les valeurs textuelles doivent être en ${languageInPrompt(language)}.`
 }
 
 /** Step 3 for a saga heard rather than read: the volumes recorded, not the
@@ -293,7 +287,7 @@ export const audioCataloguePrompt = (
   editionLanguage?: BookLanguage,
 ) => {
   const code = editionLanguage ?? language
-  const edition = languageNames.of(code)
+  const edition = languageInPrompt(code)
   return `Recherche sur le web la liste des volumes de cette série ENREGISTRÉS EN LIVRE AUDIO en ${edition}, et renseigne son catalogue.
 
 Série : « ${seriesName} » de ${author}
@@ -312,7 +306,7 @@ Le nom de la série et les titres des volumes sont des titres d'œuvre, pas des 
 
 Un livre audio découpé en plusieurs parties reste un seul volume. N'invente pas de volumes : si tu ne trouves que trois enregistrements, n'en liste que trois. Une série sans aucun enregistrement en ${edition} doit revenir avec un tableau volumes vide.
 
-En dehors des titres, toutes les valeurs textuelles doivent être en ${LANGUAGE_NAMES[language]}.`
+En dehors des titres, toutes les valeurs textuelles doivent être en ${languageInPrompt(language)}.`
 }
 
 /** A whole shelf in one photo (or one overlapping tile of it): spines side by
@@ -334,4 +328,4 @@ Pour chaque livre :
 
 Un livre partiellement caché ou coupé au bord compte s'il est identifiable. Un objet qui n'est pas un livre (serre-livres, bibelot, boîte, figurine, plante) ne compte pas. Ne répète jamais un livre.
 
-N'INVENTE RIEN. Les titres, auteurs, éditeurs et séries gardent la langue imprimée (jamais traduits) ; toute autre valeur textuelle est en ${LANGUAGE_NAMES[language]}.`
+N'INVENTE RIEN. Les titres, auteurs, éditeurs et séries gardent la langue imprimée (jamais traduits) ; toute autre valeur textuelle est en ${languageInPrompt(language)}.`

@@ -34,7 +34,11 @@ describe('a seller’s page', () => {
   test('is kept once it is the book’s', async () => {
     const seller = await lookAt(() => new Response(carl, { headers: html }))
 
-    expect(seller as object).toEqual({ name: 'Kobo', pages: { fr: kobo.page, en: kobo.page } })
+    const { page } = kobo
+    expect(seller as object).toEqual({
+      name: 'Kobo',
+      pages: { fr: page, en: page, de: page, es: page, it: page, pt: page },
+    })
   })
 
   test('is the one the address leads to, without its tracking', async () => {

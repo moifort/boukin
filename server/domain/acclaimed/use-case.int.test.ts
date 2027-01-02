@@ -350,6 +350,14 @@ describe('the monthly chart pass', () => {
 })
 
 describe('the rail', () => {
+  test('is empty without a read in a language no chart is read in', async () => {
+    const before = { docs: fake.docReads, queries: fake.queryReads }
+    expect(await AcclaimedUseCase.rail(reader, 'de')).toEqual([])
+    expect(await AcclaimedUseCase.ofGenre(reader, 'romance', 'pt')).toEqual([])
+    expect(fake.docReads - before.docs).toBe(0)
+    expect(fake.queryReads - before.queries).toBe(0)
+  })
+
   beforeEach(async () => {
     stores = {
       'fr~science-fiction': [

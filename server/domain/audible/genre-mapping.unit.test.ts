@@ -316,3 +316,17 @@ describe('real titles, as the live catalogue shelves them', () => {
     expect(genreFrom(item)).toBe('fantasy')
   })
 })
+
+describe('the language a shelf is written in', () => {
+  test('is the edition’s, among the app’s, and English past them', () => {
+    const item = shelvedIn(ladderOf(['sports']))
+    const labelIn = (language: 'de' | 'es' | 'it' | 'pt' | 'nl') =>
+      subgenresFrom(item, language).map(({ label }) => String(label))
+
+    expect(labelIn('de')).toEqual(['Sport'])
+    expect(labelIn('es')).toEqual(['Deportes'])
+    expect(labelIn('it')).toEqual(['Sport'])
+    expect(labelIn('pt')).toEqual(['Esportes'])
+    expect(labelIn('nl')).toEqual(['Sports'])
+  })
+})

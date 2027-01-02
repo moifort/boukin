@@ -35,6 +35,18 @@ describe('the language a request is answered in', () => {
     expect(await languageOfReader(speaking('fr-FR'))).toBe('fr')
     startFakeRequest()
     expect(await languageOfReader(speaking())).toBe('en')
+    startFakeRequest()
+    expect(await languageOfReader(speaking('pt-BR,pt;q=0.9'))).toBe('pt')
+    startFakeRequest()
+    expect(await languageOfReader(speaking('pt-PT'))).toBe('pt')
+    startFakeRequest()
+    expect(await languageOfReader(speaking('de-AT'))).toBe('de')
+    startFakeRequest()
+    expect(await languageOfReader(speaking('es-MX'))).toBe('es')
+    startFakeRequest()
+    expect(await languageOfReader(speaking('it-CH'))).toBe('it')
+    startFakeRequest()
+    expect(await languageOfReader(speaking('nl-NL'))).toBe('en')
   })
 
   test('costs one read of the profile a request, however many resolvers ask', async () => {

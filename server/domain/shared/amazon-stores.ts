@@ -9,6 +9,7 @@ export const AMAZON_STORES: Partial<Record<BookLanguage, string>> = {
   de: 'amazon.de',
   es: 'amazon.es',
   it: 'amazon.it',
+  pt: 'amazon.com.br',
   nl: 'amazon.nl',
   pl: 'amazon.pl',
   sv: 'amazon.se',

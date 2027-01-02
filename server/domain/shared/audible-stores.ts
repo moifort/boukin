@@ -9,5 +9,6 @@ export const AUDIBLE_STORES: Partial<Record<BookLanguage, string>> = {
   de: 'audible.de',
   es: 'audible.es',
   it: 'audible.it',
+  pt: 'audible.com.br',
   ja: 'audible.co.jp',
 }

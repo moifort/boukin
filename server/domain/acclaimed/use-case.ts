@@ -26,6 +26,7 @@ import type {
   AcclaimedKey,
   AcclaimedView,
   ChartedBook,
+  ChartLanguage,
   StoreChart,
 } from '~/domain/acclaimed/types'
 import { AwaitedEditionQuery } from '~/domain/awaited-edition/query'
@@ -86,12 +87,14 @@ export namespace AcclaimedUseCase {
   /** Découvrir's « Populaires »: what the store charts of the genres the reader
    *  reads most acclaim, in the app's language, that they neither keep nor
    *  turned down — one genre after the other. Short of ten, or for a reader with
-   *  no genre read enough, other genres drawn for the month complete it. */
+   *  no genre read enough, other genres drawn for the month complete it. Empty
+   *  for a language no chart is read in, without a read. */
   export const rail = async (
     userId: UserId,
     appLanguage: Language,
     now = new Date(),
   ): Promise<AcclaimedView[]> => {
+    if (!STORE_CHARTS.some((chart) => chart.language === appLanguage)) return []
     const books = await BookQuery.shelf(userId)
     const own = chartsFor(readGenresOf(books), appLanguage)
     return offeredOf(
@@ -349,7 +352,7 @@ const booksOf = async (
  *  silent site would empty the chart. */
 const popularOf = async (
   candidates: readonly AcclaimedCandidate[],
-  language: Language,
+  language: ChartLanguage,
   now: Date,
 ): Promise<{ books: AcclaimedBook[]; isWhole: boolean }> => {
   const books: AcclaimedBook[] = []

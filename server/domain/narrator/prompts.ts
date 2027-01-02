@@ -1,6 +1,4 @@
-import type { Language } from '~/domain/shared/language'
-
-const languageNames = new Intl.DisplayNames(['fr'], { type: 'language' })
+import { type Language, languageInPrompt } from '~/domain/shared/language'
 
 /** The narrator's catalogue. Runs once per narrator for the whole app, on the
  *  first opening of their page. Everything is written in the app's language. */
@@ -20,7 +18,7 @@ Renseigne :
 
 N'invente rien : un homonyme n'est pas lui, et un narrateur introuvable revient avec des valeurs null.
 
-Toutes les valeurs textuelles doivent être en ${languageNames.of(language)}.`
+Toutes les valeurs textuelles doivent être en ${languageInPrompt(language)}.`
 
 /** What a narrator recorded, asked once for every reader: a recording is heard
  *  in the language it was read in, whoever opens the page. */

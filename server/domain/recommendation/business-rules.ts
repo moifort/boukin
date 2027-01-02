@@ -2,6 +2,7 @@ import { coverSourcesOf, shelfKeyOf } from '~/domain/book/business-rules'
 import type { Book } from '~/domain/book/types'
 import { RecommendationId } from '~/domain/recommendation/primitives'
 import type { ReceivedRecommendation, Recommendation } from '~/domain/recommendation/types'
+import type { Language } from '~/domain/shared/language'
 import type { UserId } from '~/domain/shared/types'
 import { compositeId } from '~/utils/firestore'
 
@@ -77,22 +78,42 @@ export const newestFirst = <T extends Pick<Recommendation, 'sentAt' | 'id'>>(
 /** The push a friend receives: the sender's first name over "Je te conseille
  *  <titre>, de <auteur>." in the sender's language, the one they wrote it in. */
 export const recommendationAlertOf = (
-  language: string,
+  language: Language,
   senderName: string | undefined,
   book: Pick<Book, 'title' | 'authors'>,
 ): { title: string; body: string } => {
-  const author = book.authors[0]
-  if (language === 'fr')
-    return {
-      title: senderName ?? 'Un ami',
-      body: author
-        ? `Je te conseille ${book.title}, ${deOf(author)}.`
-        : `Je te conseille ${book.title}.`,
-    }
-  return {
-    title: senderName ?? 'A friend',
-    body: author ? `I recommend ${book.title}, by ${author}.` : `I recommend ${book.title}.`,
-  }
+  const { someone, line } = ALERTS[language]
+  return { title: senderName ?? someone, body: line(book.title, book.authors[0]) }
+}
+
+const ALERTS: Record<
+  Language,
+  { someone: string; line: (title: string, author: string | undefined) => string }
+> = {
+  fr: {
+    someone: 'Un ami',
+    line: (title, author) => `Je te conseille ${title}${author ? `, ${deOf(author)}` : ''}.`,
+  },
+  en: {
+    someone: 'A friend',
+    line: (title, author) => `I recommend ${title}${author ? `, by ${author}` : ''}.`,
+  },
+  de: {
+    someone: 'Ein Freund',
+    line: (title, author) => `Ich empfehle dir ${title}${author ? ` von ${author}` : ''}.`,
+  },
+  es: {
+    someone: 'Un amigo',
+    line: (title, author) => `Te recomiendo ${title}${author ? `, de ${author}` : ''}.`,
+  },
+  it: {
+    someone: 'Un amico',
+    line: (title, author) => `Ti consiglio ${title}${author ? `, di ${author}` : ''}.`,
+  },
+  pt: {
+    someone: 'Um amigo',
+    line: (title, author) => `Recomendo para você: ${title}${author ? `, de ${author}` : ''}.`,
+  },
 }
 
 /** "de Victor Hugo", "d'Andy Weir": the French preposition elides before a

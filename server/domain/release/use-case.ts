@@ -200,7 +200,7 @@ export namespace ReleaseUseCase {
    *  list yet: the release Home and Actualités put forward for a hearted
    *  author, opened on its own page. The watches of the formats asked, in
    *  every language the app speaks and the ones the reader holds the author
-   *  in, are read at once: five reads for most readers, and only when the
+   *  in, are read at once: one read per language and format, and only when the
    *  bibliography had nothing of the title. The books' come
    *  before the recordings', whatever their language: a title both list is the
    *  book. */
@@ -304,8 +304,8 @@ export namespace ReleaseUseCase {
   /** A recording a narrator's watch found, which their catalogue may not list,
    *  or which nobody asked for yet: the release Home and Actualités put forward
    *  for a hearted narrator. The watches of every language the app speaks and
-   *  the ones the reader hears them in are read at once: three reads for most
-   *  readers. Audible named the recording, so its
+   *  the ones the reader hears them in are read at once: one read per
+   *  language. Audible named the recording, so its
    *  store page, day and cover are already known. */
   const describeWatchedRecording = async (
     userId: UserId,

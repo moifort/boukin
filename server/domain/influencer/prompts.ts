@@ -1,7 +1,5 @@
 import type { InfluencerAccount } from '~/domain/influencer/types'
-import type { Language } from '~/domain/shared/language'
-
-const languageNames = new Intl.DisplayNames(['fr'], { type: 'language' })
+import { type Language, languageInPrompt } from '~/domain/shared/language'
 
 /** What the web says of an account the reader met on a screenshot. Runs once
  *  per account and language for the whole app, on the first opening of its
@@ -19,4 +17,4 @@ Renseigne :
 
 N'invente rien : un compte introuvable revient avec un tableau vide et des valeurs null.
 
-La biographie doit être en ${languageNames.of(language)}.`
+La biographie doit être en ${languageInPrompt(language)}.`

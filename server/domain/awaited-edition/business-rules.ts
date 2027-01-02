@@ -786,14 +786,38 @@ export const alertOf = (
   const title = found?.title ?? source.title
   const author = source.authors[0]
   const audio = format === 'audiobook'
-  if (language === 'fr')
-    return {
-      title: audio ? 'Sorti en audio' : 'Sorti en français',
-      body: `« ${title} »${author ? ` de ${author}` : ''} est sorti${audio ? ' en livre audio' : ''}.`,
-    }
-  return {
-    title: audio ? 'Out as an audiobook' : 'Out in English',
-    body: `"${title}"${author ? ` by ${author}` : ''} is out${audio ? ' as an audiobook' : ''}.`,
+  const by = (word: string) => (author ? ` ${word} ${author}` : '')
+  switch (language) {
+    case 'fr':
+      return {
+        title: audio ? 'Sorti en audio' : 'Sorti en français',
+        body: `« ${title} »${by('de')} est sorti${audio ? ' en livre audio' : ''}.`,
+      }
+    case 'en':
+      return {
+        title: audio ? 'Out as an audiobook' : 'Out in English',
+        body: `"${title}"${by('by')} is out${audio ? ' as an audiobook' : ''}.`,
+      }
+    case 'de':
+      return {
+        title: audio ? 'Als Hörbuch erschienen' : 'Auf Deutsch erschienen',
+        body: `„${title}“${by('von')} ist${audio ? ' als Hörbuch' : ''} erschienen.`,
+      }
+    case 'es':
+      return {
+        title: audio ? 'Ya en audiolibro' : 'Ya en español',
+        body: `«${title}»${by('de')} ya está disponible${audio ? ' en audiolibro' : ''}.`,
+      }
+    case 'it':
+      return {
+        title: audio ? 'Uscito in audiolibro' : 'Uscito in italiano',
+        body: `«${title}»${by('di')} è uscito${audio ? ' in audiolibro' : ''}.`,
+      }
+    case 'pt':
+      return {
+        title: audio ? 'Já em audiolivro' : 'Já em português',
+        body: `“${title}”${by('de')} já saiu${audio ? ' em audiolivro' : ''}.`,
+      }
   }
 }
 
@@ -859,6 +883,7 @@ export const AUDIBLE_DOMAINS: Partial<Record<BookLanguage, string>> = {
   de: 'audible.de',
   es: 'audible.es',
   it: 'audible.it',
+  pt: 'audible.com.br',
   ja: 'audible.co.jp',
 }
 

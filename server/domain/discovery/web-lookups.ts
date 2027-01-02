@@ -54,10 +54,12 @@ import type {
 import { SeriesCommand } from '~/domain/series/command'
 import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import { AUDIBLE_STORES } from '~/domain/shared/audible-stores'
+import { SUPPORTED_LANGUAGES } from '~/domain/shared/language'
 import { dayMinus, daysFromRelease, isUpcoming } from '~/domain/shared/release-date'
 import { generate } from '~/system/gemini'
 import { isSpendCapReached } from '~/system/gemini/spend-cap'
 import { createLogger } from '~/system/logger'
+import { isPresent } from '~/utils/input'
 import { slugify } from '~/utils/slug'
 
 const logger = createLogger('discovery')
@@ -379,7 +381,7 @@ const sellerByItsPage = async (
 ): Promise<Seller | undefined> => {
   const read = named ? await sellerOf(named, sought) : 'unknown'
   if (typeof read !== 'string') return read
-  const page = known?.pages.fr ?? known?.pages.en
+  const page = SUPPORTED_LANGUAGES.map((reader) => known?.pages[reader]).find(isPresent)
   if (!known || !page) return undefined
   const again = page === named?.page ? read : await sellerOf({ name: known.name, page }, sought)
   return again === 'unreachable' ? known : again === 'unknown' ? undefined : again

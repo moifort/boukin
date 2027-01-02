@@ -35,6 +35,7 @@ const API_DOMAINS: Partial<Record<BookLanguage, string>> = {
   de: 'api.audible.de',
   es: 'api.audible.es',
   it: 'api.audible.it',
+  pt: 'api.audible.com.br',
   ja: 'api.audible.co.jp',
 }
 
@@ -45,6 +46,7 @@ const AUDIBLE_LANGUAGES: Partial<Record<BookLanguage, string>> = {
   de: 'german',
   es: 'spanish',
   it: 'italian',
+  pt: 'portuguese',
   ja: 'japanese',
 }
 

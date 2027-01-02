@@ -489,11 +489,20 @@ describe('discoveriesAlertOf', () => {
     })
   })
 
-  test('speaks English to any other reader', () => {
+  test('speaks English to an English reader', () => {
     expect(discoveriesAlertOf('en')).toEqual({
       title: 'New discoveries',
       body: "Here are this month's new discoveries.",
     })
+  })
+
+  test('speaks to each reader in their own language', () => {
+    expect((['de', 'es', 'it', 'pt'] as const).map((to) => discoveriesAlertOf(to).title)).toEqual([
+      'Neue Entdeckungen',
+      'Nuevos descubrimientos',
+      'Nuove scoperte',
+      'Novas descobertas',
+    ])
   })
 })
 

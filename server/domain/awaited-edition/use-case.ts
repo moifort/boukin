@@ -86,7 +86,7 @@ import type {
 } from '~/domain/release/types'
 import { type DescribeRefusal, ReleaseUseCase } from '~/domain/release/use-case'
 import { ScanUseCase } from '~/domain/scan/use-case'
-import type { Language } from '~/domain/shared/language'
+import { type Language, languageFrom } from '~/domain/shared/language'
 import { PersonName } from '~/domain/shared/primitives'
 import type { PersonName as PersonNameType, UserId } from '~/domain/shared/types'
 import { SuggestionQuery } from '~/domain/suggestion/query'
@@ -676,10 +676,7 @@ export namespace AwaitedEditionUseCase {
           }
           const delivery = await NotificationUseCase.notify(awaited.userId, {
             kind: 'translation',
-            ...alertOf(
-              view,
-              languages.get(awaited.userId) ?? (awaited.language === 'fr' ? 'fr' : 'en'),
-            ),
+            ...alertOf(view, languages.get(awaited.userId) ?? languageFrom(awaited.language)),
             // Tapped, it opens the home, whose hero leads with what came out.
             link: 'shiori://home',
           })

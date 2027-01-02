@@ -14,6 +14,7 @@ import type { SentInvitation } from '~/domain/friendship/types'
 import type { StandIn } from '~/domain/known-story/business-rules'
 import { sagaKeyFor } from '~/domain/series/primitives'
 import type { SagaKey, SeriesState } from '~/domain/series/types'
+import type { Language } from '~/domain/shared/language'
 import type { AuthorName, UserId } from '~/domain/shared/types'
 
 /** The favourites newest first: the most recently hearted leads, so a friend
@@ -420,23 +421,51 @@ export const opinionsOf = (
  *  reader's first name over a line naming the friend they share, in the
  *  recipient's language. */
 export const invitationAlertOf = (
-  language: string,
+  language: Language,
   senderName: string | undefined,
   sharedFriendName: string | undefined,
 ): { title: string; body: string } => {
-  if (language === 'fr')
-    return {
-      title: senderName ?? 'Un lecteur',
-      body: sharedFriendName
-        ? `Je t’invite à partager nos bibliothèques. Nous avons ${sharedFriendName} en commun.`
-        : 'Je t’invite à partager nos bibliothèques.',
-    }
+  const { someone, invite, shared } = INVITATION_ALERT[language]
   return {
-    title: senderName ?? 'A reader',
-    body: sharedFriendName
-      ? `Let’s share our libraries. We both know ${sharedFriendName}.`
-      : 'Let’s share our libraries.',
+    title: senderName ?? someone,
+    body: sharedFriendName ? `${invite} ${shared(sharedFriendName)}` : invite,
   }
+}
+
+const INVITATION_ALERT: Record<
+  Language,
+  { someone: string; invite: string; shared: (friend: string) => string }
+> = {
+  fr: {
+    someone: 'Un lecteur',
+    invite: 'Je t’invite à partager nos bibliothèques.',
+    shared: (friend) => `Nous avons ${friend} en commun.`,
+  },
+  en: {
+    someone: 'A reader',
+    invite: 'Let’s share our libraries.',
+    shared: (friend) => `We both know ${friend}.`,
+  },
+  de: {
+    someone: 'Jemand',
+    invite: 'Lass uns unsere Bibliotheken teilen.',
+    shared: (friend) => `Wir kennen beide ${friend}.`,
+  },
+  es: {
+    someone: 'Un lector',
+    invite: 'Te invito a compartir nuestras bibliotecas.',
+    shared: (friend) => `Tenemos a ${friend} en común.`,
+  },
+  it: {
+    someone: 'Un lettore',
+    invite: 'Ti invito a condividere le nostre biblioteche.',
+    shared: (friend) => `Abbiamo ${friend} in comune.`,
+  },
+  pt: {
+    someone: 'Um leitor',
+    invite: 'Convido você a compartilhar nossas bibliotecas.',
+    shared: (friend) => `Temos ${friend} em comum.`,
+  },
 }
 
 /** How long before the same person can be pushed the invitation again: enough

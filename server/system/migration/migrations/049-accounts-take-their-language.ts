@@ -1,6 +1,8 @@
-import { SUPPORTED_LANGUAGES } from '~/domain/shared/language'
 import { MigrationName, MigrationVersion } from '~/system/migration/primitives'
 import type { Migration } from '~/system/migration/types'
+
+/** The languages the app was shown in when this ran. */
+const APP_LANGUAGES: readonly string[] = ['fr', 'en']
 
 type Evidence = { language: string; at: number }
 
@@ -37,7 +39,7 @@ export const accountsTakeTheirLanguage: Migration = {
     const evidence = new Map<string, Evidence[]>()
     const say = (userId: unknown, language: unknown, at: unknown) => {
       if (typeof userId !== 'string' || typeof language !== 'string') return
-      if (!(SUPPORTED_LANGUAGES as readonly string[]).includes(language)) return
+      if (!APP_LANGUAGES.includes(language)) return
       evidence.set(userId, [...(evidence.get(userId) ?? []), { language, at: millisOf(at) }])
     }
     for (const doc of projections.docs) {

@@ -227,13 +227,16 @@ describe('the sagas watched for a reader', () => {
   })
 
   test('write to the reader in the app language they read most sagas in', () => {
-    const in_ = (language: 'fr' | 'en' | 'de') => ({
+    const in_ = (language: 'fr' | 'en' | 'de' | 'it' | 'pt' | 'ja') => ({
       seriesId: 'x' as SagaKey,
       language,
       name: 'X' as SeriesName,
     })
     expect(likelyLanguageOf([in_('fr'), in_('fr'), in_('en')])).toBe('fr')
-    expect(likelyLanguageOf([in_('de')])).toBe('en')
+    expect(likelyLanguageOf([in_('de')])).toBe('de')
+    expect(likelyLanguageOf([in_('ja')])).toBe('en')
+    expect(likelyLanguageOf([in_('pt'), in_('en')])).toBe('en')
+    expect(likelyLanguageOf([in_('it'), in_('de')])).toBe('de')
     expect(likelyLanguageOf([])).toBe('en')
   })
 })
@@ -561,6 +564,18 @@ describe('alerts', () => {
     expect(alertOf({ ...due, watch: watchOf(carlHeard, []) }, 'en').body).toBe(
       '"Carl 3", book 3 of Dungeon Crawler Carl, is out as an audiobook.',
     )
+    const heard = { ...due, watch: watchOf(carlHeard, []) }
+    expect(alertOf(heard, 'de')).toEqual({
+      title: 'Neuer Band',
+      body: '„Carl 3“, Band 3 von Dungeon Crawler Carl, ist als Hörbuch erschienen.',
+    })
+    expect(alertOf(due, 'es').body).toBe(
+      '«Carl 3», volumen 3 de Dungeon Crawler Carl, ya está disponible.',
+    )
+    expect(alertOf(heard, 'it').body).toBe(
+      '«Carl 3», volume 3 di Dungeon Crawler Carl, è uscito in audiolibro.',
+    )
+    expect(alertOf(due, 'pt').body).toBe('“Carl 3”, volume 3 de Dungeon Crawler Carl, já saiu.')
   })
 })
 
@@ -616,6 +631,47 @@ describe('the weekly digest', () => {
     expect(digestOf(due, 'en', today).body).toBe(
       'Dungeon Crawler Carl, book 2, on October 8\nDungeon Crawler Carl, book 3, in 2027',
     )
+    expect(digestOf(due, 'de', today)).toEqual({
+      title: 'Demnächst',
+      body: 'Dungeon Crawler Carl, Band 2, am 8. Oktober\nDungeon Crawler Carl, Band 3, 2027',
+    })
+    expect(digestOf(due, 'es', today).body).toBe(
+      'Dungeon Crawler Carl, volumen 2, el 8 de octubre\nDungeon Crawler Carl, volumen 3, en 2027',
+    )
+    expect(digestOf(due, 'it', today).body).toBe(
+      'Dungeon Crawler Carl, volume 2, l’8 ottobre\nDungeon Crawler Carl, volume 3, nel 2027',
+    )
+    expect(digestOf(due, 'pt', today).body).toBe(
+      'Dungeon Crawler Carl, volume 2, em 8 de outubro\nDungeon Crawler Carl, volume 3, em 2027',
+    )
+  })
+
+  test('says a month, this year’s and another’s, in each language', () => {
+    const saidOf = (language: Parameters<typeof digestOf>[1]) =>
+      digestOf(
+        ['2026-11', '2027-03', '2027-03-01'].map((date) => ({
+          key: date,
+          date: date as ReleaseDate,
+          kind: 'edition' as const,
+          title: 'X' as BookTitle,
+        })),
+        language,
+        today,
+      ).body.split('\n')
+    expect(saidOf('fr')).toEqual(['X, en novembre', 'X, en mars 2027', 'X, le 1er mars 2027'])
+    expect(saidOf('en')).toEqual(['X, in November', 'X, in March 2027', 'X, on March 1, 2027'])
+    expect(saidOf('de')).toEqual(['X, im November', 'X, im März 2027', 'X, am 1. März 2027'])
+    expect(saidOf('es')).toEqual([
+      'X, en noviembre',
+      'X, en marzo de 2027',
+      'X, el 1 de marzo de 2027',
+    ])
+    expect(saidOf('it')).toEqual(['X, a novembre', 'X, a marzo 2027', 'X, il 1º marzo 2027'])
+    expect(saidOf('pt')).toEqual([
+      'X, em novembro',
+      'X, em março de 2027',
+      'X, em 1º de março de 2027',
+    ])
   })
 
   test('names four volumes, and counts the rest', () => {
@@ -640,6 +696,15 @@ describe('the weekly digest', () => {
       'Dungeon Crawler Carl, tome 5, le 1er avril 2027',
       'Dungeon Crawler Carl, tome 6, le 1er mai 2027',
       'et 2 autres',
+    ])
+    const lastIn = (language: Parameters<typeof digestOf>[1]) =>
+      digestOf(many, language, today).body.split('\n').at(-1)
+    expect((['en', 'de', 'es', 'it', 'pt'] as const).map(lastIn)).toEqual([
+      'and 2 more',
+      'und 2 weitere Titel',
+      'y 2 más',
+      'e altri 2',
+      'e mais 2',
     ])
   })
 })
@@ -1110,6 +1175,18 @@ describe('the releases of authors and narrators', () => {
     })
     expect(workAlertOf(byNarrator, 'en').body).toBe(
       '"Le Vol", read by Léo Audouy, is out as an audiobook.',
+    )
+    expect(workAlertOf(byAuthor, 'de').body).toBe(
+      '„Opération Bounce House“ von Matt Dinniman ist als Hörbuch erschienen.',
+    )
+    expect(workAlertOf(byNarrator, 'es').body).toBe(
+      '«Le Vol», narrado por Léo Audouy, ya está disponible en audiolibro.',
+    )
+    expect(workAlertOf(byNarrator, 'it').body).toBe(
+      '«Le Vol», letto da Léo Audouy, è uscito in audiolibro.',
+    )
+    expect(workAlertOf(byAuthor, 'pt').body).toBe(
+      '“Opération Bounce House” de Matt Dinniman já saiu em audiolivro.',
     )
   })
 

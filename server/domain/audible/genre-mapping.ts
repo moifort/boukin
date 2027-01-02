@@ -2,6 +2,7 @@ import type { AudibleGenre, AudibleItem } from 'audible-api-ts'
 import { GENRE_CATEGORIES } from 'audible-api-ts'
 import { MAX_SUBGENRES, Subgenre } from '~/domain/book/primitives'
 import type { BookLanguage, Genre, TaggedSubgenre } from '~/domain/book/types'
+import { type Language, languageFrom } from '~/domain/shared/language'
 
 /** What one Audible shelf says about a book: the genre it belongs to, or — when
  *  the shelf is not a genre at all — the subgenre that records it anyway.
@@ -9,7 +10,7 @@ import type { BookLanguage, Genre, TaggedSubgenre } from '~/domain/book/types'
  *  Every shelf says one or the other. There is no third case and no `undefined`:
  *  a shelf nobody decided about would go missing in silence, and the union is
  *  what forces the decision to be written down. */
-type Shelf = { genre: Genre; generic?: true } | { subgenre: { fr: string; en: string } }
+type Shelf = { genre: Genre; generic?: true } | { subgenre: Record<Language, string> }
 
 /** What each of Audible's shelves becomes here.
  *
@@ -40,7 +41,7 @@ type Shelf = { genre: Genre; generic?: true } | { subgenre: { fr: string; en: st
  *  shelf name, for the same reason the ids are matched and the names are not: the
  *  name arrives translated per marketplace and reworded between seasons, and a
  *  library would end up carrying "Jeunesse" and "Children's" as two different
- *  subgenres. Each is written in French and in English, and a title takes the
+ *  subgenres. Each is written in the app's languages, and a title takes the
  *  one of its own language, as a scan writes a subgenre in the language of the
  *  edition. */
 const SHELF: Record<AudibleGenre, Shelf> = {
@@ -62,14 +63,50 @@ const SHELF: Record<AudibleGenre, Shelf> = {
   business: { genre: 'business' },
   'self-help': { genre: 'self-help' },
   science: { genre: 'science' },
-  children: { subgenre: { fr: 'Jeunesse', en: 'Children' } },
-  'young-adult': { subgenre: { fr: 'Young Adult', en: 'Young Adult' } },
+  children: {
+    subgenre: {
+      fr: 'Jeunesse',
+      en: 'Children',
+      de: 'Kinder',
+      es: 'Infantil',
+      it: 'Bambini',
+      pt: 'Infantil',
+    },
+  },
+  'young-adult': {
+    subgenre: {
+      fr: 'Young Adult',
+      en: 'Young Adult',
+      de: 'Young Adult',
+      es: 'Juvenil',
+      it: 'Young Adult',
+      pt: 'Jovem adulto',
+    },
+  },
   comedy: { genre: 'humor' },
   erotica: { genre: 'romance' },
   religion: { genre: 'essay' },
-  sports: { subgenre: { fr: 'Sport', en: 'Sports' } },
+  sports: {
+    subgenre: {
+      fr: 'Sport',
+      en: 'Sports',
+      de: 'Sport',
+      es: 'Deportes',
+      it: 'Sport',
+      pt: 'Esportes',
+    },
+  },
   travel: { genre: 'travel' },
-  lgbtq: { subgenre: { fr: 'LGBTQ+', en: 'LGBTQ+' } },
+  lgbtq: {
+    subgenre: {
+      fr: 'LGBTQ+',
+      en: 'LGBTQ+',
+      de: 'LGBTQ+',
+      es: 'LGBTQ+',
+      it: 'LGBTQ+',
+      pt: 'LGBTQ+',
+    },
+  },
 
   'science-fiction/adventure': { genre: 'science-fiction' },
   'science-fiction/adaptations': { genre: 'science-fiction' },
@@ -228,8 +265,8 @@ export const genreFrom = (item: AudibleItem): Genre | undefined => {
  *  only one the library list shows. */
 export const subgenresFrom = (item: AudibleItem, language?: BookLanguage): TaggedSubgenre[] => {
   // Written in the title's own language; English, the closer of the two to
-  // anything else Audible sells, when that is neither.
-  const side = language === 'fr' ? 'fr' : 'en'
+  // anything else Audible sells, when that is none the app speaks.
+  const side = languageFrom(language)
   const labels = laddersOf(item)
     .flat()
     .flatMap((shelf) => ('subgenre' in shelf ? [shelf.subgenre[side]] : []))

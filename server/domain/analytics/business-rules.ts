@@ -745,33 +745,60 @@ const drawnOf = (tasteMap: readonly GenreTaste[], gem: GenreTaste | undefined): 
   return gem === undefined || drawn.includes(gem) ? drawn : [...drawn.slice(0, -1), gem]
 }
 
-/** What a genre is called on the reader's side, in the app's French and in
- *  English, the two languages subgenres are tagged in. A head subgenre that
+/** What a genre is called on the reader's side, in each language of the app,
+ *  which subgenres are tagged in. A head subgenre that
  *  only repeats its genre's name is no subgenre at all: its books count in the
- *  genre, rather than standing beside it under the same name. The French names
+ *  genre, rather than standing beside it under the same name. The names
  *  follow `BookGenre.label` in the app. */
 const GENRE_NAMES: Record<Exclude<Genre, 'other'>, readonly string[]> = {
-  fantasy: ['Fantastique', 'Fantasy'],
-  'science-fiction': ['Science-fiction', 'SF'],
-  horror: ['Horreur', 'Horror'],
-  crime: ['Polar', 'Crime', 'Roman policier'],
+  fantasy: ['Fantastique', 'Fantasy', 'Phantastik', 'Fantástico', 'Fantastico'],
+  'science-fiction': [
+    'Science-fiction',
+    'SF',
+    'Ciencia ficción',
+    'Fantascienza',
+    'Ficção científica',
+  ],
+  horror: ['Horreur', 'Horror', 'Terror'],
+  crime: ['Polar', 'Crime', 'Roman policier', 'Krimi', 'Policiaca', 'Giallo', 'Policial'],
   thriller: ['Thriller'],
-  romance: ['Romance'],
-  'historical-fiction': ['Roman historique', 'Historical fiction'],
-  adventure: ['Aventure', 'Adventure'],
-  'literary-fiction': ['Littérature', 'Literary fiction', 'Literature'],
-  humor: ['Humour', 'Humor'],
-  poetry: ['Poésie', 'Poetry'],
-  drama: ['Théâtre', 'Drama'],
-  biography: ['Biographie', 'Biography'],
-  history: ['Histoire', 'History'],
-  essay: ['Essai', 'Essay'],
-  science: ['Sciences', 'Science'],
-  'self-help': ['Développement personnel', 'Self-help'],
-  business: ['Économie', 'Business'],
-  art: ['Art'],
-  cooking: ['Cuisine', 'Cooking'],
-  travel: ['Voyage', 'Travel'],
+  romance: ['Romance', 'Liebesroman', 'Romántica', 'Romance romântico'],
+  'historical-fiction': [
+    'Roman historique',
+    'Historical fiction',
+    'Historischer Roman',
+    'Novela histórica',
+    'Romanzo storico',
+    'Romance histórico',
+  ],
+  adventure: ['Aventure', 'Adventure', 'Abenteuer', 'Aventura', 'Avventura'],
+  'literary-fiction': [
+    'Littérature',
+    'Literary fiction',
+    'Literature',
+    'Literatur',
+    'Literatura',
+    'Letteratura',
+  ],
+  humor: ['Humour', 'Humor', 'Umorismo'],
+  poetry: ['Poésie', 'Poetry', 'Lyrik', 'Poesía', 'Poesia'],
+  drama: ['Théâtre', 'Drama', 'Theater', 'Teatro'],
+  biography: ['Biographie', 'Biography', 'Biografie', 'Biografía', 'Biografia'],
+  history: ['Histoire', 'History', 'Geschichte', 'Historia', 'Storia', 'História'],
+  essay: ['Essai', 'Essay', 'Ensayo', 'Saggio', 'Ensaio'],
+  science: ['Sciences', 'Science', 'Wissenschaft', 'Ciencias', 'Scienza', 'Ciências'],
+  'self-help': [
+    'Développement personnel',
+    'Self-help',
+    'Ratgeber',
+    'Desarrollo personal',
+    'Crescita personale',
+    'Desenvolvimento pessoal',
+  ],
+  business: ['Économie', 'Business', 'Wirtschaft', 'Economía', 'Economia'],
+  art: ['Art', 'Kunst', 'Arte'],
+  cooking: ['Cuisine', 'Cooking', 'Kochen', 'Cocina', 'Cucina', 'Culinária'],
+  travel: ['Voyage', 'Travel', 'Reisen', 'Viajes', 'Viaggi', 'Viagem'],
 }
 
 /** Whether a subgenre label only names its own genre again. */

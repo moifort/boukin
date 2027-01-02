@@ -3,12 +3,11 @@ import { formatOf } from '~/domain/discovery/business-rules'
 import type { SagaWatch, WatchedAuthor } from '~/domain/discovery/types'
 import { AMAZON_STORES } from '~/domain/shared/amazon-stores'
 import { AUDIBLE_STORES } from '~/domain/shared/audible-stores'
-
-const frenchNames = new Intl.DisplayNames(['fr'], { type: 'language' })
+import { languageInPrompt } from '~/domain/shared/language'
 
 /** Written into the prompt so the volumes come back in the language asked: the
  *  language's French name, as the system spells it — « serbe », « croate ». */
-export const languageNameOf = (language: BookLanguage) => frenchNames.of(language) ?? language
+export const languageNameOf = (language: BookLanguage) => languageInPrompt(language)
 
 /** Who brings the edition out and the page it is ordered from, asked in the
  *  same grounded answer as its date and its ISBN. The page is only what the

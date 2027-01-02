@@ -23,6 +23,10 @@ const percent = (share: number) => `${Math.round(share * 100)} %`
 const VOICE: Record<Language, { like: string; tone: string }> = {
   fr: { like: 'comme', tone: 'qui tutoie le lecteur' },
   en: { like: 'like', tone: 'qui s’adresse au lecteur par « you »' },
+  de: { like: 'wie', tone: 'qui tutoie le lecteur (« du »)' },
+  es: { like: 'como', tone: 'qui tutoie le lecteur (« tú »)' },
+  it: { like: 'come', tone: 'qui tutoie le lecteur (« tu »)' },
+  pt: { like: 'como', tone: 'en portugais du Brésil, qui s’adresse au lecteur par « você »' },
 }
 
 /** What the model is asked: the library by tier, how the reader reads, and

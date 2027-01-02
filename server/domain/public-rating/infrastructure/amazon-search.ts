@@ -16,6 +16,7 @@ const ACCEPT_LANGUAGES: Record<string, string> = {
   'amazon.de': 'de-DE,de;q=0.9',
   'amazon.es': 'es-ES,es;q=0.9',
   'amazon.it': 'it-IT,it;q=0.9',
+  'amazon.com.br': 'pt-BR,pt;q=0.9',
   'amazon.nl': 'nl-NL,nl;q=0.9',
   'amazon.pl': 'pl-PL,pl;q=0.9',
   'amazon.se': 'sv-SE,sv;q=0.9',

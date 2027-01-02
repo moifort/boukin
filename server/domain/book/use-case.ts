@@ -55,7 +55,7 @@ import { numberInCatalogue } from '~/domain/series/business-rules'
 import { seriesKeyOf } from '~/domain/series/primitives'
 import type { Series, SeriesId, SeriesName, VolumeNumber } from '~/domain/series/types'
 import { SeriesUseCase } from '~/domain/series/use-case'
-import type { Language } from '~/domain/shared/language'
+import { type Language, languageFrom } from '~/domain/shared/language'
 import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
 import { createLogger } from '~/system/logger'
 import { objectStore } from '~/system/object-store'
@@ -196,7 +196,7 @@ const withCatalogueFacts = (userId: UserId, book: NewBook): Promise<NewBook> =>
             pageCount: book.pageCount,
           },
           // Only stands in when the book names no language, which it always does here.
-          language === 'fr' ? 'fr' : 'en',
+          languageFrom(language),
           await otherVolumesIsbnsOf(userId, book),
         )
     const completed = completedByCatalogue(book, edition)

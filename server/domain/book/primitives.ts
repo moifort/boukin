@@ -36,7 +36,8 @@ export const Publisher = (value: unknown) => {
 }
 
 /** The words a subgenre keeps in lower case unless it starts with them, in the
- *  two languages its labels arrive in. */
+ *  app's languages. `o`, `do` and `na` are left out: they are words of Serbian
+ *  too, whose labels are stored with them raised. */
 const MINOR_WORDS = new Set([
   'à',
   'au',
@@ -66,6 +67,41 @@ const MINOR_WORDS = new Set([
   'the',
   'to',
   'with',
+  'und',
+  'oder',
+  'für',
+  'von',
+  'der',
+  'die',
+  'das',
+  'im',
+  'mit',
+  'zum',
+  'zur',
+  'y',
+  'el',
+  'los',
+  'las',
+  'del',
+  'con',
+  'por',
+  'para',
+  'e',
+  'di',
+  'il',
+  'lo',
+  'gli',
+  'della',
+  'dei',
+  'delle',
+  'per',
+  'os',
+  'as',
+  'da',
+  'dos',
+  'em',
+  'no',
+  'com',
 ])
 
 const capitalized = (word: string): string => word.charAt(0).toLocaleUpperCase('fr') + word.slice(1)

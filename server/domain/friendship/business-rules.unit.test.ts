@@ -5,6 +5,7 @@ import {
   friendPicksOf,
   friendSagaStateOf,
   inReadingOrder,
+  invitationAlertOf,
   isLovedByMany,
   mergedRail,
   mostRecentOf,
@@ -716,5 +717,23 @@ describe('sending an invitation to one person', () => {
     expect(awaitsAnswer(invitation(), now)).toBe(true)
     expect(awaitsAnswer(invitation({ expiresAt: now }), now)).toBe(false)
     expect(awaitsAnswer(invitation({ refusedAt: now }), now)).toBe(false)
+  })
+})
+
+describe('the push of an invitation', () => {
+  test('names the friend they share, in the recipient’s language', () => {
+    expect(invitationAlertOf('fr', 'Sophie', 'Marie')).toEqual({
+      title: 'Sophie',
+      body: 'Je t’invite à partager nos bibliothèques. Nous avons Marie en commun.',
+    })
+    expect(invitationAlertOf('de', undefined, 'Marie')).toEqual({
+      title: 'Jemand',
+      body: 'Lass uns unsere Bibliotheken teilen. Wir kennen beide Marie.',
+    })
+    expect(invitationAlertOf('es', 'Sophie', undefined).body).toBe(
+      'Te invito a compartir nuestras bibliotecas.',
+    )
+    for (const language of ['it', 'pt'] as const)
+      expect(invitationAlertOf(language, 'Sophie', 'Marie').body).toContain('Marie')
   })
 })

@@ -9,12 +9,16 @@ import type { AuthorName, BookTitle, UserId } from '~/domain/shared/types'
  *  part of the Firestore document id in `acclaimed-dismissals/{userId}~{key}`. */
 export type AcclaimedKey = Brand<string, 'AcclaimedKey'>
 
+/** The app's languages a store's chart is read in. A reader of another one is
+ *  shown no popular books. */
+export type ChartLanguage = Extract<Language, 'fr' | 'en'>
+
 /** One store chart for a genre, in the app's language a reader is shown it in:
  *  Apple Books top-paid ebooks paired with Audible's public best-sellers API. */
 export type StoreChart = {
   /** `{language}~{id}`: the chart's document id. */
   id: string
-  language: Language
+  language: ChartLanguage
   /** Apple Books storefront country code (`fr`, `us`). */
   appleCountry: string
   /** Apple Books genre id for the top-paid ebooks RSS feed. */
