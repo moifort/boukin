@@ -70,6 +70,12 @@ export type BookCard = {
   /** Only on the statistics page's books: an enlarged year draws a heart at
    *  the foot of a favourite, its stars otherwise. */
   favorite?: boolean
+  /** Only on the statistics page's books: the saga's rating, lent to volumes
+   *  left unrated so an enlarged year draws them dimmed. */
+  seriesRating?: StarRating
+  /** Only on the statistics page's books: whether the saga was hearted, lent
+   *  to volumes left unrated. */
+  seriesFavorite?: boolean
 }
 
 /** One finished book, reduced to what the statistics read. Dates are local days

@@ -98,7 +98,7 @@ final class BookViewModel {
     init(bookId: String, seed: Book? = nil, card: Book? = nil, client: BookClient, caching: Bool = true) {
         self.bookId = bookId
         self.client = client
-        cache = caching ? SnapshotCache("book-\(bookId)", version: 1) : nil
+        cache = caching ? SnapshotCache("book-\(bookId)", version: 2) : nil
         if let snapshot = cache?.read() {
             book = snapshot.book
             sagaVolumes = snapshot.sagaVolumes
@@ -250,12 +250,18 @@ final class BookViewModel {
     }
 
     func rate(_ stars: Double) async {
-        await mutate(showing: { $0.rating = stars }) { [client, bookId] in try await client.rate(bookId, stars) }
+        await mutate(showing: {
+            $0.rating = stars
+            if stars < 3 { $0.favorite = false }
+        }) { [client, bookId] in try await client.rate(bookId, stars) }
     }
 
     /// Takes the reader's rating back; the book stays on the shelf it is on.
     func removeRating() async {
-        await mutate(showing: { $0.rating = nil }) { [client, bookId] in
+        await mutate(showing: {
+            $0.rating = nil
+            $0.favorite = false
+        }) { [client, bookId] in
             // A rating taken back always answers with the record.
             guard let saved = try await client.save(bookId, BookCorrection(), .some(nil)) else {
                 throw URLError(.badServerResponse)

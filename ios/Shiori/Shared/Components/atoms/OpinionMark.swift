@@ -11,7 +11,8 @@ struct OpinionMark: View {
     let rating: Double?
     let isFavorite: Bool
     var font: Font = .caption2
-    /// The stars are the saga's, lent to an unrated volume: drawn grey.
+    /// The mark (heart or stars) is the saga's, lent to an unrated volume:
+    /// drawn with opacity so it is not taken for the book's own.
     var ratingIsInherited: Bool = false
 
     var body: some View {
@@ -19,14 +20,8 @@ struct OpinionMark: View {
             Image(systemName: "heart.fill")
                 .font(font)
                 .foregroundStyle(.primary)
-                .accessibilityLabel(Text("Favori"))
-        } else if ratingIsInherited, rating == 5 {
-            // Full marks lent by the saga read as the saga's heart, grey like
-            // every lent mark so it is not taken for the reader's own.
-            Image(systemName: "heart.fill")
-                .font(font)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Série favorite"))
+                .opacity(ratingIsInherited ? RatingStars.inheritedOpacity : 1)
+                .accessibilityLabel(ratingIsInherited ? Text("Série favorite") : Text("Favori"))
         } else if let rating {
             RatingStars(rating: rating, font: font, inherited: ratingIsInherited)
         }
@@ -38,7 +33,8 @@ struct OpinionMark: View {
         OpinionMark(rating: 4, isFavorite: true)
         OpinionMark(rating: 4, isFavorite: false)
         OpinionMark(rating: nil, isFavorite: false)
-        OpinionMark(rating: 5, isFavorite: false, ratingIsInherited: true)
+        OpinionMark(rating: nil, isFavorite: true, ratingIsInherited: true)
+        OpinionMark(rating: 4, isFavorite: false, ratingIsInherited: true)
     }
     .padding()
 }

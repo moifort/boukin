@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Stars as a row draws them, half stars included. Inherited ones — a saga's
-/// rating lent to a volume the reader left unrated — are grey rather than
-/// in the text's colour, so a judgement given is told from one lent at a glance. Monochrome
-/// ones take the text's colour, for a button that keeps to one colour.
+/// rating lent to a volume the reader left unrated — are drawn with opacity so
+/// a judgement given is told from one lent at a glance, on glass and covers as
+/// on rows. Monochrome ones take the text's colour, for a button or cover that
+/// keeps to one colour.
 struct RatingStars: View {
     let rating: Double
     var total: Int = 5
@@ -12,9 +13,13 @@ struct RatingStars: View {
     /// In the text's colour rather than yellow: the book hero's button.
     var monochrome: Bool = false
 
+    /// Opacity shared by every inherited mark (stars or heart) across covers,
+    /// rows and heroes so a saga's lent verdict reads clearly yet apart from
+    /// the book's own.
+    static let inheritedOpacity: Double = 0.5
+
     private var filled: AnyShapeStyle {
-        if monochrome { return AnyShapeStyle(.primary) }
-        return inherited ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary)
+        AnyShapeStyle(.primary)
     }
 
     private var empty: AnyShapeStyle {
@@ -30,6 +35,7 @@ struct RatingStars: View {
                     .font(font)
             }
         }
+        .opacity(inherited ? Self.inheritedOpacity : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             inherited

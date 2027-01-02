@@ -6,14 +6,18 @@ import SwiftUI
 /// progress nobody knows: never a "0%" that is not true.
 enum LibraryMosaicFoot: Equatable {
     case progress(String)
-    case favorite
-    case stars(Double)
+    case favorite(inherited: Bool)
+    case stars(Double, inherited: Bool)
 
     init?(_ book: Book) {
         if let progress = book.progressUnderWayLabel { self = .progress(progress) }
         else if book.status == .reading { return nil }
-        else if book.favorite { self = .favorite }
-        else if let rating = book.shownRating { self = .stars(rating) }
+        else if let opinion = book.shownOpinion {
+            switch opinion {
+            case let .favorite(inherited): self = .favorite(inherited: inherited)
+            case let .stars(rating, inherited): self = .stars(rating, inherited: inherited)
+            }
+        }
         else { return nil }
     }
 
@@ -21,8 +25,10 @@ enum LibraryMosaicFoot: Equatable {
     var spoken: Text {
         switch self {
         case let .progress(label): Text(verbatim: label)
-        case .favorite: Text("Coup de cœur")
-        case let .stars(rating): Text("Note : \(rating.starsText) sur \(5)")
+        case .favorite(inherited: false): Text("Coup de cœur")
+        case .favorite(inherited: true): Text("Coup de cœur de la série")
+        case let .stars(rating, inherited: false): Text("Note : \(rating.starsText) sur \(5)")
+        case let .stars(rating, inherited: true): Text("Note de la série : \(rating.starsText) sur \(5)")
         }
     }
 }
@@ -89,16 +95,18 @@ private struct MosaicFootMark: View {
             Text(label)
                 .font(.system(size: size, weight: .semibold))
                 .monospacedDigit()
-        case .favorite:
+        case let .favorite(inherited):
             Image(systemName: "heart.fill")
                 .font(.system(size: size))
-                .accessibilityLabel(Text("Coup de cœur"))
-        case let .stars(rating):
+                .opacity(inherited ? RatingStars.inheritedOpacity : 1)
+                .accessibilityLabel(foot.spoken)
+        case let .stars(rating, inherited):
             if let image = MosaicStars.image(rating: rating, size: size * 0.8, scale: displayScale, weight: legibilityWeight) {
                 Image(uiImage: image)
-                    .accessibilityLabel(Text("Note : \(rating.starsText) sur \(5)"))
+                    .opacity(inherited ? RatingStars.inheritedOpacity : 1)
+                    .accessibilityLabel(foot.spoken)
             } else {
-                RatingStars(rating: rating, font: .system(size: size * 0.8), monochrome: true)
+                RatingStars(rating: rating, font: .system(size: size * 0.8), inherited: inherited, monochrome: true)
             }
         }
     }

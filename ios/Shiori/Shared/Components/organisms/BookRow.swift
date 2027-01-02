@@ -181,11 +181,15 @@ struct BookRow: View {
         .accessibilityValue(shownStatusTag == nil && releaseDate == nil ? Text(status.label) : Text(""))
     }
 
-    /// The stars actually drawn. Stars lent by the saga only on a volume the
-    /// reader has read: on one still on the pile, under way or dropped, they
-    /// would pass for a verdict on a book not yet judged.
+    /// The mark actually drawn. Anything lent by the saga only shows on a
+    /// volume the reader has read: on one still on the pile, under way or
+    /// dropped, it would pass for a verdict on a book not yet judged.
     private var shownRating: Double? {
         ratingIsInherited && status != .read ? nil : rating
+    }
+
+    private var shownFavorite: Bool {
+        ratingIsInherited && status != .read ? false : isFavorite
     }
 
     /// The status tag actually drawn. "Terminé" never is: a library is mostly
@@ -227,7 +231,7 @@ struct BookRow: View {
             }
             OpinionMark(
                 rating: shownRating,
-                isFavorite: isFavorite,
+                isFavorite: shownFavorite,
                 font: .caption,
                 ratingIsInherited: ratingIsInherited
             )

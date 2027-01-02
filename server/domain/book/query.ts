@@ -11,7 +11,6 @@ import {
   lovedRankOfBook,
   outsideHeartedSagas,
   sagaJudgementsOf,
-  seriesRatingsOf,
   SHELF_STATUSES,
   shelfKeyOf,
   shelfKeysOf,
@@ -168,9 +167,9 @@ export namespace BookQuery {
         repository.findShelfByUser(userId),
         SeriesOpinionQuery.all(userId),
       ])
-      const seriesRatings = seriesRatingsOf(opinions)
+      const sagas = sagaJudgementsOf(opinions)
       return pageOf(
-        lovedFirst(books.filter(shown), (book) => lovedRankOfBook(book, seriesRatings), shelfOrder),
+        lovedFirst(books.filter(shown), (book) => lovedRankOfBook(book, sagas), shelfOrder),
       )
     }
     // Serve default/status/format pages from the warm in-memory library cache

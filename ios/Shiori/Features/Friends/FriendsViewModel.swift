@@ -192,7 +192,7 @@ final class FriendsViewModel {
     private func shelfCache(for pick: String?) -> SnapshotCache<FriendsShelf>? {
         guard caching else { return nil }
         let key = pick ?? "all"
-        return SnapshotCache<FriendsShelf>("friends-tab-shelf-\(key)", version: 3)
+        return SnapshotCache<FriendsShelf>("friends-tab-shelf-\(key)", version: 4)
     }
 
     private func write(friends: [Friend], shelf: FriendsShelf, for pick: String?) {

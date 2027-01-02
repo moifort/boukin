@@ -90,20 +90,33 @@ struct HeldCard: View {
     }
 
     @ViewBuilder private var details: some View {
-        if case let .copy(copy, _) = held, copy.status == .read, let rating = copy.shownRating {
-            // The stars over the day once the text is too large for one line.
+        if case let .copy(copy, _) = held, copy.status == .read, let opinion = copy.shownOpinion {
+            // The verdict over the day once the text is too large for one line.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 5) {
-                    RatingStars(rating: rating, font: .footnote, monochrome: true)
+                    opinionMark(opinion)
                     Text(verbatim: "· \(line)").lineLimit(1)
                 }
                 VStack(alignment: .leading, spacing: 3) {
-                    RatingStars(rating: rating, font: .footnote, monochrome: true)
+                    opinionMark(opinion)
                     Text(verbatim: line)
                 }
             }
         } else {
             Text(verbatim: line)
+        }
+    }
+
+    @ViewBuilder private func opinionMark(_ opinion: BookOpinion) -> some View {
+        switch opinion {
+        case let .favorite(inherited):
+            Image(systemName: "heart.fill")
+                .font(.footnote)
+                .foregroundStyle(.primary)
+                .opacity(inherited ? RatingStars.inheritedOpacity : 1)
+                .accessibilityLabel(inherited ? Text("Coup de cœur de la série") : Text("Coup de cœur"))
+        case let .stars(rating, inherited):
+            RatingStars(rating: rating, font: .footnote, inherited: inherited, monochrome: true)
         }
     }
 

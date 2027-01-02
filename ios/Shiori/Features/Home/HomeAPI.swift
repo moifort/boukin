@@ -176,6 +176,8 @@ extension HomeAPI {
                     var read = book.fragments.dashboardBookCard.asBook(status: .read)
                     read.genre = book.genre?.asDomain
                     read.favorite = book.favorite ?? false
+                    read.seriesRating = book.seriesRating
+                    read.seriesFavorite = book.seriesFavorite ?? false
                     return read
                 }
             )

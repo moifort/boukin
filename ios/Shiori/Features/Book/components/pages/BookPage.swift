@@ -373,40 +373,42 @@ struct BookPage: View {
         .accessibilityIdentifier("book-status")
     }
 
-    /// The stars once given, else the way to give them. The saga's stars lent
-    /// to a volume are not drawn here: grey on glass they read as five empty
-    /// stars, and the button's work is to rate this book.
+    /// The book's own heart or stars, else — once read — its saga's heart or
+    /// stars drawn with opacity, else the way to rate it. A tap always opens
+    /// the rating sheet so the reader can give the book a rating of its own.
     private func ratingButton(prominent: Bool) -> some View {
+        let opinion = book.shownOpinion
+        let shape: ActionButtonStyle.Shape = opinion?.isFavorite == true ? .circle : .capsule
+        let fill: ActionButtonStyle.Fill = prominent ? .white : .glass
         let label = Group {
-            if let rating = book.rating {
+            switch opinion {
+            case let .favorite(inherited):
+                Image(systemName: "heart.fill")
+                    .font(.title3.weight(.medium))
+                    .opacity(inherited ? RatingStars.inheritedOpacity : 1)
+                    .accessibilityLabel(inherited ? Text("Coup de cœur de la série") : Text("Coup de cœur"))
+            case let .stars(rating, inherited):
                 // In the button's own colour, as the heart beside the
                 // title bar is: the hero keeps to white on glass.
-                RatingStars(rating: rating, font: .footnote, monochrome: true)
+                RatingStars(rating: rating, font: .footnote, inherited: inherited, monochrome: true)
                     .frame(height: HeroButtonLabel.height)
                     .iconGesture(.hop, trigger: rating)
-            } else {
+            case nil:
                 HeroButtonLabel(title: "Noter", systemImage: "star")
             }
         }
-        return Group {
-            if prominent {
-                Button(action: onRate) { label }
-                    .buttonStyle(.actionPrimary)
-            } else {
-                Button(action: onRate) { label }
-                    .buttonStyle(.actionGlass)
+        return Button(action: onRate) { label }
+            .buttonStyle(ActionButtonStyle(fill: fill, shape: shape))
+            // Five stars: hearts fly from the button, well past the row.
+            .overlay {
+                if lovedBursts > 0 {
+                    HeartBurst().frame(width: 420, height: 420).id(lovedBursts)
+                }
             }
-        }
-        // Five stars: hearts fly from the button, well past the row.
-        .overlay {
-            if lovedBursts > 0 {
-                HeartBurst().frame(width: 420, height: 420).id(lovedBursts)
+            .onChange(of: book.rating) { old, new in
+                if new == 5, old != 5 { lovedBursts += 1 }
             }
-        }
-        .onChange(of: book.rating) { old, new in
-            if new == 5, old != 5 { lovedBursts += 1 }
-        }
-        .accessibilityIdentifier(book.rating != nil ? "book-rating" : "book-rate")
+            .accessibilityIdentifier(opinion != nil ? "book-rating" : "book-rate")
     }
 
     /// The paper plane that recommends the book to a friend: on glass, filled

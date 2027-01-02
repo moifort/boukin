@@ -21,7 +21,7 @@ final class StatisticsViewModel {
         genres = genresCache?.read()
     }
 
-    private nonisolated static let yearsSnapshot = SnapshotCache<[ReadingYear]>("statistics-years", version: 1)
+    private nonisolated static let yearsSnapshot = SnapshotCache<[ReadingYear]>("statistics-years", version: 2)
     private nonisolated static let genresSnapshot = SnapshotCache<GenreInsights>("genre-insights", version: 1)
 
     /// Reads what the page opens on (its two snapshots and the cover wall)

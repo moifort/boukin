@@ -39,25 +39,33 @@ describe('what a reader makes of a saga, through the API', () => {
     const { id } = (added.data as { addBook: { id: string } }).addBook
     await execute(`mutation { rateSeries(seriesId: "${DUNE}", rating: 4) { rating } }`)
 
-    const notRead = await execute(`{ book(id: "${id}") { seriesRating } }`)
-    expect(notRead.data?.book).toEqual({ seriesRating: null })
+    const notRead = await execute(`{ book(id: "${id}") { seriesRating seriesFavorite } }`)
+    expect(notRead.data?.book).toEqual({ seriesRating: null, seriesFavorite: false })
 
     await execute(`mutation { setReadingStatus(id: "${id}", status: READ) { id } }`)
-    const unrated = await execute(`{ book(id: "${id}") { rating seriesRating } }`)
+    const unrated = await execute(`{ book(id: "${id}") { rating seriesRating seriesFavorite } }`)
     expect(unrated.errors).toBeUndefined()
-    expect(unrated.data?.book).toEqual({ rating: null, seriesRating: 4 })
+    expect(unrated.data?.book).toEqual({ rating: null, seriesRating: 4, seriesFavorite: false })
+
+    await execute(
+      `mutation { setSeriesFavorite(seriesId: "${DUNE}", favorite: true) { favorite } }`,
+    )
+    const heartedSaga = await execute(
+      `{ book(id: "${id}") { rating seriesRating seriesFavorite } }`,
+    )
+    expect(heartedSaga.data?.book).toEqual({ rating: null, seriesRating: 4, seriesFavorite: true })
 
     await execute(`mutation { rateBook(id: "${id}", rating: 2) { id } }`)
-    const rated = await execute(`{ book(id: "${id}") { rating seriesRating } }`)
-    expect(rated.data?.book).toEqual({ rating: 2, seriesRating: 4 })
+    const rated = await execute(`{ book(id: "${id}") { rating seriesRating seriesFavorite } }`)
+    expect(rated.data?.book).toEqual({ rating: 2, seriesRating: 4, seriesFavorite: true })
   })
 
   test('has no saga rating to lend to a standalone book', async () => {
     const added = await execute('mutation { addBook(input: { title: "Piranesi" }) { id } }')
     const { id } = (added.data as { addBook: { id: string } }).addBook
 
-    const result = await execute(`{ book(id: "${id}") { seriesRating } }`)
-    expect(result.data?.book).toEqual({ seriesRating: null })
+    const result = await execute(`{ book(id: "${id}") { seriesRating seriesFavorite } }`)
+    expect(result.data?.book).toEqual({ seriesRating: null, seriesFavorite: false })
   })
 
   test('rates a saga without touching any volume rating', async () => {

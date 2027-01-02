@@ -213,41 +213,46 @@ struct SeriesPage: View {
         }
     }
 
-    /// The saga's own stars on glass, as the book hero's rating button: not
-    /// the average of its volumes — a cycle can be worth more than its books,
-    /// or rather less. The way to give them while there are none. A friend's
-    /// stars and heart, read-only.
+    /// The saga's own heart when favourite, else its stars on glass, as the
+    /// book hero's rating button: not the average of its volumes — a cycle can
+    /// be worth more than its books, or rather less. The way to give them while
+    /// there are none. A friend's heart or stars, read-only.
     @ViewBuilder private var ratingButton: some View {
+        let isFavorite = opinion?.favorite == true
+        let hasVerdict = isFavorite || opinion?.rating != nil
         let label = HStack(spacing: 6) {
-            if let rating = opinion?.rating {
+            if isFavorite {
+                Image(systemName: "heart.fill")
+                    .font(.body.weight(.semibold))
+                    .accessibilityLabel(Text("Coup de cœur"))
+            } else if let rating = opinion?.rating {
                 RatingStars(rating: rating, font: .subheadline, monochrome: true)
                     .iconGesture(.hop, trigger: rating)
             } else if friend == nil {
                 Image(systemName: "star")
                 Text("Noter")
             }
-            if friend != nil, opinion?.favorite == true {
-                Image(systemName: "heart.fill")
-                    .accessibilityLabel(Text("Coup de cœur"))
-            }
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Color.primary)
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, 16)
-        .frame(height: ProgressCapsule.height)
-        // A saga hearted already says what the reader thinks of it: no
-        // prompt to rate it beside the heart, only the stars once given.
-        if friend == nil, opinion?.rating != nil || opinion?.favorite != true {
+        .padding(.horizontal, isFavorite ? 0 : 16)
+        .frame(minWidth: isFavorite ? ProgressCapsule.height : nil, minHeight: ProgressCapsule.height)
+        if friend == nil {
             Button { Task { await onAction(.rate) } } label: { label }
-                .buttonStyle(ActionButtonStyle(fill: .glass, isBare: true))
-                .accessibilityIdentifier(opinion?.rating != nil ? "series-rating" : "series-rate")
-        } else if friend != nil, opinion?.rating != nil || opinion?.favorite == true {
-            label
-                .glassEffect(.regular, in: .capsule)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("series-friend-rating")
+                .buttonStyle(ActionButtonStyle(fill: .glass, shape: isFavorite ? .circle : .capsule, isBare: true))
+                .accessibilityIdentifier(hasVerdict ? "series-rating" : "series-rate")
+        } else if hasVerdict {
+            Group {
+                if isFavorite {
+                    label.glassEffect(.regular, in: .circle)
+                } else {
+                    label.glassEffect(.regular, in: .capsule)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("series-friend-rating")
         }
     }
 

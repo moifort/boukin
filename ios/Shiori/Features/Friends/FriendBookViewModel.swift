@@ -66,7 +66,7 @@ final class FriendBookViewModel {
         self.friendId = friendId
         self.bookId = bookId
         self.client = client
-        cache = caching ? SnapshotCache("friend-book-\(friendId)-\(bookId)", version: 1) : nil
+        cache = caching ? SnapshotCache("friend-book-\(friendId)-\(bookId)", version: 2) : nil
         if let snapshot = cache?.read() {
             entry = snapshot
         } else if let seed, seed.id == bookId, !seed.authors.isEmpty {

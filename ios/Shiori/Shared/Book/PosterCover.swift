@@ -28,6 +28,8 @@ struct PosterCover: View {
     var rating: Double?
     /// A heart drawn in place of the stars: a favourite.
     var isFavorite = false
+    /// The stars or heart are lent by the book's saga: drawn with opacity.
+    var ratingIsInherited = false
     /// The cover in black and white: a book given up on.
     var isGreyed = false
     /// An outlined word drawn in the corner in place of "Audio".
@@ -138,7 +140,7 @@ struct PosterCover: View {
             .overlay(alignment: .bottom) {
                 Group {
                     if let rating {
-                        PosterStars(rating: rating, isFavorite: isFavorite)
+                        PosterStars(rating: rating, isFavorite: isFavorite, inherited: ratingIsInherited)
                             .foregroundStyle(captionColor)
                             .accessibilityLabel(caption)
                     } else {
@@ -189,6 +191,7 @@ struct PosterCover: View {
         marksReading = label.marksReading
         rating = label.rating
         isFavorite = label.isFavorite
+        ratingIsInherited = label.ratingIsInherited
         isGreyed = label.isGreyed
         cornerTag = label.cornerTag
         releaseDate = label.releaseDate
@@ -304,6 +307,7 @@ struct PosterCover: View {
 private struct PosterStars: View {
     let rating: Double
     let isFavorite: Bool
+    var inherited: Bool = false
 
     var body: some View {
         Group {
@@ -320,6 +324,7 @@ private struct PosterStars: View {
             }
         }
         .font(.footnote.weight(.semibold))
+        .opacity(inherited ? RatingStars.inheritedOpacity : 1)
     }
 }
 

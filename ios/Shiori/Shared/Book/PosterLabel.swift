@@ -17,6 +17,8 @@ struct PosterLabel: Hashable, Sendable {
     /// A white heart drawn in place of the stars: the book is a favourite.
     /// Five stars given without a heart stay five stars.
     var isFavorite = false
+    /// The stars or heart are lent by the book's saga: drawn with opacity.
+    var ratingIsInherited = false
     /// How dark the cover is drawn: a book given up on is dimmed further.
     var dimming: Double = 0.12
     /// Drawn in black and white, as a saga no longer followed: a book given up on.
@@ -99,10 +101,25 @@ struct PosterLabel: Hashable, Sendable {
     }
 
     private static func readLabel(_ book: Book, now: Date, calendar: Calendar) -> PosterLabel {
-        if book.favorite {
-            return PosterLabel(caption: String(localized: "Coup de cœur"), rating: 5, isFavorite: true)
+        if let opinion = book.shownOpinion {
+            switch opinion {
+            case let .favorite(inherited):
+                return PosterLabel(
+                    caption: inherited
+                        ? String(localized: "Coup de cœur de la série")
+                        : String(localized: "Coup de cœur"),
+                    rating: 5,
+                    isFavorite: true,
+                    ratingIsInherited: inherited
+                )
+            case let .stars(rating, inherited):
+                return PosterLabel(
+                    caption: stars(rating),
+                    rating: rating,
+                    ratingIsInherited: inherited
+                )
+            }
         }
-        if let rating = book.shownRating { return PosterLabel(caption: stars(rating), rating: rating) }
         guard let date = book.shelvedAt else { return PosterLabel(caption: String(localized: "Lu")) }
         if calendar.isDate(date, inSameDayAs: now) { return PosterLabel(caption: String(localized: "Lu aujourd'hui")) }
         if calendar.isDateInYesterday(date, relativeTo: now) { return PosterLabel(caption: String(localized: "Lu hier")) }

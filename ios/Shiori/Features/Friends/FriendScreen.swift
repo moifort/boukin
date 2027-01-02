@@ -37,7 +37,7 @@ struct FriendScreen: View {
     private var cache: SnapshotCache<Snapshot> { Self.cache(friendId) }
 
     private static func cache(_ friendId: String) -> SnapshotCache<Snapshot> {
-        SnapshotCache("friend-page-\(friendId)", version: 1)
+        SnapshotCache("friend-page-\(friendId)", version: 2)
     }
 
     /// Drops the page of a friend the reader no longer shares with.

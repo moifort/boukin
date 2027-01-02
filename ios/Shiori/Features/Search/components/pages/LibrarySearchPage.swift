@@ -210,6 +210,7 @@ struct LibrarySearchPage: View {
         if !results.books.isEmpty {
             Section {
                 ForEach(results.books) { book in
+                    let opinion = book.shownOpinion
                     Button {
                         Task { await onAction(.openBook(book)) }
                     } label: {
@@ -219,14 +220,14 @@ struct LibrarySearchPage: View {
                             authorLine: book.authorLine,
                             cover: withCover(book),
                             status: book.status,
-                            rating: book.shownRating,
-                            ratingIsInherited: book.ratingIsInherited,
+                            rating: opinion?.rating,
+                            ratingIsInherited: opinion?.isInherited ?? false,
                             series: book.series,
                             statusTag: book.status,
                             genre: book.genre,
                             subgenre: book.subgenres.first,
                             language: book.language,
-                            isFavorite: book.favorite,
+                            isFavorite: opinion?.isFavorite ?? false,
                             isHidden: book.hidden,
                             listeningProgress: book.unfinishedListeningProgress.map { "\($0)%" }
                         )

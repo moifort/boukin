@@ -130,8 +130,34 @@ struct PosterLabelTests {
         let label = PosterLabel.of(praised, in: .read, now: now, calendar: calendar)
 
         #expect(!label.isFavorite)
+        #expect(!label.ratingIsInherited)
         #expect(label.rating == 5)
         #expect(label.caption == "★★★★★")
+    }
+
+    @Test func anUnratedVolumeInheritsItsSeriesHeartOrStarsAsInherited() {
+        var fromLovedSaga = book("sf", .read, shelved: 3)
+        fromLovedSaga.seriesRating = 5
+        fromLovedSaga.seriesFavorite = true
+        let heartLabel = PosterLabel.of(fromLovedSaga, in: .read, now: now, calendar: calendar)
+        #expect(heartLabel.isFavorite)
+        #expect(heartLabel.ratingIsInherited)
+
+        var fromRatedSaga = book("sr", .read, shelved: 3)
+        fromRatedSaga.seriesRating = 4
+        let starsLabel = PosterLabel.of(fromRatedSaga, in: .read, now: now, calendar: calendar)
+        #expect(!starsLabel.isFavorite)
+        #expect(starsLabel.rating == 4)
+        #expect(starsLabel.ratingIsInherited)
+
+        var ownRatingWins = book("own", .read, shelved: 3)
+        ownRatingWins.rating = 4
+        ownRatingWins.seriesRating = 5
+        ownRatingWins.seriesFavorite = true
+        let ownLabel = PosterLabel.of(ownRatingWins, in: .read, now: now, calendar: calendar)
+        #expect(!ownLabel.isFavorite)
+        #expect(ownLabel.rating == 4)
+        #expect(!ownLabel.ratingIsInherited)
     }
 
     @Test func aBookReadAndUnratedSaysWhen() {

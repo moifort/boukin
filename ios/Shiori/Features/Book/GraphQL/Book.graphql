@@ -156,6 +156,7 @@ fragment BookDetail on Book {
   rating
   seriesRating
   favorite
+  seriesFavorite
   note
   recommendation {
     recommenderName

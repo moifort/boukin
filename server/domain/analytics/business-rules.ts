@@ -282,7 +282,9 @@ export const readPerYearOf = (books: readonly Book[], timeZone: TimeZone): YearC
 export const readingYearsOf = (
   books: readonly Book[],
   timeZone: TimeZone,
+  opinions: readonly SeriesOpinion[] = [],
 ): ReadingYear<YearBook>[] => {
+  const opinionOf = new Map(opinions.map((opinion) => [opinion.seriesId, opinion]))
   const finished = books
     .filter(
       (book): book is Book & { finishedAt: Date } =>
@@ -301,16 +303,21 @@ export const readingYearsOf = (
     .map(([year, books]) => ({
       year,
       count: books.length,
-      books: books.map((book) => ({
-        id: book.id,
-        title: book.title,
-        authors: book.authors,
-        format: book.format,
-        ...(book.genre ? { genre: book.genre } : {}),
-        ...(book.rating === undefined ? {} : { rating: book.rating }),
-        favorite: book.favorite ?? false,
-        ...coverSourcesOf(book),
-      })),
+      books: books.map((book) => {
+        const opinion = book.series ? opinionOf.get(book.series.saga) : undefined
+        return {
+          id: book.id,
+          title: book.title,
+          authors: book.authors,
+          format: book.format,
+          ...(book.genre ? { genre: book.genre } : {}),
+          ...(book.rating === undefined ? {} : { rating: book.rating }),
+          favorite: book.favorite ?? false,
+          ...(opinion?.rating === undefined ? {} : { seriesRating: opinion.rating }),
+          ...(opinion?.favorite === true ? { seriesFavorite: true } : {}),
+          ...coverSourcesOf(book),
+        }
+      }),
     }))
 }
 

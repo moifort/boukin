@@ -120,15 +120,17 @@ struct SuggestionReasonCard: View {
     }
 
     /// The heart for a favourite, else the stars, both white as the hero's rating
-    /// button draws them — the saga's when the book has none of its own.
+    /// button draws them — dimmed when inherited from the book's saga.
     @ViewBuilder private func mark(_ reference: SuggestionReference) -> some View {
+        let inherited = reference.viaSeries && !reference.citesSaga
         if reference.favorite {
             Image(systemName: "heart.fill")
                 .font(.subheadline)
                 .foregroundStyle(.primary)
-                .accessibilityLabel(Text("Favori"))
+                .opacity(inherited ? RatingStars.inheritedOpacity : 1)
+                .accessibilityLabel(inherited ? Text("Coup de cœur de la série") : Text("Favori"))
         } else if let rating = reference.rating {
-            RatingStars(rating: rating, font: .caption2, monochrome: true)
+            RatingStars(rating: rating, font: .caption2, inherited: inherited, monochrome: true)
         }
     }
 }

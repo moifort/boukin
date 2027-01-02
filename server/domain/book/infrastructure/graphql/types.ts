@@ -364,6 +364,20 @@ export const BookType = builder.objectRef<BookView>('Book').implement({
             null)
           : null,
     }),
+    seriesFavorite: t.boolean({
+      description:
+        "Whether the reader hearted the book's saga, lent to every volume they " +
+        'read and left unrated: a screen draws the heart for it when the book has ' +
+        'neither heart nor rating of its own. False for a standalone book, for a ' +
+        'saga the reader has not hearted, and for a volume not read yet.\n\n' +
+        "Read off the reader's saga opinions, scanned once per request whatever " +
+        'the number of rows.',
+      resolve: async (book, _args, context) =>
+        book.series && book.status === 'read'
+          ? (await SeriesOpinionQuery.bySaga(context.userId)).get(book.series.saga)?.favorite ===
+            true
+          : false,
+    }),
     note: t.field({
       type: 'ReadingNote',
       nullable: true,

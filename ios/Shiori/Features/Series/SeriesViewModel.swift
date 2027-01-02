@@ -64,7 +64,7 @@ final class SeriesViewModel {
         self.friend = friend
         self.client = client
         let shelf = friend.map { "-friend-\($0.id)" } ?? ""
-        cache = caching ? SnapshotCache("series-\(seriesId)\(shelf)", version: 1) : nil
+        cache = caching ? SnapshotCache("series-\(seriesId)\(shelf)", version: 2) : nil
         if let snapshot = cache?.read() {
             series = snapshot.series
             owned = snapshot.owned
@@ -263,7 +263,10 @@ final class SeriesViewModel {
 
     /// Zero stars takes the rating back.
     func rate(_ stars: Double) async {
-        await changeOpinion(showing: { $0.rating = stars == 0 ? nil : stars }) { [client, seriesId] in
+        await changeOpinion(showing: {
+            $0.rating = stars == 0 ? nil : stars
+            if stars < 3 { $0.favorite = false }
+        }) { [client, seriesId] in
             stars == 0 ? try await client.removeRating(seriesId) : try await client.rate(seriesId, stars)
         }
     }
@@ -291,9 +294,15 @@ final class SeriesViewModel {
     func setFavorite(_ favorite: Bool) async {
         favoriteAhead = favorite
         defer { favoriteAhead = nil }
+        let before = opinion
+        var ahead = opinion ?? SeriesOpinion(seriesId: seriesId)
+        ahead.favorite = favorite
+        if favorite, (ahead.rating ?? 0) < 3 { ahead.rating = 5 }
+        withAnimation(.snappy) { opinion = ahead }
         do {
             opinion = try await client.setFavorite(seriesId, favorite)
         } catch {
+            withAnimation(.snappy) { opinion = before }
             errorMessage = reportError(error)
         }
     }

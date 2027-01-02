@@ -88,7 +88,7 @@ builder.mutationFields((t) => ({
     type: SeriesOpinionType,
     description:
       'Keep a saga close, or stop. A heart lifts the saga below three stars to five, and ' +
-      'gives its stars to the volumes read and left unrated; taking it back leaves every star.',
+      'leaves every volume rating alone: unrated read volumes inherit it dynamically.',
     args: {
       seriesId: t.arg({ type: 'SeriesId', required: true }),
       favorite: t.arg.boolean({ required: true }),

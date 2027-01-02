@@ -57,7 +57,7 @@ final class LibrarySearchIndex {
         changes: NotificationCenter = .default
     ) {
         self.client = client
-        cache = caching ? SnapshotCache("library-search", version: 1) : nil
+        cache = caching ? SnapshotCache("library-search", version: 2) : nil
         self.now = now
         Task { [weak self] in
             for await _ in changes.notifications(named: .shioriDataDidChange) {

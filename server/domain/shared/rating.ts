@@ -29,17 +29,17 @@ export const ratingUnderHeart = (rating: StarRating | undefined): StarRating =>
   rating !== undefined && rating >= HEART_FLOOR ? rating : HEART_RATING
 
 /** Where a judgement sits among the favourites, best first: the reader's own
- *  heart; then a saga's full marks lent to a volume left unrated, which a row
- *  draws as the saga's heart; then five stars down to one, given or lent alike.
- *  Undefined for what the reader has not judged, which the favourites leave
- *  out. */
+ *  heart; then a saga's heart lent to a volume left unrated; then five stars
+ *  down to one, given or lent alike. Undefined for what the reader has not
+ *  judged, which the favourites leave out. */
 export const lovedRankOf = (judged: {
   favorite?: boolean
   rating?: StarRating
+  lentFavorite?: boolean
   lentRating?: StarRating
 }): number | undefined => {
   if (judged.favorite === true) return 0
-  if (judged.rating === undefined && judged.lentRating === HEART_RATING) return 1
+  if (judged.rating === undefined && judged.lentFavorite === true) return 1
   const rating = judged.rating ?? judged.lentRating
   return rating === undefined ? undefined : 2 + HEART_RATING - rating
 }

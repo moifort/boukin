@@ -85,7 +85,7 @@ final class BookShelfViewModel {
         guard caching else { return nil }
         let status = query.status?.rawValue ?? "any"
         let favorite = query.favorite ? "loved" : "all"
-        return SnapshotCache("book-shelf-\(favorite)-\(query.view.cacheKey)-\(status)", version: 3)
+        return SnapshotCache("book-shelf-\(favorite)-\(query.view.cacheKey)-\(status)", version: 4)
     }
 
     /// Draws a snapshot. Its pills stay those already offered, the opener's

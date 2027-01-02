@@ -352,7 +352,8 @@ enum Showcase {
             series: SeriesMembership(id: saga.id, name: saga.name, volume: number, kind: .main),
             coverURL: cover(saga.coverSlug(number)),
             status: status,
-            seriesRating: saga.rating,
+            seriesRating: status == .read ? saga.rating : nil,
+            seriesFavorite: status == .read && saga.favorite,
             // Recordings come from the Audible library, paper from a scan.
             origin: BookOrigin(saga.isAudio ? .audible : .scan),
             addedAt: addedAt,

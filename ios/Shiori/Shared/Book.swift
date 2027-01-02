@@ -340,6 +340,30 @@ struct BookOrigin: Hashable, Codable, Sendable {
     }
 }
 
+/// What a screen draws for a book's verdict: a heart when favourite, stars
+/// otherwise, with `inherited` true when lent by its saga to an unrated read
+/// volume.
+enum BookOpinion: Equatable, Hashable, Sendable {
+    case favorite(inherited: Bool)
+    case stars(Double, inherited: Bool)
+
+    var isInherited: Bool {
+        switch self {
+        case let .favorite(inherited), let .stars(_, inherited): inherited
+        }
+    }
+
+    var isFavorite: Bool {
+        if case .favorite = self { return true }
+        return false
+    }
+
+    var rating: Double? {
+        if case let .stars(rating, _) = self { return rating }
+        return nil
+    }
+}
+
 struct Book: Identifiable, Hashable, Codable, Sendable {
     let id: String
     let title: String
@@ -423,6 +447,10 @@ struct Book: Identifiable, Hashable, Codable, Sendable {
     /// novel one never wants to open again and a three-star one kept for what it
     /// meant are both real, and one field cannot say both.
     var favorite: Bool = false
+    /// Whether the reader hearted the book's saga, lent to read volumes they
+    /// left unrated. Kept apart from `favorite` so the book's own heart toggle
+    /// still reflects only this book.
+    var seriesFavorite: Bool = false
     var note: String?
     /// Who recommended the book, when the reader recorded it. Nil when nobody
     /// was: the server never keeps one that names nobody and says nothing.
@@ -447,14 +475,27 @@ struct Book: Identifiable, Hashable, Codable, Sendable {
     /// list rows carry it.
     var statusChangedAt: Date?
 
-    /// The stars a row draws: the book's own rating, else its saga's. A saga
-    /// rated as a whole rates each of its unrated volumes, and a rating given
-    /// to the book itself always wins.
-    var shownRating: Double? { rating ?? seriesRating }
+    /// What the reader thinks of this book as any screen draws it: its own
+    /// heart or stars first, else — once read — its saga's heart or stars.
+    var shownOpinion: BookOpinion? {
+        if favorite { return .favorite(inherited: false) }
+        if let rating { return .stars(rating, inherited: false) }
+        guard status == .read else { return nil }
+        if seriesFavorite { return .favorite(inherited: true) }
+        if let seriesRating { return .stars(seriesRating, inherited: true) }
+        return nil
+    }
 
-    /// The stars drawn are the saga's, not the book's own: drawn dimmer, so a
-    /// judgement given is told from one lent.
-    var ratingIsInherited: Bool { rating == nil && seriesRating != nil }
+    /// The stars a row draws: the book's own rating, else — once read — its
+    /// saga's. A rating given to the book itself always wins.
+    var shownRating: Double? {
+        if let rating { return rating }
+        return status == .read ? seriesRating : nil
+    }
+
+    /// The mark drawn is the saga's, not the book's own: drawn with opacity, so
+    /// a judgement given is told from one lent.
+    var ratingIsInherited: Bool { shownOpinion?.isInherited ?? false }
 
     /// Who reads the recording, as one line. Nil rather than a placeholder: a
     /// book with no narrator draws no line at all, where an author is always

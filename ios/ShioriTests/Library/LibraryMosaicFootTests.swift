@@ -3,10 +3,18 @@ import Testing
 @testable import Shiori
 
 struct LibraryMosaicFootTests {
-    private func book(_ status: ReadingStatus, rating: Double? = nil, favorite: Bool = false) -> Book {
+    private func book(
+        _ status: ReadingStatus,
+        rating: Double? = nil,
+        favorite: Bool = false,
+        seriesRating: Double? = nil,
+        seriesFavorite: Bool = false
+    ) -> Book {
         var book = Book(id: "b", title: "22/11/63", authors: ["Stephen King"], status: status)
         book.rating = rating
         book.favorite = favorite
+        book.seriesRating = seriesRating
+        book.seriesFavorite = seriesFavorite
         return book
     }
 
@@ -37,9 +45,29 @@ struct LibraryMosaicFootTests {
     }
 
     @Test func aBookReadShowsItsHeartOrItsStars() {
-        #expect(LibraryMosaicFoot(book(.read, rating: 3, favorite: true)) == .favorite)
-        #expect(LibraryMosaicFoot(book(.read, rating: 4)) == .stars(4))
+        #expect(LibraryMosaicFoot(book(.read, rating: 3, favorite: true)) == .favorite(inherited: false))
+        #expect(LibraryMosaicFoot(book(.read, rating: 4)) == .stars(4, inherited: false))
         #expect(LibraryMosaicFoot(book(.read)) == nil)
+    }
+
+    @Test func anUnratedVolumeInheritsItsSeriesVerdict() {
+        #expect(LibraryMosaicFoot(book(.read, seriesRating: 4)) == .stars(4, inherited: true))
+        #expect(LibraryMosaicFoot(book(.read, seriesRating: 5, seriesFavorite: true)) == .favorite(inherited: true))
+        #expect(LibraryMosaicFoot(book(.read, seriesRating: 4, seriesFavorite: true)) == .favorite(inherited: true))
+        #expect(LibraryMosaicFoot(book(.read, seriesRating: 5, seriesFavorite: false)) == .stars(5, inherited: true))
+        // A volume not read yet inherits nothing.
+        #expect(LibraryMosaicFoot(book(.toRead, seriesRating: 5, seriesFavorite: true)) == nil)
+    }
+
+    @Test func aVolumesOwnRatingOverridesItsSeries() {
+        #expect(
+            LibraryMosaicFoot(book(.read, rating: 4, favorite: false, seriesRating: 5, seriesFavorite: true))
+                == .stars(4, inherited: false)
+        )
+        #expect(
+            LibraryMosaicFoot(book(.read, rating: 4, favorite: true, seriesRating: 3, seriesFavorite: false))
+                == .favorite(inherited: false)
+        )
     }
 
     @Test func aBookNotUnderWayKeepsNoProgress() {
@@ -48,7 +76,7 @@ struct LibraryMosaicFootTests {
         #expect(LibraryMosaicFoot(dropped) == nil)
         var done = book(.read, rating: 5)
         done.listeningProgress = 100
-        #expect(LibraryMosaicFoot(done) == .stars(5))
+        #expect(LibraryMosaicFoot(done) == .stars(5, inherited: false))
     }
 
     @Test func aPileBookUnderWaySaysItsProgressOverItsOrigin() {

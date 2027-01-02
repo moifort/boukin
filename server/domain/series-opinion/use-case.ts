@@ -1,8 +1,6 @@
 import { AnalyticsUseCase } from '~/domain/analytics/use-case'
-import { BookCommand } from '~/domain/book/command'
 import { BookQuery } from '~/domain/book/query'
 import type { BookLanguage, ShelfBook, StarRating } from '~/domain/book/types'
-import { volumesRatedByHeart } from '~/domain/series-opinion/business-rules'
 import { SeriesOpinionCommand } from '~/domain/series-opinion/command'
 import type { SagaKey, VolumeNumber } from '~/domain/series/types'
 import type { UserId } from '~/domain/shared/types'
@@ -19,20 +17,13 @@ export namespace SeriesOpinionUseCase {
       SeriesOpinionCommand.rate(userId, saga, rating, batch),
     )
 
-  /** A heart given to a saga rates, with the saga's stars, the volumes the
-   *  reader finished and left unrated, in the same batch. Taking it back
-   *  leaves those stars, as on a book. */
-  export const setFavorite = async (userId: UserId, saga: SagaKey, favorite: boolean) => {
-    const rated = favorite ? volumesRatedByHeart(await BookQuery.bySaga(userId, saga)) : []
-    return AnalyticsUseCase.afterWrite(userId, async (batch) => {
-      const opinion = await SeriesOpinionCommand.setFavorite(userId, saga, favorite, batch)
-      const { rating } = opinion
-      if (rating !== undefined)
-        for (const volume of rated)
-          await BookCommand.rate(userId, volume.id, rating, new Date(), batch)
-      return opinion
-    })
-  }
+  /** Keep a saga close, or stop. Leaves every volume rating alone: unrated
+   *  read volumes inherit the saga's heart dynamically, and volumes rated on
+   *  their own keep their rating. */
+  export const setFavorite = (userId: UserId, saga: SagaKey, favorite: boolean) =>
+    AnalyticsUseCase.afterWrite(userId, (batch) =>
+      SeriesOpinionCommand.setFavorite(userId, saga, favorite, batch),
+    )
 
   /** The dashboard's progress bars leave out an edition set aside, so
    *  following reaches the view as a heart does. The editions the reader holds

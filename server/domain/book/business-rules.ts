@@ -303,13 +303,16 @@ const lentRatingOf = (
  *  since on a book not yet judged they would pass for a verdict. */
 export const lovedRankOfBook = (
   book: Pick<Book, 'favorite' | 'rating' | 'series' | 'status'>,
-  seriesRatings: ReadonlyMap<SagaKey, StarRating>,
-): number | undefined =>
-  lovedRankOf({
+  sagas: ReadonlyMap<SagaKey, { favorite?: boolean; rating?: StarRating }>,
+): number | undefined => {
+  const saga = book.status === 'read' && book.series ? sagas.get(book.series.saga) : undefined
+  return lovedRankOf({
     favorite: book.favorite,
     rating: book.rating,
-    lentRating: lentRatingOf(book, seriesRatings),
+    lentFavorite: saga?.favorite,
+    lentRating: saga?.rating,
   })
+}
 
 /** The reader's saga ratings, keyed by saga, from their opinions. */
 export const seriesRatingsOf = (

@@ -29,6 +29,7 @@ import type {
 import { BookQuery } from '~/domain/book/query'
 import type { Book } from '~/domain/book/types'
 import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
+import type { SeriesOpinion } from '~/domain/series-opinion/types'
 import { cataloguesOf } from '~/domain/series/business-rules'
 import { SeriesQuery } from '~/domain/series/query'
 import type { Language } from '~/domain/shared/language'
@@ -98,7 +99,13 @@ export namespace AnalyticsUseCase {
   export const readingYears = async (
     userId: UserId,
     timeZone: TimeZoneValue,
-  ): Promise<ReadingYear[]> => yearsWithCovers(await BookQuery.shelf(userId), timeZone)
+  ): Promise<ReadingYear[]> => {
+    const books = await BookQuery.shelf(userId)
+    const opinions = books.some((book) => book.status === 'read' && book.series !== undefined)
+      ? await SeriesOpinionQuery.all(userId)
+      : []
+    return yearsWithCovers(books, timeZone, opinions)
+  }
 
   /** A friend's statistics page: their figures and their years read, worked out
    *  from the books they share only. A book marked "do not share" is dropped
@@ -118,19 +125,20 @@ export namespace AnalyticsUseCase {
       SeriesOpinionQuery.all(ownerId),
     ])
     const sagas = new Set(books.flatMap((book) => (book.series ? [book.series.saga] : [])))
+    const sharedOpinions = opinions.filter((opinion) => sagas.has(opinion.seriesId))
     const view = analyticsViewOf({
       userId: ownerId,
       books,
       // No catalogue: the sagas in progress are not on the page, and their
       // catalogues would cost a read each.
       catalogues: [],
-      opinions: opinions.filter((opinion) => sagas.has(opinion.seriesId)),
+      opinions: sharedOpinions,
       timeZone,
       now,
     })
     const [dashboard, years] = await Promise.all([
       withCovers(dashboardOf(view, localDateOf(now, timeZone))),
-      yearsWithCovers(books, timeZone),
+      yearsWithCovers(books, timeZone, sharedOpinions),
     ])
     return { dashboard, years }
   }
@@ -264,9 +272,13 @@ const rebuildHearts = async (
   return AnalyticsCommand.rebuildHearts({ userId, books, opinions, builtFrom, now })
 }
 
-const yearsWithCovers = (books: readonly Book[], timeZone: TimeZoneValue): Promise<ReadingYear[]> =>
+const yearsWithCovers = (
+  books: readonly Book[],
+  timeZone: TimeZoneValue,
+  opinions: readonly SeriesOpinion[] = [],
+): Promise<ReadingYear[]> =>
   Promise.all(
-    readingYearsOf(books, timeZone).map(async (year) => ({
+    readingYearsOf(books, timeZone, opinions).map(async (year) => ({
       ...year,
       books: await Promise.all(year.books.map(withCover)),
     })),

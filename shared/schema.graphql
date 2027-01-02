@@ -1257,6 +1257,13 @@ type Book {
   series: SeriesMembership
 
   """
+  Whether the reader hearted the book's saga, lent to every volume they read and left unrated: a screen draws the heart for it when the book has neither heart nor rating of its own. False for a standalone book, for a saga the reader has not hearted, and for a volume not read yet.
+  
+  Read off the reader's saga opinions, scanned once per request whatever the number of rows.
+  """
+  seriesFavorite: Boolean!
+
+  """
   The rating the reader gave the book's saga, lent to every volume they read and left unrated: the stars a row draws are `rating`, else this. Kept apart from `rating` so a screen still knows whether the book itself was rated. Null for a standalone book, for a saga the reader has not rated, and for a volume not read yet: nobody has judged it.
   
   Read off the reader's saga opinions, scanned once per request whatever the number of rows.
@@ -1890,6 +1897,16 @@ type DashboardBook {
 
   """Null for a standalone book."""
   series: SeriesMembership
+
+  """
+  Whether the saga is one of the favourites, lent to unrated volumes in `readingYears` and `friendStatistics`. Null elsewhere.
+  """
+  seriesFavorite: Boolean
+
+  """
+  The saga's rating, lent to unrated volumes in `readingYears` and `friendStatistics` so an enlarged year draws them dimmed. Null elsewhere.
+  """
+  seriesRating: StarRating
   startedAt: DateTime
 
   """
@@ -2725,6 +2742,16 @@ type FriendBook {
   publisher: Publisher
   rating: StarRating
   series: SeriesMembership
+
+  """
+  Whether the book's owner hearted its saga, lent to every volume they read and left unrated. False for a standalone book, for a saga not hearted, and for a volume not read yet.
+  """
+  seriesFavorite: Boolean!
+
+  """
+  The rating the book's owner gave its saga, lent to every volume they read and left unrated. Null for a standalone book, for an unrated saga, and for a volume not read yet.
+  """
+  seriesRating: StarRating
 
   """
   The day it is shelved on: finished, else started, else added. Their library is ordered and cut into months by it, as the reader's own.
@@ -4954,7 +4981,7 @@ type Mutation {
   setReadingStatus(id: BookId!, status: ReadingStatus!): Book!
 
   """
-  Keep a saga close, or stop. A heart lifts the saga below three stars to five, and gives its stars to the volumes read and left unrated; taking it back leaves every star.
+  Keep a saga close, or stop. A heart lifts the saga below three stars to five, and leaves every volume rating alone: unrated read volumes inherit it dynamically.
   """
   setSeriesFavorite(favorite: Boolean!, seriesId: SeriesId!): SeriesOpinion!
 

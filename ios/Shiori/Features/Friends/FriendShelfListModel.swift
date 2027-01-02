@@ -61,7 +61,7 @@ final class FriendShelfListModel<Row: Identifiable & Codable & Sendable> where R
     }
 
     private func cache(_ query: String) -> SnapshotCache<Page>? {
-        snapshot.map { SnapshotCache("\($0)-\(query)", version: 1) }
+        snapshot.map { SnapshotCache("\($0)-\(query)", version: 2) }
     }
 
     /// Draws the query's last first page, if it is on disk.

@@ -57,6 +57,7 @@ fragment BookSummary on Book {
   rating
   seriesRating
   favorite
+  seriesFavorite
   shelvedAt
   # How long a book given up on has been set down.
   statusChangedAt

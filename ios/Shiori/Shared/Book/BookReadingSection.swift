@@ -54,16 +54,23 @@ struct BookReadingSection<Extra: View>: View {
 
     @ViewBuilder
     private var rating: some View {
-        if let rating = book.rating {
+        if let opinion = book.shownOpinion, !opinion.isInherited {
             ratingRow(accessibility: "book-rating") {
-                LabeledContent("Note") { RatingStars(rating: rating) }
+                LabeledContent("Note") {
+                    OpinionMark(rating: opinion.rating, isFavorite: opinion.isFavorite, font: .caption2)
+                }
             }
-        } else if let seriesRating = book.seriesRating {
-            // The saga's stars, lent to this volume: grey, named as such, and
-            // a tap gives the book a rating of its own.
+        } else if let opinion = book.shownOpinion {
+            // The saga's verdict, lent to this volume: drawn with opacity, named
+            // as such, and a tap gives the book a rating of its own.
             ratingRow(accessibility: "book-rating-inherited") {
                 LabeledContent {
-                    OpinionMark(rating: seriesRating, isFavorite: false, font: .caption2, ratingIsInherited: true)
+                    OpinionMark(
+                        rating: opinion.rating,
+                        isFavorite: opinion.isFavorite,
+                        font: .caption2,
+                        ratingIsInherited: true
+                    )
                 } label: {
                     Text("Note")
                     Text("Héritée de la série")

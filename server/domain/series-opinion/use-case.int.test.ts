@@ -36,26 +36,30 @@ const volume = (number: number, status: ReadingStatus, saga = dune) =>
 
 const ratingOf = (bookId: string) => fake.data('books', bookId)?.rating
 
-// The heart on a saga is the reader's verdict on every volume they finished
-// without judging it on its own.
+// Hearting a saga records the opinion on the saga alone: unrated read volumes
+// inherit it dynamically rather than having stars stamped onto their records.
 describe('hearting a saga', () => {
-  test('gives its stars to the volumes read and left unrated', async () => {
+  test('leaves unrated read volumes unrated so they inherit the saga heart', async () => {
     const first = await volume(1, 'read')
     const second = await volume(2, 'read')
 
-    await SeriesOpinionUseCase.setFavorite(reader, dune, true)
+    const opinion = await SeriesOpinionUseCase.setFavorite(reader, dune, true)
 
-    expect(ratingOf(first.id)).toBe(StarRating(5))
-    expect(ratingOf(second.id)).toBe(StarRating(5))
+    expect(opinion.favorite).toBe(true)
+    expect(opinion.rating).toBe(StarRating(5))
+    expect(ratingOf(first.id)).toBeUndefined()
+    expect(ratingOf(second.id)).toBeUndefined()
   })
 
-  test('gives the stars the saga keeps under its heart', async () => {
+  test('keeps the saga rating under its heart without touching volumes', async () => {
     const first = await volume(1, 'read')
     await SeriesOpinionCommand.rate(reader, dune, StarRating(4))
 
-    await SeriesOpinionUseCase.setFavorite(reader, dune, true)
+    const opinion = await SeriesOpinionUseCase.setFavorite(reader, dune, true)
 
-    expect(ratingOf(first.id)).toBe(StarRating(4))
+    expect(opinion.favorite).toBe(true)
+    expect(opinion.rating).toBe(StarRating(4))
+    expect(ratingOf(first.id)).toBeUndefined()
   })
 
   test('leaves a volume the reader rated on its own', async () => {
@@ -67,48 +71,14 @@ describe('hearting a saga', () => {
     expect(ratingOf(first.id)).toBe(StarRating(3))
   })
 
-  // Stars mark a book read: lent to the pile, they would say the reader
-  // finished what they have not opened.
-  test('leaves the volumes not read yet unrated, on their shelf', async () => {
-    const next = await volume(3, 'to-read')
-    const current = await volume(2, 'reading')
-
-    await SeriesOpinionUseCase.setFavorite(reader, dune, true)
-
-    expect(ratingOf(next.id)).toBeUndefined()
-    expect(fake.data('books', next.id)?.status).toBe('to-read')
-    expect(ratingOf(current.id)).toBeUndefined()
-  })
-
-  test('leaves the volumes of another saga', async () => {
-    const other = await volume(1, 'read', SagaKey('hyperion--dan-simmons'))
-
-    await SeriesOpinionUseCase.setFavorite(reader, dune, true)
-
-    expect(ratingOf(other.id)).toBeUndefined()
-  })
-
-  test('taking the heart back leaves the stars it gave', async () => {
-    const first = await volume(1, 'read')
-    await SeriesOpinionUseCase.setFavorite(reader, dune, true)
-
-    await SeriesOpinionUseCase.setFavorite(reader, dune, false)
-
-    expect(ratingOf(first.id)).toBe(StarRating(5))
-  })
-
-  test('lands the volumes, the heart and the analytics flags in one batch', async () => {
+  test('lands the heart and the analytics flags in one batch', async () => {
     await volume(1, 'read')
-    await volume(2, 'read')
 
     await SeriesOpinionUseCase.setFavorite(reader, dune, true)
 
     expect(fake.batches.at(-1)?.ops.map((op) => op.ref.collectionPath)).toEqual([
       'series-opinions',
       'users',
-      'books',
-      'users',
-      'books',
       'analytics',
       'shared-hearts',
     ])

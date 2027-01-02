@@ -41,6 +41,7 @@ import type {
 } from '~/domain/friendship/use-case'
 import { narratorKeyOf } from '~/domain/narrator/primitives'
 import { ReleaseQuery } from '~/domain/release/query'
+import { SeriesOpinionQuery } from '~/domain/series-opinion/query'
 import { SeriesStateEnum } from '~/domain/series/infrastructure/graphql/enums'
 import { isAudioSeries } from '~/domain/series/primitives'
 import { builder } from '~/domain/shared/graphql/builder'
@@ -87,7 +88,29 @@ export const FriendBookType = builder.objectRef<FriendBook>('FriendBook').implem
       nullable: true,
       resolve: (book) => book.rating ?? null,
     }),
+    seriesRating: t.field({
+      type: 'StarRating',
+      nullable: true,
+      description:
+        "The rating the book's owner gave its saga, lent to every volume they " +
+        'read and left unrated. Null for a standalone book, for an unrated saga, ' +
+        'and for a volume not read yet.',
+      resolve: async (book) =>
+        book.series && book.status === 'read'
+          ? ((await SeriesOpinionQuery.bySaga(book.userId)).get(book.series.saga)?.rating ?? null)
+          : null,
+    }),
     favorite: t.boolean({ resolve: (book) => book.favorite ?? false }),
+    seriesFavorite: t.boolean({
+      description:
+        "Whether the book's owner hearted its saga, lent to every volume they " +
+        'read and left unrated. False for a standalone book, for a saga not ' +
+        'hearted, and for a volume not read yet.',
+      resolve: async (book) =>
+        book.series && book.status === 'read'
+          ? (await SeriesOpinionQuery.bySaga(book.userId)).get(book.series.saga)?.favorite === true
+          : false,
+    }),
     favoritedAt: t.field({
       type: 'DateTime',
       nullable: true,

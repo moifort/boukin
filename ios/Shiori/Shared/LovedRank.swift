@@ -9,8 +9,8 @@ enum LovedRank: Hashable {
     case stars(Double)
 
     /// Nil for what the reader has not judged, which the favourites leave out.
-    init?(favorite: Bool, rating: Double?, lentRating: Double? = nil) {
-        if favorite || (rating == nil && lentRating == 5) {
+    init?(favorite: Bool, rating: Double?, lentFavorite: Bool = false, lentRating: Double? = nil) {
+        if favorite || (rating == nil && lentFavorite) {
             self = .hearts
         } else if let stars = rating ?? lentRating {
             self = .stars(stars)
@@ -76,7 +76,12 @@ extension Book {
     /// Its rank among the favourites: its own heart or stars, else its saga's —
     /// lent only once it is read, as the row draws them.
     var lovedRank: LovedRank? {
-        LovedRank(favorite: favorite, rating: rating, lentRating: status == .read ? seriesRating : nil)
+        LovedRank(
+            favorite: favorite,
+            rating: rating,
+            lentFavorite: status == .read && seriesFavorite,
+            lentRating: status == .read ? seriesRating : nil
+        )
     }
 }
 

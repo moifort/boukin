@@ -86,6 +86,21 @@ const DashboardBookType = builder.objectRef<DashboardBook>('DashboardBook').impl
         'and `friendStatistics`, whose enlarged year draws a heart. Null elsewhere.',
       resolve: (book) => book.favorite ?? null,
     }),
+    seriesRating: t.field({
+      type: 'StarRating',
+      nullable: true,
+      description:
+        "The saga's rating, lent to unrated volumes in `readingYears` and " +
+        '`friendStatistics` so an enlarged year draws them dimmed. Null elsewhere.',
+      resolve: (book) => book.seriesRating ?? null,
+    }),
+    seriesFavorite: t.boolean({
+      nullable: true,
+      description:
+        'Whether the saga is one of the favourites, lent to unrated volumes in ' +
+        '`readingYears` and `friendStatistics`. Null elsewhere.',
+      resolve: (book) => book.seriesFavorite ?? null,
+    }),
     listeningProgress: t.field({
       type: 'Percentage',
       nullable: true,

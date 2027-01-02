@@ -544,6 +544,8 @@ enum FriendsAPI {
                         var read = book.fragments.dashboardBookCard.asBook(status: .read)
                         read.genre = book.genre?.asDomain
                         read.favorite = book.favorite ?? false
+                        read.seriesRating = book.seriesRating
+                        read.seriesFavorite = book.seriesFavorite ?? false
                         return read
                     }
                 )
@@ -913,7 +915,9 @@ private extension Book {
             coverURL: row.coverUrl.flatMap(URL.init(string:)),
             status: row.status.asDomain,
             rating: row.rating,
+            seriesRating: row.seriesRating,
             favorite: row.favorite,
+            seriesFavorite: row.seriesFavorite,
             addedAt: GraphQLHelpers.parseISO8601(row.addedAt),
             startedAt: row.startedAt.flatMap(GraphQLHelpers.parseISO8601),
             finishedAt: row.finishedAt.flatMap(GraphQLHelpers.parseISO8601),

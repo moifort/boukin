@@ -1635,6 +1635,29 @@ describe('the years of reading the statistics page draws', () => {
     ])
   })
 
+  test('carries the saga verdict for volumes so an enlarged year draws them dimmed', () => {
+    const finishedAt = new Date('2026-02-01T10:00:00.000Z')
+    const saga = 'dune--frank-herbert' as SagaKey
+    const [year] = readingYearsOf(
+      [
+        book('vol1', {
+          finishedAt,
+          series: { id: seriesIdOf(saga), saga, name: SeriesName('Dune'), kind: 'main' },
+        }),
+      ],
+      paris,
+      [{ userId: 'u' as UserId, seriesId: saga, rating: StarRating(4), favorite: true }],
+    )
+
+    expect(year?.books[0]?.rating).toBeUndefined()
+    expect(year?.books[0]).toMatchObject({
+      id: BookId('vol1'),
+      favorite: false,
+      seriesRating: StarRating(4),
+      seriesFavorite: true,
+    })
+  })
+
   test('draws the cover the book shows, the publisher one served as it is', () => {
     const cover = CoverUrl('https://covers.example/dune.jpg')
     const [year] = readingYearsOf(

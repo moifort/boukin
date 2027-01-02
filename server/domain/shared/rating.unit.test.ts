@@ -47,15 +47,22 @@ describe('the favourites order', () => {
   test("puts the reader's heart first, then a saga's lent heart, then the stars", () => {
     const ranks = [
       lovedRankOf({ favorite: true, rating: StarRating(5) }),
-      lovedRankOf({ lentRating: StarRating(5) }),
+      lovedRankOf({ lentFavorite: true, lentRating: StarRating(4) }),
       lovedRankOf({ rating: StarRating(5) }),
       lovedRankOf({ rating: StarRating(4.5) }),
-      lovedRankOf({ rating: StarRating(4), lentRating: StarRating(5) }),
+      lovedRankOf({ rating: StarRating(4), lentFavorite: true, lentRating: StarRating(5) }),
       lovedRankOf({ lentRating: StarRating(3) }),
       lovedRankOf({ rating: StarRating(1) }),
     ]
     expect(ranks).toEqual([...ranks].sort((left = 0, right = 0) => left - right))
     expect(new Set(ranks).size).toBe(ranks.length)
+  })
+
+  test('ranks five lent stars without a heart with five stars, not with hearts', () => {
+    expect(lovedRankOf({ lentRating: StarRating(5) })).toBe(lovedRankOf({ rating: StarRating(5) }))
+    expect(lovedRankOf({ lentFavorite: true, lentRating: StarRating(5) })).toBeLessThan(
+      lovedRankOf({ lentRating: StarRating(5) }) ?? 99,
+    )
   })
 
   test('leaves out what was never judged', () => {

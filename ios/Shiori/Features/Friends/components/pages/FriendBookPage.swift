@@ -223,24 +223,37 @@ struct FriendBookPage: View {
                 onForgetKnown: { await onAction(.known(nil)) }
             )
             // One or the other: a heart is the top mark, so it stands
-            // in for the stars rather than sitting beside them.
-            if book.favorite {
-                glassChip {
-                    // In the page's ink, as the stars beside it, and said in
-                    // words: the heart alone read as a button to heart it
-                    // oneself. White vanished on the pale glass of light.
-                    Label("Coup de cœur", systemImage: "heart.fill")
-                        .labelStyle(.titleAndIcon)
-                        .foregroundStyle(.primary)
+            // in for the stars rather than sitting beside them. When inherited
+            // from the friend's saga, drawn with opacity.
+            if let opinion = book.shownOpinion {
+                switch opinion {
+                case let .favorite(inherited):
+                    glassChip {
+                        // In the page's ink, as the stars beside it, and said in
+                        // words: the heart alone read as a button to heart it
+                        // oneself. White vanished on the pale glass of light.
+                        Label("Coup de cœur", systemImage: "heart.fill")
+                            .labelStyle(.titleAndIcon)
+                            .foregroundStyle(.primary)
+                            .opacity(inherited ? RatingStars.inheritedOpacity : 1)
+                    }
+                    .accessibilityLabel(
+                        inherited
+                            ? Text("Série coup de cœur de \(friendName)")
+                            : Text("Coup de cœur de \(friendName)")
+                    )
+                    .accessibilityIdentifier("friend-book-favorite")
+                case let .stars(rating, inherited):
+                    glassChip {
+                        RatingStars(rating: rating, font: .footnote, inherited: inherited, monochrome: true)
+                    }
+                    .accessibilityLabel(
+                        inherited
+                            ? Text("Série notée \(rating.starsText) sur 5 par \(friendName)")
+                            : Text("Noté \(rating.starsText) sur 5 par \(friendName)")
+                    )
+                    .accessibilityIdentifier("friend-book-rating")
                 }
-                .accessibilityLabel(Text("Coup de cœur de \(friendName)"))
-                .accessibilityIdentifier("friend-book-favorite")
-            } else if let rating = book.rating {
-                glassChip {
-                    RatingStars(rating: rating, font: .footnote, monochrome: true)
-                }
-                .accessibilityLabel(Text("Noté \(Int(rating)) sur 5 par \(friendName)"))
-                .accessibilityIdentifier("friend-book-rating")
             }
         }
         .font(.headline)

@@ -7061,6 +7061,22 @@
         }
       }
     },
+    "Coup de cœur de la série" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series favorite"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coup de cœur de la série"
+          }
+        }
+      }
+    },
     "Coups de cœur" : {
       "localizations" : {
         "en" : {
@@ -14773,18 +14789,18 @@
         }
       }
     },
-    "Noté %lld sur 5 par %@" : {
+    "Noté %@ sur 5 par %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rated %1$lld out of 5 by %2$@"
+            "value" : "Rated %1$@ out of 5 by %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Noté %1$lld sur 5 par %2$@"
+            "value" : "Noté %1$@ sur 5 par %2$@"
           }
         }
       }
@@ -19973,6 +19989,22 @@
         }
       }
     },
+    "Série coup de cœur de %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favorite series of %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série coup de cœur de %@"
+          }
+        }
+      }
+    },
     "Série en coup de cœur" : {
       "localizations" : {
         "en" : {
@@ -20049,6 +20081,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Série notée %@"
+          }
+        }
+      }
+    },
+    "Série notée %@ sur 5 par %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series rated %1$@ out of 5 by %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Série notée %1$@ sur 5 par %2$@"
           }
         }
       }
