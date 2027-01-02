@@ -155,3 +155,93 @@ export const namedInFull = (results: readonly SearchedBook[], title: string): Se
   )
   return whole && named.length > 0 ? named : [...results]
 }
+
+/** What a store adds to a title without naming another book, once folded: "A
+ *  Novel", "Roman", "Version française", "Nouvelle édition", "L'intégrale". */
+const NAMES_NO_VOLUME =
+  /^(?:(?:a|an|the|l)-)?(?:novel|roman|thriller|version|integrale)\b|\bedition\b/
+
+/** A volume's number: "Tome 3", "#3", "(3)", "(3/5)". Neither a novella's
+ *  ("#2.5"), nor several volumes' ("#1-3"), nor any other number in brackets
+ *  ("(13 ans)"). */
+const VOLUME_NUMBER =
+  /(?:\b(?:tome|t|vol|volume|book|livre|part|partie)\.?\s*|#\s*)0*(\d{1,3})\b(?![.,-]\d)|\(\s*0*(\d{1,3})\s*(?:\)|\/\s*\d+\s*\))/i
+
+const volumeNumberOf = (title: string): number | undefined => {
+  const found = VOLUME_NUMBER.exec(title)
+  const number = found?.[1] ?? found?.[2]
+  return number === undefined ? undefined : Number(number)
+}
+
+/** The volume a title names after its main title: its own name and its number,
+ *  whichever it gives. "Hunger Games - Lever de soleil sur la moisson" names
+ *  one, "Hunger Games - Tome 3 : La Révolte" both, "Dune: A Novel" none. */
+const volumeNamedBy = (title: string): { name?: string; number?: number } => {
+  const main = mainTitleOf(title)
+  const rest = title.slice(title.indexOf(main) + main.length)
+  const parts = rest.split(/\s*[:–—]\s+|\s+-\s+/).map((part) => part.trim())
+  const bare = parts.find((part) => /^\d{1,3}$/.test(part))
+  const number = volumeNumberOf(rest) ?? (bare === undefined ? undefined : Number(bare))
+  const name = parts
+    .filter((part) => part !== bare)
+    .map((part) => slugify(part.replace(VOLUME_NUMBER, '')))
+    .find((slug) => slug && slug !== slugify(main) && !NAMES_NO_VOLUME.test(slug))
+  return { ...(name ? { name } : {}), ...(number === undefined ? {} : { number }) }
+}
+
+/** Whether a title says more than its main one of which book it is. */
+export const namesVolume = (title: string): boolean => {
+  const { name, number } = volumeNamedBy(title)
+  return name !== undefined || number !== undefined
+}
+
+/** The saga Goodreads names in brackets after a title, "Mockingjay (The Hunger
+ *  Games, #3)". */
+const sagaNamedBy = (title: string): { book: string; saga: string } | undefined => {
+  const named = /^(.*?)\s*\(([^()]+?)(?:,?\s*#[\d.,-]+)?\)\s*$/.exec(title)
+  return named?.[1] && named[2]
+    ? { book: slugify(named[1]), saga: withoutArticle(slugify(named[2])) }
+    : undefined
+}
+
+/** Whether what a title opens on is the name of a saga rather than the book's:
+ *  two books are filed under it, in brackets, or two volumes numbered after it,
+ *  as a translation's are whose saga Goodreads files under its English name:
+ *  "Le Sorceleur, Tome 2 : … (The Witcher, #0.7)". */
+export const opensOnSaga = (results: readonly SearchedBook[], title: string): boolean => {
+  const main = withoutArticle(searchedTitleOf(title))
+  if (!main) return false
+  const filed = results.flatMap((result) => {
+    const named = sagaNamedBy(result.title)
+    return named && named.saga === main ? [named.book] : []
+  })
+  const numbered = results
+    .filter((result) => opensOn(withoutArticle(slugify(result.title)), main))
+    .flatMap((result) => volumeNumberOf(result.title) ?? [])
+  return new Set(filed).size > 1 || new Set(numbered).size > 1
+}
+
+/** The results that are the volume the title names, never another of its saga:
+ *  the first "Hunger Games", the most rated, is not "Hunger Games - Lever de
+ *  soleil sur la moisson". Every result when the title names no volume, or
+ *  when nothing says it opens on a saga's name; none when it does and the
+ *  volume is not met, since no rating is better than another book's. */
+export const ofItsVolume = (
+  results: readonly SearchedBook[],
+  title: string,
+  isSaga: boolean,
+): SearchedBook[] => {
+  const { name, number } = volumeNamedBy(title)
+  if (!name && number === undefined) return [...results]
+  const main = withoutArticle(searchedTitleOf(title))
+  const holds = (result: SearchedBook, words: string) =>
+    `-${slugify(result.title)}-`.includes(`-${words}-`)
+  // With the main title too: "The Kingkiller Chronicle" names every volume of
+  // it, where "The Name of the Wind - The Kingkiller Chronicle" is one.
+  const named = name ? results.filter((result) => holds(result, name) && holds(result, main)) : []
+  if (named.some((result) => isRatedByEnough(result) && !isNotTheBook(result.title))) return named
+  if (!isSaga) return [...results]
+  const numbered =
+    number === undefined ? [] : results.filter((result) => volumeNumberOf(result.title) === number)
+  return numbered.length > 0 ? numbered : named
+}

@@ -4,6 +4,8 @@ import {
   isLookupFresh,
   mostRatedOf,
   namedInFull,
+  ofItsVolume,
+  opensOnSaga,
   ratingKeyOf,
   searchWordsOf,
   writtenBy,
@@ -183,5 +185,85 @@ describe('the words a store is searched with', () => {
     expect(searchWordsOf({ title: 'Project Hail Mary', author: 'Andy Weir' })).toEqual([
       'Project Hail Mary Andy Weir',
     ])
+  })
+})
+
+describe('the volume a title names', () => {
+  const found = (title: string, count: number) => ({ title, stars: 4, count })
+  // What Goodreads answers for "Hunger Games", which has no French title.
+  const first = found('The Hunger Games (The Hunger Games, #1)', 10_489_869)
+  const third = found('Mockingjay (The Hunger Games, #3)', 3_977_914)
+  const prequel = found('Sunrise on the Reaping (The Hunger Games)', 1_592_618)
+  const saga = [first, third, prequel]
+  const volumeOf = (title: string, results = saga) =>
+    ofItsVolume(results, title, opensOnSaga(results, title))
+
+  test('is never rated as another of its saga', () => {
+    const title = 'Hunger Games - Lever de soleil sur la moisson'
+    expect(volumeOf(title)).toEqual([])
+    const french = found('Hunger Games - Lever de soleil sur la moisson (5)', 1_686)
+    expect(volumeOf(title, [...saga, french])).toEqual([french])
+  })
+
+  test('is told by its number when its name is not met', () => {
+    expect(volumeOf('Hunger Games - Tome 3 : La Révolte')).toEqual([third])
+    expect(volumeOf('Hunger Games - Tome 1')).toEqual([first])
+  })
+
+  test('is told by its name before its number', () => {
+    const empire = found('The Final Empire (Mistborn, #1)', 1_000)
+    const well = found('The Well of Ascension (Mistborn, #2)', 900)
+    expect(volumeOf('Mistborn: The Final Empire', [well, empire])).toEqual([empire])
+  })
+
+  test('is not looked for in a title that names none', () => {
+    const dune = [found('Dune (Dune, #1)', 1_000), found('Dune Messiah (Dune, #2)', 500)]
+    for (const title of [
+      'Dune',
+      'Dune: A Novel',
+      'Dune - Édition illustrée',
+      'Dune - Nouvelle édition',
+      "Dune - L'intégrale",
+    ])
+      expect(volumeOf(title, dune)).toEqual(dune)
+  })
+
+  // "Malice" is the book, its saga is another name.
+  test('leaves a subtitle alone when the title opens on no saga', () => {
+    const malice = [found('Malice (The Faithful and the Fallen, #1)', 73_477)]
+    expect(volumeOf('Malice - Le Livre des Terres Bannies - Tome 1', malice)).toEqual(malice)
+    const sapiens = [found('Sapiens: A Brief History of Humankind', 1_354_520)]
+    expect(volumeOf('Sapiens : Une brève histoire de l’humanité', sapiens)).toEqual(sapiens)
+  })
+
+  // Goodreads files the translation's volumes under the English saga.
+  test('is told of a translated saga by its numbered volumes', () => {
+    const witcher = [
+      found('Le Sorceleur, Tome 1 : Le Dernier Vœu (The Witcher, #0.5)', 400_000),
+      found('Le Sorceleur, Tome 2 : L’Épée de la providence (The Witcher, #0.7)', 200_000),
+    ]
+    expect(volumeOf('Le Sorceleur - La Dame du Lac', witcher)).toEqual([])
+    expect(volumeOf('Le Sorceleur - Tome 2', witcher)).toEqual([witcher[1]!])
+  })
+
+  test('is neither a novella, nor an omnibus, nor a number in brackets', () => {
+    const omnibus = found('The Hunger Games Trilogy (The Hunger Games, #1-3)', 20_000_000)
+    const novella = found('A Tale (The Hunger Games, #2.5)', 9_000)
+    expect(volumeOf('Hunger Games - Tome 1', [omnibus, ...saga])).toEqual([first])
+    expect(volumeOf('Hunger Games - Tome 2', [novella, ...saga])).toEqual([])
+    expect(volumeOf('Hunger Games - Édition (13 ans)')).toEqual(saga)
+    expect(volumeOf('Hunger Games - 3')).toEqual([third])
+  })
+
+  test('is not its saga named after the book’s own title', () => {
+    const wind = found('The Name of the Wind', 1_000_000)
+    const fear = found("The Wise Man's Fear (The Kingkiller Chronicle, #2)", 600_000)
+    const title = 'The Name of the Wind - The Kingkiller Chronicle - Tome 1'
+    expect(volumeOf(title, [wind, fear])).toEqual([wind, fear])
+  })
+
+  test('a saga is one two different books are filed under', () => {
+    expect(opensOnSaga(saga, 'Hunger Games - Tome 1')).toBe(true)
+    expect(opensOnSaga([first, first], 'Hunger Games - Tome 1')).toBe(false)
   })
 })

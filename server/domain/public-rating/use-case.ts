@@ -5,6 +5,9 @@ import {
   isRatedByEnough,
   mostRatedOf,
   namedInFull,
+  namesVolume,
+  ofItsVolume,
+  opensOnSaga,
   ratingKeyOf,
   recognisedBy,
   searchWordsOf,
@@ -96,6 +99,20 @@ export namespace PublicRatingUseCase {
     const words = searchWordsOf(book)
     // Whether a source that might rate the book could not be asked.
     let missed = false
+    // Whether the title opens on its saga's name, which Goodreads tells best:
+    // asked before Audible for a title that names a volume, and taken for a saga
+    // when it could not say, a rating being kept for good on the book.
+    let isSaga = false
+    let asked: Promise<SearchedBook[] | 'unreachable'> | undefined
+    const askGoodreads = () => {
+      asked ??= onGoodreads(book)
+      return asked
+    }
+    const learnSaga = (results: SearchedBook[] | 'unreachable') => {
+      isSaga ||=
+        results === 'unreachable' ? namesVolume(book.title) : opensOnSaga(results, book.title)
+    }
+    if (book.audio && namesVolume(book.title)) learnSaga(await askGoodreads())
     // The first source to rate the book, asked one after the other.
     const firstRating = async (
       source: RatingSource,
@@ -103,11 +120,16 @@ export namespace PublicRatingUseCase {
     ): Promise<PublicRating | undefined> => {
       for (const search of searches) {
         const results = await search()
+        if (results !== 'unreachable' || source === 'goodreads') learnSaga(results)
         if (results === 'unreachable') {
           missed = true
           continue
         }
-        const rating = mostRatedOf(results, book.title, book.author)
+        const rating = mostRatedOf(
+          ofItsVolume(results, book.title, isSaga),
+          book.title,
+          book.author,
+        )
         if (rating) return { ...rating, source }
       }
       return undefined
@@ -123,7 +145,7 @@ export namespace PublicRatingUseCase {
       : undefined
     if (listeners) return { key, lookedUpAt: now, rating: listeners }
 
-    const goodreads = await firstRating('goodreads', [() => onGoodreads(book)])
+    const goodreads = await firstRating('goodreads', [askGoodreads])
     if (goodreads && isRatedByEnough(goodreads)) return { key, lookedUpAt: now, rating: goodreads }
 
     // Amazon's few votes stand in for a day, not for good, when Goodreads was

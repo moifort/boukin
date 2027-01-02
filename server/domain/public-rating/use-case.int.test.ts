@@ -94,6 +94,41 @@ describe('what readers make of a book', () => {
         : new Response(goodreads(['Project Hail Mary by Andy Weir', 'BookRags', '4.90', 90]))
     }) as typeof fetch)
 
+  test('is that of the volume named, Amazon told of the saga by Goodreads, else nothing', async () => {
+    const volume = {
+      title: 'Hunger Games - Lever de soleil sur la moisson',
+      author: 'Suzanne Collins',
+      language: 'fr' as const,
+    }
+    const saga = goodreads(
+      ['The Hunger Games (The Hunger Games, #1)', 'Suzanne Collins', '4.35', 10_489_869],
+      ['Mockingjay (The Hunger Games, #3)', 'Suzanne Collins', '4.11', 3_977_914],
+    )
+    const firstVolume = page('Hunger Games - Tome 1', '4.7', '20,000')
+    stores({ 'goodreads.com': saga, 'amazon.fr': firstVolume, 'amazon.com': firstVolume })
+    expect((await PublicRatingUseCase.lookedUp(volume, day(1))).rating).toBeUndefined()
+
+    stores({
+      'goodreads.com': saga,
+      'amazon.fr':
+        firstVolume + page('Hunger Games - Lever de soleil sur la moisson', '4.8', '1,686'),
+    })
+    expect((await PublicRatingUseCase.lookedUp(volume, day(1))).rating).toEqual({
+      stars: 4.8,
+      count: 1_686,
+      source: 'amazon',
+    })
+  })
+
+  test('is no other volume’s while Goodreads cannot say the title opens on a saga', async () => {
+    const volume = { title: 'Saga - Le Tome perdu', author: 'Somebody', language: 'fr' as const }
+    const firstVolume = page('Saga', '4.7', '20,000')
+    stores({ 'amazon.fr': firstVolume, 'amazon.com': firstVolume })
+    const lookup = await PublicRatingUseCase.lookedUp(volume, day(1))
+    expect(lookup.rating).toBeUndefined()
+    expect(lookup.unreachable).toBe(true)
+  })
+
   test('is found by the title alone when study guides fill the first search', async () => {
     goodreadsFor(new Response(goodreads(['Project Hail Mary', 'Andy Weir', '4.52', 1_200_000])))
 
@@ -285,6 +320,22 @@ describe('what readers make of a book', () => {
         'Project Hail Mary: A Novel Andy Weir',
         'Project Hail Mary Andy Weir',
       ])
+    })
+
+    test('is never another volume’s, Goodreads telling the saga before Audible is asked', async () => {
+      stores({
+        'api.audible.fr': audible('Hunger Games', 4.8, 9_000),
+        'api.audible.com': audible('Hunger Games', 4.8, 9_000),
+        'goodreads.com': goodreads(
+          ['The Hunger Games (The Hunger Games, #1)', 'Suzanne Collins', '4.35', 10_489_869],
+          ['Mockingjay (The Hunger Games, #3)', 'Suzanne Collins', '4.11', 3_977_914],
+        ),
+        'amazon.fr': page('Hunger Games', '4.7', '20,000'),
+        'amazon.com': page('Hunger Games', '4.7', '20,000'),
+      })
+      const title = 'Hunger Games - Lever de soleil sur la moisson'
+      const volume = { title, author: 'Suzanne Collins', language: 'fr' as const, audio: true }
+      expect(await PublicRatingUseCase.ratingOf(volume, day(1))).toBeUndefined()
     })
 
     test('is Goodreads’ readers when Audible sells none of that title', async () => {
